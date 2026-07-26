@@ -55,7 +55,9 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # Design-system gates. No-ops until Slice 1 / Part 12 create them.
+      # Design-system gates — planner.md Part 12.9.
       - name: Token check (no colour literals outside palette.css)
-        run: pnpm ui:tokens --if-present
-        continue-on-error: false
+        run: pnpm ui:tokens
+
+      - name: Contrast check (every semantic pairing, both themes)
+        run: pnpm ui:contrast

@@ -1,0 +1,137 @@
+/* ══════════════════════════════════════════════════════════════════
+   SURFACE RECIPES — planner.md Part 12.2, Steps 12.2.2 + 12.2.3
+
+   The five named surfaces. Components reference ONLY these classes —
+   they never write backdrop-filter themselves.
+
+   Elevation ladder (Part 12.4):
+     0 canvas   — AmbientBackground
+     1 sunken   — bg-sunken, no blur (input wells, code)
+     2 content  — .solid (reading, tables, forms)
+     3 raised   — .glass-2 (cards, sidebar)
+     4 floating — .glass-3 (navbar, dropdowns, toasts)
+     5 modal    — .glass-4 + scrim (dialogs, command palette)
+
+   ⚠️ Law 1: text never sits on raw blur — content surfaces are .solid.
+   ⚠️ Never nest backdrop-filter more than 2 deep (performance cliff).
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── glass-1 — Subtle. Stat tiles, inline chips, secondary bars ── */
+.glass-1 {
+  background: rgb(var(--glass-tint) / var(--glass-alpha-1));
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(140%);
+  border: 1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha-soft));
+  box-shadow: 0 1px 2px rgb(var(--glass-shadow) / 0.04);
+}
+
+/* ── glass-2 — Default. Cards, panels, the sidebar ─────────────── */
+.glass-2 {
+  background: rgb(var(--glass-tint) / var(--glass-alpha-2));
+  backdrop-filter: blur(var(--glass-blur-md)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(150%);
+  border: 1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha-soft));
+  box-shadow:
+    0 1px 2px rgb(var(--glass-shadow) / 0.06),
+    0 4px 12px rgb(var(--glass-shadow) / 0.05);
+}
+
+/* ── glass-3 — Floating. Navbar, dropdowns, tooltips, toasts ───── */
+.glass-3 {
+  position: relative;
+  overflow: hidden;
+  background: rgb(var(--glass-tint) / var(--glass-alpha-3));
+  backdrop-filter: blur(var(--glass-blur-lg)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-lg)) saturate(160%);
+  border: 1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha));
+  box-shadow:
+    0 2px 4px rgb(var(--glass-shadow) / 0.08),
+    0 8px 24px rgb(var(--glass-shadow) / 0.1);
+}
+
+/* ── glass-4 — Modal. Dialogs, drawers, command palette ────────── */
+.glass-4 {
+  position: relative;
+  overflow: hidden;
+  background: rgb(var(--glass-tint) / var(--glass-alpha-4));
+  backdrop-filter: blur(var(--glass-blur-xl)) saturate(170%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-xl)) saturate(170%);
+  border: 1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha));
+  box-shadow:
+    0 4px 8px rgb(var(--glass-shadow) / 0.1),
+    0 16px 48px rgb(var(--glass-shadow) / 0.16);
+}
+
+/* ── solid — Content surfaces. NO blur. Reading, code, tables ──── */
+.solid {
+  background: rgb(var(--bg-surface));
+  border: 1px solid rgb(var(--border-subtle));
+  box-shadow: 0 1px 2px rgb(var(--glass-shadow) / 0.04);
+}
+
+/* ── Specular highlight — the 1px bright top rim (12.2.3) ───────
+   Only on glass-3 and glass-4; on smaller surfaces it is noise.     */
+.glass-3::before,
+.glass-4::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(var(--glass-highlight) / var(--glass-highlight-alpha)) 20%,
+    rgb(var(--glass-highlight) / var(--glass-highlight-alpha)) 80%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+/* ── The scrim behind level-5 modals (Part 12.4) ───────────────── */
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: rgb(var(--bg-overlay) / 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+[data-theme='dark'] .scrim {
+  background: rgb(var(--bg-overlay) / 0.65);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ACCESSIBILITY FALLBACKS — planner.md Part 12.8
+   Ship from day one, not later.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Reduced transparency: all glass becomes solid, layout unchanged */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-1,
+  .glass-2,
+  .glass-3,
+  .glass-4 {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgb(var(--bg-surface));
+  }
+  .glass-3::before,
+  .glass-4::before {
+    display: none;
+  }
+  .scrim {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Increased contrast: borders strengthen, glass nearly opaque */
+@media (prefers-contrast: more) {
+  .glass-1,
+  .glass-2,
+  .glass-3,
+  .glass-4 {
+    background: rgb(var(--glass-tint) / 0.95);
+    border-color: rgb(var(--border-strong));
+  }
+}

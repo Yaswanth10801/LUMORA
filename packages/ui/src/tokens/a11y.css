@@ -1,0 +1,48 @@
+/* ══════════════════════════════════════════════════════════════════
+   ACCESSIBILITY GLOBALS — planner.md Part 12.6 (reduced motion)
+   and Part 12.8 (focus).
+
+   The reduced-transparency and increased-contrast fallbacks live in
+   surfaces.css next to the recipes they modify.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── Reduced motion — Part 12.6 ─────────────────────────────────
+   Opacity-only transitions may remain (motion sensitivity is about
+   movement, not change) but everything else is flattened.          */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── Focus — Part 12.8 rule 4 ───────────────────────────────────
+   2px ring at 2px offset, never animated in, visible on every
+   glass level. ⚠️ Never `outline: none` without this replacement. */
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid rgb(var(--ring-focus));
+  outline-offset: 2px;
+  border-radius: inherit;
+}
+
+/* Remove the default ring only where focus-visible replaces it */
+:where(a, button, input, textarea, select, summary, [tabindex]):focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ── Screen-reader-only utility ─────────────────────────────────── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}

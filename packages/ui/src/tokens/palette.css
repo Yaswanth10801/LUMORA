@@ -1,0 +1,112 @@
+/* ══════════════════════════════════════════════════════════════════
+   PLACEHOLDER PALETTE — planner.md Part 12.3
+
+   Replace the RAW SCALES below when the real palette arrives (it will
+   be generated with Gemini). Do NOT edit tokens/semantic.css during
+   that swap — semantic tokens are re-pointed only if a contrast check
+   fails, never restyled.
+
+   Rules (enforced by `pnpm ui:tokens` in CI):
+     - This is the ONLY file in the repository where literal colour
+       values may exist.
+     - Values are space-separated RGB channels, not hex, so alpha can
+       be applied:  color: rgb(var(--brand-500) / 0.5)
+
+   Swap procedure: planner.md §12.3 → "The swap procedure".
+   Target: under 30 minutes, zero component edits.
+   ══════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── BRAND — Lumora's identity (placeholder: indigo) ─────────── */
+  --brand-50: 238 242 255;
+  --brand-100: 224 231 255;
+  --brand-200: 199 210 254;
+  --brand-300: 165 180 252;
+  --brand-400: 129 140 248;
+  --brand-500: 99 102 241; /* ← the identity colour */
+  --brand-600: 79 70 229;
+  --brand-700: 67 56 202;
+  --brand-800: 55 48 163;
+  --brand-900: 49 46 129;
+  --brand-950: 30 27 75;
+
+  /* ── ACCENT — highlights, AI moments (placeholder: violet) ───── */
+  --accent-50: 245 243 255;
+  --accent-100: 237 233 254;
+  --accent-200: 221 214 254;
+  --accent-300: 196 181 253;
+  --accent-400: 167 139 250;
+  --accent-500: 139 92 246;
+  --accent-600: 124 58 237;
+  --accent-700: 109 40 217;
+  --accent-800: 91 33 182;
+  --accent-900: 76 29 149;
+  --accent-950: 46 16 101;
+
+  /* ── SUCCESS — completed, correct, mastered (placeholder: emerald) */
+  --success-50: 236 253 245;
+  --success-100: 209 250 229;
+  --success-200: 167 243 208;
+  --success-300: 110 231 183;
+  --success-400: 52 211 153;
+  --success-500: 16 185 129;
+  --success-600: 5 150 105;
+  --success-700: 4 120 87;
+  --success-800: 6 95 70;
+  --success-900: 6 78 59;
+  --success-950: 2 44 34;
+
+  /* ── WARNING — weak topics, due revision (placeholder: amber) ── */
+  --warning-50: 255 251 235;
+  --warning-100: 254 243 199;
+  --warning-200: 253 230 138;
+  --warning-300: 252 211 77;
+  --warning-400: 251 191 36;
+  --warning-500: 245 158 11;
+  --warning-600: 217 119 6;
+  --warning-700: 180 83 9;
+  --warning-800: 146 64 14;
+  --warning-900: 120 53 15;
+  --warning-950: 69 26 3;
+
+  /* ── DANGER — errors, destructive actions (placeholder: rose) ── */
+  --danger-50: 255 241 242;
+  --danger-100: 255 228 230;
+  --danger-200: 254 205 211;
+  --danger-300: 253 164 175;
+  --danger-400: 251 113 133;
+  --danger-500: 244 63 94;
+  --danger-600: 225 29 72;
+  --danger-700: 190 18 60;
+  --danger-800: 159 18 57;
+  --danger-900: 136 19 55;
+  --danger-950: 76 5 25;
+
+  /* ── INFO — neutral information (placeholder: sky) ───────────── */
+  --info-50: 240 249 255;
+  --info-100: 224 242 254;
+  --info-200: 186 230 253;
+  --info-300: 125 211 252;
+  --info-400: 56 189 248;
+  --info-500: 14 165 233;
+  --info-600: 2 132 199;
+  --info-700: 3 105 161;
+  --info-800: 7 89 133;
+  --info-900: 12 74 110;
+  --info-950: 8 47 73;
+
+  /* ── NEUTRAL — text, borders, surfaces (placeholder: slate) ──── */
+  --neutral-0: 255 255 255;
+  --neutral-50: 248 250 252;
+  --neutral-100: 241 245 249;
+  --neutral-200: 226 232 240;
+  --neutral-300: 203 213 225;
+  --neutral-400: 148 163 184;
+  --neutral-500: 100 116 139;
+  --neutral-600: 71 85 105;
+  --neutral-700: 51 65 85;
+  --neutral-800: 30 41 59;
+  --neutral-900: 15 23 42;
+  --neutral-950: 2 6 23;
+  --neutral-1000: 0 0 0;
+}

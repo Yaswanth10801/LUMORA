@@ -17,12 +17,14 @@
     "typecheck": "turbo run typecheck",
     "format": "prettier --write \"**/*.{ts,tsx,md,json,css}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,md,json,css}\"",
-    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm ui:tokens && pnpm ui:contrast",
     "clean": "turbo run clean && rm -rf node_modules",
     "db:migrate": "pnpm --filter @lumora/api db:migrate",
     "db:seed": "pnpm --filter @lumora/api db:seed",
     "db:studio": "pnpm --filter @lumora/api db:studio",
-    "prepare": "husky"
+    "prepare": "husky",
+    "ui:tokens": "node scripts/check-tokens.mjs",
+    "ui:contrast": "node scripts/check-contrast.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "20.1.0",
@@ -34,11 +36,7 @@
     "typescript": "5.9.3"
   },
   "lint-staged": {
-    "*.{ts,tsx}": [
-      "prettier --write",
-      "eslint --fix"
-    ],
-    "*.{json,md,css}": [
+    "*.{ts,tsx,json,md,css}": [
       "prettier --write"
     ]
   }

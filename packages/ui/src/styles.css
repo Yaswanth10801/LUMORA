@@ -1,0 +1,39 @@
+/* ══════════════════════════════════════════════════════════════════
+   @lumora/ui — single stylesheet entry.
+   Import once at the app root:  import '@lumora/ui/styles.css'
+   Order matters: raw palette → semantics → materials → type → a11y.
+   ══════════════════════════════════════════════════════════════════ */
+
+@import './tokens/palette.css';
+@import './tokens/semantic.css';
+@import './tokens/glass.css';
+@import './tokens/surfaces.css';
+@import './tokens/typography.css';
+@import './tokens/a11y.css';
+
+/* ── Base ───────────────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+  color: rgb(var(--text-primary));
+  background: rgb(var(--bg-canvas));
+}
+
+/* Utility surfaces referenced by the elevation ladder */
+.bg-sunken {
+  background: rgb(var(--bg-sunken));
+}

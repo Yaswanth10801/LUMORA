@@ -1,0 +1,142 @@
+/* ══════════════════════════════════════════════════════════════════
+   SEMANTIC TOKENS — planner.md Part 12.3
+
+   The layer components actually use. Each token names a MEANING
+   (bg-surface, text-primary) and points at a raw palette step.
+
+   ⚠️ The palette swap NEVER touches this file. Semantic tokens are
+   re-pointed only when `pnpm ui:contrast` fails a pair — and then by
+   choosing a different step (e.g. brand-600 → brand-700), never by
+   introducing a literal value.
+
+   Components reference ONLY these tokens. `brand-500` in a component
+   is a lint error (`pnpm ui:tokens`).
+   ══════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── Surfaces ─────────────────────────────────────────────── */
+  --bg-canvas: var(--neutral-50);
+  --bg-surface: var(--neutral-0);
+  --bg-elevated: var(--neutral-0);
+  --bg-sunken: var(--neutral-100);
+  --bg-overlay: var(--neutral-950); /* used with alpha for scrims */
+
+  /* ── Text ─────────────────────────────────────────────────── */
+  --text-primary: var(--neutral-900);
+  --text-secondary: var(--neutral-600);
+  --text-tertiary: var(--neutral-500);
+  --text-disabled: var(--neutral-400);
+  --text-inverse: var(--neutral-0);
+  --text-brand: var(--brand-600);
+
+  /* ── Borders ──────────────────────────────────────────────── */
+  --border-subtle: var(--neutral-200);
+  --border-default: var(--neutral-300);
+  --border-strong: var(--neutral-400);
+
+  /* ── Interactive ──────────────────────────────────────────── */
+  --bg-brand-primary: var(--brand-600);
+  --bg-brand-primary-hover: var(--brand-700);
+  --bg-brand-primary-active: var(--brand-800);
+  --bg-brand-subtle: var(--brand-50);
+  --text-on-brand: var(--neutral-0);
+  --ring-focus: var(--brand-500);
+
+  /* ── Status ───────────────────────────────────────────────── */
+  --bg-success-subtle: var(--success-50);
+  --text-success: var(--success-700);
+  --border-success: var(--success-300);
+
+  --bg-warning-subtle: var(--warning-50);
+  --text-warning: var(--warning-700);
+  --border-warning: var(--warning-300);
+
+  --bg-danger-subtle: var(--danger-50);
+  --text-danger: var(--danger-700);
+  --border-danger: var(--danger-300);
+  --bg-danger-primary: var(--danger-600);
+  --bg-danger-primary-hover: var(--danger-700);
+
+  --bg-info-subtle: var(--info-50);
+  --text-info: var(--info-700);
+  --border-info: var(--info-300);
+
+  /* ── AI accent — the tutor's visual signature ─────────────── */
+  --ai-accent: var(--accent-500);
+  --bg-ai-subtle: var(--accent-50);
+  --text-ai: var(--accent-700);
+
+  /* ── Learning-domain semantics (Lumora-specific) ──────────── */
+  --mastery-none: var(--neutral-300);
+  --mastery-learning: var(--warning-500);
+  --mastery-familiar: var(--info-500);
+  --mastery-proficient: var(--brand-500);
+  --mastery-mastered: var(--success-500);
+  --streak-flame: var(--warning-500);
+  --xp-bar: var(--brand-500);
+}
+
+[data-theme='dark'] {
+  /* ── Surfaces ─────────────────────────────────────────────── */
+  --bg-canvas: var(--neutral-950);
+  --bg-surface: var(--neutral-900);
+  --bg-elevated: var(--neutral-800);
+  --bg-sunken: var(--neutral-1000);
+  --bg-overlay: var(--neutral-1000);
+
+  /* ── Text ─────────────────────────────────────────────────── */
+  --text-primary: var(--neutral-50);
+  --text-secondary: var(--neutral-400);
+  --text-tertiary: var(--neutral-500);
+  --text-disabled: var(--neutral-600);
+  --text-inverse: var(--neutral-900);
+  --text-brand: var(--brand-400);
+
+  /* ── Borders ──────────────────────────────────────────────── */
+  --border-subtle: var(--neutral-800);
+  --border-default: var(--neutral-700);
+  --border-strong: var(--neutral-600);
+
+  /* ── Interactive ──────────────────────────────────────────── */
+  /* brand-600, not 500: white text on brand-500 is 4.47:1 in dark
+     mode — just under AA. Caught by `pnpm ui:contrast`. */
+  --bg-brand-primary: var(--brand-600);
+  --bg-brand-primary-hover: var(--brand-500);
+  --bg-brand-primary-active: var(--brand-400);
+  --bg-brand-subtle: var(--brand-950);
+  --text-on-brand: var(--neutral-0);
+  --ring-focus: var(--brand-400);
+
+  /* ── Status ───────────────────────────────────────────────── */
+  --bg-success-subtle: var(--success-950);
+  --text-success: var(--success-400);
+  --border-success: var(--success-800);
+
+  --bg-warning-subtle: var(--warning-950);
+  --text-warning: var(--warning-400);
+  --border-warning: var(--warning-800);
+
+  --bg-danger-subtle: var(--danger-950);
+  --text-danger: var(--danger-400);
+  --border-danger: var(--danger-800);
+  --bg-danger-primary: var(--danger-600);
+  --bg-danger-primary-hover: var(--danger-500);
+
+  --bg-info-subtle: var(--info-950);
+  --text-info: var(--info-400);
+  --border-info: var(--info-800);
+
+  /* ── AI accent ────────────────────────────────────────────── */
+  --ai-accent: var(--accent-400);
+  --bg-ai-subtle: var(--accent-950);
+  --text-ai: var(--accent-300);
+
+  /* ── Learning-domain ──────────────────────────────────────── */
+  --mastery-none: var(--neutral-700);
+  --mastery-learning: var(--warning-400);
+  --mastery-familiar: var(--info-400);
+  --mastery-proficient: var(--brand-400);
+  --mastery-mastered: var(--success-400);
+  --streak-flame: var(--warning-400);
+  --xp-bar: var(--brand-400);
+}

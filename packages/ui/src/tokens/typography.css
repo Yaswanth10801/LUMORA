@@ -1,0 +1,134 @@
+/* ══════════════════════════════════════════════════════════════════
+   TYPOGRAPHY — planner.md Part 12.5
+
+   Fonts: Inter (variable) for UI, JetBrains Mono for code.
+   Self-hosted woff2 — never a Google Fonts CDN call (privacy + speed).
+   Font files land in packages/ui/src/assets/fonts/ during Slice 1
+   component work; the @font-face declarations live here so the scale
+   is complete from day one.
+
+   Premium type rules:
+     1. Negative tracking on large text (headings ≥24px look loose without)
+     2. Reading measure capped at 68ch
+     3. Two weights only in UI: 400 and 600
+     4. Tabular numbers on every metric/timer/counter
+   ══════════════════════════════════════════════════════════════════ */
+
+@font-face {
+  font-family: 'Inter';
+  src: url('../assets/fonts/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('../assets/fonts/JetBrainsMono.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+/* ── The scale — planner.md 12.5 ─────────────────────────────────
+   Token       size/line  weight  tracking   use                     */
+
+.text-display {
+  font-size: 3.5rem; /* 56px */
+  line-height: 3.75rem; /* 60px */
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.text-h1 {
+  font-size: 2rem; /* 32px */
+  line-height: 2.5rem; /* 40px */
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.text-h2 {
+  font-size: 1.5rem; /* 24px */
+  line-height: 2rem; /* 32px */
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.text-h3 {
+  font-size: 1.25rem; /* 20px */
+  line-height: 1.75rem; /* 28px */
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.text-h4 {
+  font-size: 1.0625rem; /* 17px */
+  line-height: 1.5rem; /* 24px */
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.text-body-lg {
+  font-size: 1.0625rem; /* 17px */
+  line-height: 1.75rem; /* 28px */
+  font-weight: 400;
+}
+
+.text-body {
+  font-size: 0.9375rem; /* 15px */
+  line-height: 1.5rem; /* 24px */
+  font-weight: 400;
+}
+
+.text-body-sm {
+  font-size: 0.8125rem; /* 13px */
+  line-height: 1.25rem; /* 20px */
+  font-weight: 400;
+}
+
+.text-caption {
+  font-size: 0.75rem; /* 12px */
+  line-height: 1rem; /* 16px */
+  font-weight: 500;
+}
+
+.text-overline {
+  font-size: 0.6875rem; /* 11px */
+  line-height: 1rem; /* 16px */
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.text-mono {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem; /* 13px */
+  line-height: 1.375rem; /* 22px */
+  font-weight: 400;
+}
+
+/* ── Utilities ──────────────────────────────────────────────────── */
+
+/* Rule 2: long-form reading never exceeds 68 characters per line */
+.measure {
+  max-width: 68ch;
+}
+
+/* Rule 4: digits do not jitter as they change */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ⚠️ Text ON GLASS steps up one weight and uses text-primary only —
+   thin grey text on frosted glass is the classic a11y failure of
+   this style (planner.md 12.5). */
+.glass-1 .text-body,
+.glass-2 .text-body,
+.glass-3 .text-body,
+.glass-4 .text-body {
+  font-weight: 500;
+  color: rgb(var(--text-primary));
+}

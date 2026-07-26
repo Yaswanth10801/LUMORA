@@ -87,14 +87,20 @@ remote exists yet (B-001). Logged in **Deferred Verification** below.
 
 ## 🎨 PALETTE STATUS
 
-**Status:** ⬜ **PENDING — placeholder values in use**
-**Assigned to:** Gemini
-**Specification:** `planner.md` §12.3, section *"What to give Gemini when generating the palette"*
+**Status:** 🎨 **BASE HUES RECEIVED — full scales pending, placeholder still active**
+**Received 2026-07-26 from the owner:** `#FFEBD3` (warm cream) · `#D2B0FF` (soft lavender) ·
+`#F5CCCB` (blush rose). Saved with analysis and the exact Gemini generation brief in
+**`docs/PALETTE.md`**.
+
+⚠️ These are seeds, not a complete palette — all three are light pastels (a `#D2B0FF` button
+with white text is ~1.9:1, far below the 4.5:1 minimum), so the full 50→950 scales must be
+generated from them before the swap. The brief for that is written and ready in `docs/PALETTE.md`.
+
+**Assigned to:** Gemini (generation) → any agent (swap)
 **Drops into:** `packages/ui/src/tokens/palette.css` — that one file, nothing else
 
-⚠️ Until the real palette arrives, every colour in the codebase is a placeholder. The swap must
-remain a single-file, ~30-minute change with **zero component edits**. Any colour literal written
-outside `palette.css` breaks that guarantee and is a defect (`AI_FOLLOWER.md` §8).
+Until the swap, every colour in the codebase remains the placeholder. Any colour literal
+outside `palette.css` breaks the single-file swap and is a defect (`AI_FOLLOWER.md` §8).
 
 *When applied, log it here with the date, the agent, and the `pnpm ui:contrast` result.*
 
@@ -170,6 +176,12 @@ these cheaply — that is the point of logging them.*
 
 > **Newest entry first.** Every session appends here, even sessions that produced nothing.
 > Format: `AI_FOLLOWER.md` §9.4.
+
+---
+
+### 🔒 CLAIMED — Part 12 foundation + Slice 1 — Design System
+**By:** Claude Opus 4.8 · **At:** 2026-07-26 · **Expected:** ~5.5 days
+**Branch:** `slice/01-design-system`
 
 ---
 

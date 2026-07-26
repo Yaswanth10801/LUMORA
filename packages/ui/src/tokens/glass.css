@@ -1,0 +1,58 @@
+/* ══════════════════════════════════════════════════════════════════
+   GLASS PRIMITIVES — planner.md Part 12.2, Step 12.2.1
+
+   The material tokens behind every glass surface. Palette-agnostic:
+   expressed as RGB channels so the recipes can apply alpha.
+
+   ⚠️ The single most common dark-mode glass mistake is keeping the
+   tint white and just lowering opacity — that produces washed-out
+   grey panels. Dark glass is genuinely dark-tinted with a LIGHT edge;
+   the contrast between dark body and light rim is what reads as glass.
+   ══════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Light mode: white glass */
+  --glass-tint: 255 255 255;
+  --glass-edge: 255 255 255;
+  --glass-shadow: 15 23 42; /* neutral-900 as shadow ink */
+  --glass-highlight: 255 255 255;
+
+  /* Opacity ladder — the ONLY permitted alpha values for glass */
+  --glass-alpha-1: 0.55; /* barely there */
+  --glass-alpha-2: 0.65;
+  --glass-alpha-3: 0.75;
+  --glass-alpha-4: 0.85; /* nearly solid */
+
+  /* Blur ladder — the ONLY permitted blur radii */
+  --glass-blur-sm: 8px;
+  --glass-blur-md: 16px;
+  --glass-blur-lg: 28px;
+  --glass-blur-xl: 40px;
+
+  /* Edge opacity */
+  --glass-edge-alpha: 0.7;
+  --glass-edge-alpha-soft: 0.4;
+
+  /* Specular highlight strength (the 1px top rim) */
+  --glass-highlight-alpha: 0.55;
+}
+
+[data-theme='dark'] {
+  /* Dark mode: dark glass, light edge — NOT white glass at low alpha */
+  --glass-tint: 17 24 39;
+  --glass-edge: 255 255 255; /* edge stays light — this is the trick */
+  --glass-shadow: 0 0 0;
+  --glass-highlight: 255 255 255;
+
+  /* Dark glass must be MORE opaque or text becomes unreadable */
+  --glass-alpha-1: 0.6;
+  --glass-alpha-2: 0.72;
+  --glass-alpha-3: 0.82;
+  --glass-alpha-4: 0.9;
+
+  /* A whisper, not a stripe */
+  --glass-edge-alpha: 0.14;
+  --glass-edge-alpha-soft: 0.08;
+
+  --glass-highlight-alpha: 0.18;
+}
