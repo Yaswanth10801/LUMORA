@@ -1,0 +1,182 @@
+# API Conventions
+
+**Base URL:** `/api/v1`
+Endpoints are documented interactively at `/api/docs` (development only) from Slice 3 onward.
+This file covers the conventions that apply to *every* endpoint.
+
+---
+
+## Response shape
+
+Every endpoint returns exactly one of these two shapes. No exceptions.
+
+### Success
+
+```json
+{
+  "data": { },
+  "meta": { "page": 1, "limit": 20, "total": 137, "hasMore": true }
+}
+```
+
+`meta` is present only on list endpoints.
+
+### Failure
+
+```json
+{
+  "error": {
+    "code": "ROADMAP_NOT_FOUND",
+    "message": "That roadmap doesn't exist.",
+    "details": { "field": "goalId" },
+    "requestId": "req_01H..."
+  }
+}
+```
+
+| Field | Purpose |
+|---|---|
+| `code` | Stable, machine-readable. Frontend switches on this |
+| `message` | Safe to show a user directly. Plain language, no jargon |
+| `details` | Optional. Field-level errors for forms |
+| `requestId` | Correlates to server logs and Sentry. Include it in bug reports |
+
+⚠️ Never returns a stack trace, SQL error, file path, or third-party error message.
+
+---
+
+## Authentication
+
+Every endpoint requires a valid JWT unless explicitly marked `@Public()`.
+
+```
+Authorization: Bearer <token>
+```
+
+⚠️ Auth is **global with opt-out**, not opt-in. Forgetting to protect an endpoint is therefore
+impossible; forgetting to *unprotect* one is merely inconvenient.
+
+| Status | Meaning |
+|---|---|
+| `401` | No token, expired token, or invalid token |
+| `403` | Valid token, insufficient permission |
+
+The SDK refreshes the token once on a `401` and retries the original request before giving up.
+
+---
+
+## HTTP methods
+
+| Method | Use | Idempotent |
+|---|---|---|
+| `GET` | Read | Yes |
+| `POST` | Create, or an action | No |
+| `PATCH` | Partial update | No |
+| `PUT` | Full replace (rare) | Yes |
+| `DELETE` | Remove | Yes |
+
+---
+
+## Status codes
+
+| Code | When |
+|---|---|
+| `200` | Success |
+| `201` | Created |
+| `204` | Success, no body (deletes) |
+| `400` | Validation failed — `details` names the fields |
+| `401` | Not authenticated |
+| `403` | Not authorised |
+| `404` | Not found, **or another user's row** |
+| `409` | Conflict (duplicate) |
+| `422` | Semantically invalid but well-formed |
+| `429` | Rate limited — see `Retry-After` |
+| `500` | Our bug. Reported to Sentry |
+| `503` | A dependency is down |
+
+⚠️ Another user's row returns `404`, not `403`. `403` would confirm the row exists.
+
+---
+
+## Pagination
+
+Every list endpoint is paginated. There are no unbounded queries.
+
+```
+GET /api/v1/roadmaps?page=1&limit=20
+```
+
+| Param | Default | Max |
+|---|---|---|
+| `page` | 1 | — |
+| `limit` | 20 | 100 |
+
+---
+
+## Filtering and sorting
+
+```
+GET /api/v1/roadmaps?status=ACTIVE&sort=-createdAt
+```
+
+`-` prefix means descending. Only whitelisted fields are sortable — ⚠️ never interpolate a
+client-supplied string into an `ORDER BY`.
+
+---
+
+## Validation
+
+Every request body, query, and param is validated with a Zod schema from `@lumora/types` before
+it reaches any business logic. The same schemas run in the browser, so client and server agree.
+
+A failure returns `400` with:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Some fields need attention.",
+    "details": { "title": "Title must be at least 3 characters" }
+  }
+}
+```
+
+---
+
+## Rate limits
+
+| Scope | Limit |
+|---|---|
+| Anonymous, per IP | 30/min |
+| Authenticated, per user | 120/min |
+| AI endpoints, per user | 20/min |
+| Auth endpoints, per IP | 5 per 15 min |
+| Uploads, per user | 20/hour |
+
+`429` includes `Retry-After` in seconds.
+
+---
+
+## Streaming *(Slice 4+)*
+
+AI responses stream over Server-Sent Events at `POST /api/v1/ai/stream`:
+
+```
+{ "type": "start",     "messageId": "..." }
+{ "type": "token",     "text": "..." }
+{ "type": "citation",  "chunkId": "...", "quote": "...", "startSec": 272 }
+{ "type": "done",      "usage": { "inputTokens": 0, "outputTokens": 0, "costUsd": 0 } }
+{ "type": "error",     "code": "...", "message": "..." }
+```
+
+Client disconnect aborts the upstream call so we stop paying immediately.
+
+---
+
+## Versioning
+
+The version is in the path: `/api/v1`. A breaking change means `/api/v2`, with `v1` supported
+for at least 6 months.
+
+Non-breaking (no new version): adding a field, adding an optional param, adding an endpoint.
+Breaking: removing or renaming a field, changing a type, changing validation to be stricter.

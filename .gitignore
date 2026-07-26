@@ -1,0 +1,60 @@
+# ─── Dependencies ────────────────────────────────────────────
+node_modules/
+.pnpm-store/
+
+# ─── Build output ────────────────────────────────────────────
+dist/
+build/
+out/
+.next/
+.turbo/
+*.tsbuildinfo
+
+# ─── Environment — NEVER COMMIT THESE ────────────────────────
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+.env.staging
+!.env.example
+
+# ─── Testing ─────────────────────────────────────────────────
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.nyc_output/
+
+# ─── Logs ────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+logs/
+
+# ─── Editors ─────────────────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.recommended.json
+.idea/
+*.swp
+*.swo
+
+# ─── OS ──────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ─── Storybook ───────────────────────────────────────────────
+storybook-static/
+
+# ─── Prisma ──────────────────────────────────────────────────
+prisma/*.db
+prisma/*.db-journal
+
+# ─── Misc ────────────────────────────────────────────────────
+.cache/
+tmp/
+temp/
