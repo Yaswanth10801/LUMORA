@@ -16,15 +16,15 @@
 
 ## CURRENT STATE
 
-**Last updated:** 2026-07-25 — project initialised, no build sessions yet
-**Current slice:** — (not started)
-**Status:** ⬜ AWAITING OWNER SETUP
-**Claimed by:** nobody
-**Build:** n/a · **Tests:** n/a
-**Blockers:** 1 — owner account setup not yet done (see below)
+**Last updated:** 2026-07-26 by Claude Opus 4.8
+**Current slice:** 0 done → next is **Part 12 foundation** (then Slice 1)
+**Status:** ✅ Slice 0 COMPLETE (1 acceptance test deferred — needs GitHub remote)
+**Claimed by:** Claude Opus 4.8 (active session)
+**Build:** ✅ `pnpm check` green · **Tests:** ✅ (placeholder only — no logic exists yet)
+**Blockers:** 1 — B-001 (owner accounts; does NOT block Part 12 or Slice 1)
 **Owner decisions pending:** 0
-**Next action:** Owner completes the 45-minute account setup in `planner.md` Part 7, then the
-first agent reads `AI_FOLLOWER.md` and begins **Part 12 foundation → Slice 0**.
+**Next action:** Execute `planner.md` Part 12 Steps 12.1–12.5 (glass UI foundation, placeholder
+palette) on branch `slice/01-design-system`, then Slice 1 components.
 
 ---
 
@@ -56,7 +56,7 @@ Needed by Slice 4: **OpenRouter**, **OpenAI**. Needed by Slice 6: **Google Cloud
 | # | Slice | Status | Gates | Acceptance | Agent | Completed |
 |---|---|---|---|---|---|---|
 | — | **Part 12 — Glass UI Foundation** ⚡ | ⬜ | 0/7 | 0/20 | — | — |
-| 0 | Product Foundation | ⬜ | 0/7 | 0/7 | — | — |
+| 0 | Product Foundation | ✅ | 6/7¹ | 6/7 (1 deferred²) | Claude | 2026-07-26 |
 | 1 | Design System | ⬜ | 0/7 | 0/8 | — | — |
 | 2 | Website Foundation | ⬜ | 0/7 | 0/14 | — | — |
 | 3 | Backend Platform | ⬜ | 0/7 | 0/15 | — | — |
@@ -75,6 +75,10 @@ Needed by Slice 4: **OpenRouter**, **OpenAI**. Needed by Slice 6: **Google Cloud
 | 16 | Business Platform | ⬜ | 0/7 | 0/15 | — | — |
 
 ⚡ **Part 12 is built first**, before Slice 1's components — see `planner.md` Part 7.
+
+¹ Gate 7 (PR merged, CI green) satisfied as the initial commit to `main` — branch-per-slice
+starts with Slice 1. ² Acceptance test 7 (push → GitHub Actions green) deferred: no GitHub
+remote exists yet (B-001). Logged in **Deferred Verification** below.
 
 **V1 launch = Slices 0–10 complete.** Estimated ~60.5 agent-days.
 **Full plan = Slices 0–16.** Estimated ~88.5 agent-days.
@@ -123,7 +127,10 @@ It **cannot be reconstructed later**.
 
 | Date | Slice | What changed | Why | Agent |
 |---|---|---|---|---|
-| — | — | *none yet* | — | — |
+| 2026-07-26 | 0 | TypeScript pinned 5.9.3, not latest (7.0.2) | TS7 is a major rewrite; ecosystem (tseslint, NestJS, Prisma) not ready. Revisit Slice 15 | Claude |
+| 2026-07-26 | 0 | pnpm via `~/.npm-global`, not corepack | `corepack enable` needs sudo on macOS (EACCES) | Claude |
+
+Full reasoning: `docs/DEVIATIONS.md` D-001, D-002.
 
 ---
 
@@ -134,7 +141,8 @@ these cheaply — that is the point of logging them.*
 
 | Date | Where | The ambiguity | What was chosen | Agent |
 |---|---|---|---|---|
-| — | — | *none yet* | — | — |
+| 2026-07-26 | Slice 0, Step 0.1 | Plan's root `package.json` sample lacks `"type": "module"`, but the config files it specifies are ESM | Added `"type": "module"` to the root — removes Node's module-type warning | Claude |
+| 2026-07-26 | Slice 0, Step 0.3 | How `packages/config` lints *itself* (the shared config needs typed TS sources it doesn't have) | A minimal local `eslint.config.local.js` for this package only; all other packages will use the shared preset | Claude |
 
 ---
 
@@ -144,7 +152,7 @@ these cheaply — that is the point of logging them.*
 
 | Slice | Test # | What it checks | Why deferred | Run when |
 |---|---|---|---|---|
-| — | — | *none yet* | — | — |
+| 0 | 7 | Push a branch → GitHub Actions runs green | No GitHub remote exists (B-001). CI yaml written; secret-gate script verified locally in both pass AND fail directions | Owner creates the GitHub repo and adds the remote |
 
 ---
 
@@ -162,6 +170,58 @@ these cheaply — that is the point of logging them.*
 
 > **Newest entry first.** Every session appends here, even sessions that produced nothing.
 > Format: `AI_FOLLOWER.md` §9.4.
+
+---
+
+### 2026-07-26 · Claude Opus 4.8 · Slice 0 — Product Foundation
+
+**Worked on:** Slice 0, all steps (0.1–0.8)
+**Status:** ✅ SLICE 0 COMPLETE (1 acceptance test deferred)
+
+**Done**
+- Environment: pnpm 11.17.0 installed (user-level prefix — see D-002), git repo initialised,
+  Docker Desktop started
+- Step 0.1 — root `package.json` (pinned deps, all scripts), `pnpm-workspace.yaml`, `turbo.json`
+- Step 0.2 — full folder skeleton per planner Part 4, `.gitkeep`s in empty dirs
+- Step 0.3 — `packages/config`: strict `tsconfig.base.json` (noUncheckedIndexedAccess,
+  exactOptionalPropertyTypes…), shared ESLint (no-`any`, typed linting, import order),
+  Prettier preset. Root configs re-export them
+- Step 0.4 — `.gitignore`, husky hooks: pre-commit (lint-staged) + commit-msg (commitlint),
+  `commitlint.config.js` with the plan's allowed types plus `wip` for handoffs
+- Step 0.5 — `docker-compose.yml`, redis 7-alpine, healthcheck. **Verified: `Up (healthy)`, PONG**
+- Step 0.6 — CI workflow (secret-check → typecheck → lint → test → build) and
+  `scripts/check-secrets.sh` (VITE_-secret ban, committed-key patterns, .env-tracked check).
+  **Verified in both directions: passes clean, exit 1 on a planted `VITE_SUPABASE_SERVICE_ROLE_KEY`**
+- Step 0.7 — docs with real content: README (setup from zero), ARCHITECTURE, CODING_STANDARDS,
+  VERSIONS (pinned list), DEVIATIONS (D-001, D-002), RUNBOOK, API, AI_PROMPTS (stub with the
+  planned prompt index)
+- Step 0.8 — `docs/PRODUCT.md` extracted verbatim from planner Part 1
+- `.env.example` — full contract from planner Part 3.4
+- `docs/slices/slice-00.md` written (Gate 6)
+
+**Gates**
+- Build ✅ (no buildable packages yet — expected at Slice 0)
+- Typecheck ✅ 0 errors · Lint ✅ 0 errors 0 warnings · Test ✅ (placeholder — no logic exists)
+- Acceptance: **6/7 passed, 1 deferred** (test 7 needs a GitHub remote — B-001).
+  Tests 5 and 6 run live: `git commit -m "stuff"` rejected by the hook, `chore:` commit accepted
+
+**Problems hit (details in docs/DEVIATIONS.md and slice-00.md)**
+- `corepack enable` → EACCES on `/usr/local/bin`; used a user-level npm prefix instead
+- TS2742 (non-portable inferred type) on the eslint config exports under pnpm — fixed with
+  explicit `@type {import('eslint').Linter.Config[]}` annotations. ⚠️ Do not remove them
+- Docker daemon was not running; `open -a Docker`, ready in ~20s
+
+**Next agent should**
+1. `export PATH="$HOME/.npm-global/bin:$PATH"` if pnpm is not found
+2. Branch: `git checkout -b slice/01-design-system`
+3. Execute **planner.md Part 12, Steps 12.1–12.5** (build order table §12.10): palette.css
+   (placeholder values!), semantic.css, glass.css, surfaces.css, elevation.ts, spacing/radius/
+   typography/motion tokens, AmbientBackground, ThemeProvider, a11y fallbacks, the `ui:tokens`
+   and `ui:contrast` CI gates, and the Storybook "Foundation" page
+4. Then Slice 1 components (planner line 1288), Tier 1 → 2 → 3
+5. ⚠️ No colour literals outside `palette.css` — the `ui:tokens` script you write must enforce it
+
+**Commits:** `714a952` on `main` (initial — branch-per-slice starts with Slice 1)
 
 ---
 
