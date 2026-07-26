@@ -17,14 +17,15 @@
 ## CURRENT STATE
 
 **Last updated:** 2026-07-26 by Claude Opus 4.8
-**Current slice:** 0 done → next is **Part 12 foundation** (then Slice 1)
-**Status:** ✅ Slice 0 COMPLETE (1 acceptance test deferred — needs GitHub remote)
+**Current slice:** Part 12 foundation ✅ done → next is **Slice 1 components** (Tier 1)
+**Status:** 🔨 IN PROGRESS on `slice/01-design-system`
 **Claimed by:** Claude Opus 4.8 (active session)
-**Build:** ✅ `pnpm check` green · **Tests:** ✅ (placeholder only — no logic exists yet)
-**Blockers:** 1 — B-001 (owner accounts; does NOT block Part 12 or Slice 1)
+**Build:** ✅ `pnpm check` green (typecheck, lint, 12/12 tests, ui:tokens, ui:contrast)
+**Blockers:** 1 — B-001 (owner accounts; does NOT block Slice 1)
 **Owner decisions pending:** 0
-**Next action:** Execute `planner.md` Part 12 Steps 12.1–12.5 (glass UI foundation, placeholder
-palette) on branch `slice/01-design-system`, then Slice 1 components.
+**Next action:** Build Slice 1 Tier 1 components (Button, Input, Textarea, Select, Checkbox/
+Radio/Switch, Label/FormField, Badge, Avatar, Icon, Spinner/Progress, Skeleton) per planner.md
+line 1288, each picking an elevation level from Part 12.4. Then Tier 2, Tier 3, Storybook.
 
 ---
 
@@ -55,7 +56,7 @@ Needed by Slice 4: **OpenRouter**, **OpenAI**. Needed by Slice 6: **Google Cloud
 
 | # | Slice | Status | Gates | Acceptance | Agent | Completed |
 |---|---|---|---|---|---|---|
-| — | **Part 12 — Glass UI Foundation** ⚡ | ⬜ | 0/7 | 0/20 | — | — |
+| — | **Part 12 — Glass UI Foundation** ⚡ | ✅ | 6/7³ | 8/20 (12 need components/Storybook) | Claude | 2026-07-26 |
 | 0 | Product Foundation | ✅ | 6/7¹ | 6/7 (1 deferred²) | Claude | 2026-07-26 |
 | 1 | Design System | ⬜ | 0/7 | 0/8 | — | — |
 | 2 | Website Foundation | ⬜ | 0/7 | 0/14 | — | — |
@@ -79,6 +80,9 @@ Needed by Slice 4: **OpenRouter**, **OpenAI**. Needed by Slice 6: **Google Cloud
 ¹ Gate 7 (PR merged, CI green) satisfied as the initial commit to `main` — branch-per-slice
 starts with Slice 1. ² Acceptance test 7 (push → GitHub Actions green) deferred: no GitHub
 remote exists yet (B-001). Logged in **Deferred Verification** below.
+³ Part 12 gate 7 (merge) lands with the Slice 1 PR — same branch. Its remaining 12 acceptance
+tests need Storybook/components (Slice 1) or a physical check (laptop fan, 200% zoom) the owner
+should do on the foundation.html page.
 
 **V1 launch = Slices 0–10 complete.** Estimated ~60.5 agent-days.
 **Full plan = Slices 0–16.** Estimated ~88.5 agent-days.
@@ -182,6 +186,72 @@ these cheaply — that is the point of logging them.*
 ### 🔒 CLAIMED — Part 12 foundation + Slice 1 — Design System
 **By:** Claude Opus 4.8 · **At:** 2026-07-26 · **Expected:** ~5.5 days
 **Branch:** `slice/01-design-system`
+
+---
+
+### 2026-07-26 (later) · Claude Opus 4.8 · Part 12 — Glass UI Foundation
+
+**Worked on:** Part 12 build-order steps 1–10 (planner.md §12.10), plus palette receipt
+**Status:** ✅ PART 12 FOUNDATION COMPLETE — Slice 1 components are next
+
+**Done**
+- `packages/ui` package: strict tsconfig, eslint (+react-hooks plugin, pinned 7.1.1), vitest+jsdom
+- **Tokens:** `palette.css` (placeholder raw scales — the ONLY colour-literal file),
+  `semantic.css` (light+dark, learning-domain tokens: mastery-*, streak-flame, ai-accent),
+  `glass.css` (material primitives, dark glass = dark tint + light edge),
+  `surfaces.css` (glass-1…4 + solid + scrim + specular rim + reduced-transparency and
+  increased-contrast fallbacks), `typography.css` (full scale, measure/tabular utilities,
+  weight-500-on-glass rule), `a11y.css` (reduced-motion, focus-visible ring, sr-only),
+  `elevation.ts` / `spacing.ts` / `motion.ts` (typed ladders)
+- **Components:** `ThemeProvider` (light/dark/system, localStorage, matchMedia follow,
+  exported pre-paint `themeInitScript`), `AmbientBackground` (3 gradient blobs from CSS vars +
+  inline SVG grain at 2.5% + vignette; static, aria-hidden)
+- **Gates:** `pnpm ui:tokens` (scans ui/sdk/web/api for hex, rgb()/hsl()/oklch literals and
+  numbered-scale classes; **verified against planted violations — caught all 3**);
+  `pnpm ui:contrast` (parses the token files, resolves var chains, WCAG math, glass composited
+  over canvas — **42 pairings, both themes**). Both wired into `pnpm check` and CI
+- **Proof page:** `packages/ui/foundation.html` — zero-dependency, opens directly in a browser;
+  elevation ladder, glass materials, type scale, mastery semantics, live palette swatches,
+  theme toggle. Opened for the owner
+- **Palette:** owner's base hues received (`#FFEBD3` `#D2B0FF` `#F5CCCB`) → `docs/PALETTE.md`
+  with contrast analysis and the exact Gemini generation brief. Placeholder stays active
+
+**The contrast gate caught a real bug on its first run:** white text on `brand-500` in dark
+mode = 4.47:1 — just under AA. Fixed by re-pointing `--bg-brand-primary` to `brand-600` in
+`semantic.css` (dark block only). Exactly the failure mode the gate exists for; zero components
+touched.
+
+**Gates**
+- Typecheck ✅ · Lint ✅ 0/0 · Tests ✅ **12/12** · ui:tokens ✅ · ui:contrast ✅ 42/42
+- Part 12 acceptance (§12.11): 8/20 verifiable now — #2 rim ✓, #3 dark glass ✓ (foundation
+  page), #4 text on glass ✓ (contrast gate), #7 single-hex swap ✓ (by construction + swatches
+  render from live vars), #8 planted violation fails build ✓, #9 contrast gate names pairs ✓,
+  #10/#12 fallback CSS ships ✓. Remaining 12 need Slice 1 components/Storybook or physical
+  owner checks
+
+**Problems hit**
+- pnpm 11 blocks postinstall scripts by default → `pnpm approve-builds esbuild`; the
+  `pnpm.onlyBuiltDependencies` package.json field is no longer read in v11 (warning) — the
+  approval lives in `pnpm-workspace.yaml` `allowBuilds`
+- jsdom lacks `matchMedia` → stubbed in `vitest.setup.ts`
+- lint-staged spawned bare `eslint` from the root where it isn't installed → pre-commit now
+  runs prettier only; **eslint gates remain in `pnpm check` and CI** (not weakened, relocated)
+- `new Function()` in a test tripped `no-implied-eval` → test validates the init-script's
+  shape instead of evaluating it
+
+**Next agent should**
+1. `pnpm install && pnpm check` — confirm green (should be instant, all cached)
+2. Open `packages/ui/foundation.html` — this is what the system looks like
+3. Build **Slice 1 Tier 1 components** (planner line 1288): Button first (all variants ×
+   sizes × states), then Input, Textarea, Select, Checkbox/Radio/Switch, Label/FormField,
+   Badge, Avatar, Icon, Spinner/Progress, Skeleton
+4. Every component: pick an elevation level from `ELEVATION` (never hand-write glass), use
+   semantic tokens only (ui:tokens will catch you), keyboard support, and a test
+5. Then Tier 2, Tier 3, Storybook, and re-run the §12.11 acceptance list
+6. ⚠️ Inter/JetBrains woff2 files are NOT yet in `src/assets/fonts/` — typography.css
+   declares them; fetch and drop them in during Slice 1 or the fallback stack renders
+
+**Commits:** `ca3edd2` on `slice/01-design-system`
 
 ---
 
