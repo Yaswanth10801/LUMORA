@@ -16,16 +16,19 @@
 
 ## CURRENT STATE
 
-**Last updated:** 2026-07-26 by Claude Opus 4.8
-**Current slice:** Part 12 foundation ✅ done → next is **Slice 1 components** (Tier 1)
+**Last updated:** 2026-07-27 by Claude (Fable 5)
+**Current slice:** Slice 1 — **Tier 1 complete (12 primitives)** + live dashboard shell in `apps/web`
 **Status:** 🔨 IN PROGRESS on `slice/01-design-system`
-**Claimed by:** Claude Opus 4.8 (active session)
-**Build:** ✅ `pnpm check` green (typecheck, lint, 12/12 tests, ui:tokens, ui:contrast)
-**Blockers:** 1 — B-001 (owner accounts; does NOT block Slice 1)
-**Owner decisions pending:** 0
-**Next action:** Build Slice 1 Tier 1 components (Button, Input, Textarea, Select, Checkbox/
-Radio/Switch, Label/FormField, Badge, Avatar, Icon, Spinner/Progress, Skeleton) per planner.md
-line 1288, each picking an elevation level from Part 12.4. Then Tier 2, Tier 3, Storybook.
+**Claimed by:** Claude (session ended cleanly — unclaimed, safe to pick up)
+**Build:** ✅ `pnpm check` green (typecheck, lint, **35/35 tests**, ui:tokens, ui:contrast 42/42)
+· ✅ `@lumora/web` prod build green · ✅ dev server verified at `localhost:5173`
+**Blockers:** 1 — B-001 (partially eased: Supabase project exists, MCP connected,
+project ref `ybimrervmmajsbclxbxy`, public schema still empty)
+**Owner decisions pending:** 0 (two were resolved this session — see 2026-07-27 entry)
+**Next action:** Slice 1 **Tier 2 composites** (Card, Modal/Dialog, Tabs, Toast, Tooltip,
+Dropdown/Menu per planner.md Slice 1 component table), then Tier 3 Lumora-specific
+(MasteryBadge, StreakFlame, XPBar…), then Storybook + re-run Part 12 §12.11 acceptance.
+Dashboard (`cd apps/web && pnpm dev`) uses mock data until Slice 3+.
 
 ---
 
@@ -58,7 +61,7 @@ Needed by Slice 4: **OpenRouter**, **OpenAI**. Needed by Slice 6: **Google Cloud
 |---|---|---|---|---|---|---|
 | — | **Part 12 — Glass UI Foundation** ⚡ | ✅ | 6/7³ | 8/20 (12 need components/Storybook) | Claude | 2026-07-26 |
 | 0 | Product Foundation | ✅ | 6/7¹ | 6/7 (1 deferred²) | Claude | 2026-07-26 |
-| 1 | Design System | ⬜ | 0/7 | 0/8 | — | — |
+| 1 | Design System | 🔨 | 0/7 | Tier 1 of 3 built | Claude | — |
 | 2 | Website Foundation | ⬜ | 0/7 | 0/14 | — | — |
 | 3 | Backend Platform | ⬜ | 0/7 | 0/15 | — | — |
 | 4 | AI Infrastructure | ⬜ | 0/7 | 0/12 | — | — |
@@ -139,6 +142,9 @@ It **cannot be reconstructed later**.
 |---|---|---|---|---|
 | 2026-07-26 | 0 | TypeScript pinned 5.9.3, not latest (7.0.2) | TS7 is a major rewrite; ecosystem (tseslint, NestJS, Prisma) not ready. Revisit Slice 15 | Claude |
 | 2026-07-26 | 0 | pnpm via `~/.npm-global`, not corepack | `corepack enable` needs sudo on macOS (EACCES) | Claude |
+| 2026-07-26 | P12 | `foundation.html` proof page replaced by a static dashboard mockup (contains hardcoded rgba() — outside `ui:tokens` scan scope) | Owner asked Antigravity for a dashboard preview; owner chose 2026-07-27 to keep it (original at `ca3edd2`) | Antigravity |
+| 2026-07-26 | P12 | `--neutral-950` changed `2 6 23` → `1 2 17` in `palette.css` | Match the logo's deep-navy canvas (`option 1.png`); `ui:contrast` still 42/42 | Antigravity |
+| 2026-07-27 | 1 | Dashboard page built in `apps/web` during Slice 1 (planner puts the website app in Slice 2) | Owner's explicit request; page is a component showcase with mock data, so Slice 2 is not pre-empted | Claude |
 
 Full reasoning: `docs/DEVIATIONS.md` D-001, D-002.
 
@@ -186,6 +192,88 @@ these cheaply — that is the point of logging them.*
 ### 🔒 CLAIMED — Part 12 foundation + Slice 1 — Design System
 **By:** Claude Opus 4.8 · **At:** 2026-07-26 · **Expected:** ~5.5 days
 **Branch:** `slice/01-design-system`
+
+---
+
+### 2026-07-27 · Claude (Fable 5) · Slice 1 Tier 1 + Lumora dashboard shell
+
+**Worked on:** Recovery from the unlogged Antigravity session (below), Slice 1 Tier 1
+components (planner Slice 1 component table), the first real page in `apps/web`
+**Status:** ✅ TIER 1 COMPLETE + DASHBOARD LIVE — Tier 2/3 + Storybook remain
+
+**Owner decisions resolved this session**
+1. *Where does the dashboard live?* → **Real React app in `apps/web`** (not a static mockup)
+2. *Restore the destroyed foundation.html proof page?* → **No — keep Antigravity's mockup**;
+   the original proof page survives in git history at `ca3edd2`
+
+**Done**
+- **Repair:** Antigravity pinned `vite@7.3.4` (does not exist on npm — install was broken
+  repo-wide) → `7.3.6`; root `tsconfig.json` had references to projects without tsconfigs →
+  minimal solution config (per-package typecheck runs via turbo). Its palette tweak and
+  mockup were kept as owner-approved deviations (see table)
+- **Tier 1 (12 primitives)** in `packages/ui/src/components/`: Button, Input, Textarea
+  (auto-grow + char counter), Select, Checkbox/Radio/Switch (real hidden inputs — native
+  keyboard/SR semantics), Label/FormField (id/aria wiring, error swaps helper + `role=alert`),
+  Badge, Avatar, Icon (lucide-react 1.27.0), Spinner, Progress + ProgressRing, Skeleton.
+  Semantic tokens only; every surface from the `ELEVATION` ladder. **23 new tests (35 total)**
+- **Fonts shipped:** InterVariable + JetBrains Mono woff2 into `src/assets/fonts/` —
+  closes the Part 12 handoff warning (fallback stack no longer renders)
+- **`apps/web`:** Vite 7.3.6 + React 19.2.4 scaffold (strict tsconfig, shared eslint,
+  pre-paint theme script in index.html) and `DashboardPage` — nav with theme toggle, hero
+  with ProgressRing, three module cards, mock AI-tutor widget, weekly stats on `glass-1`.
+  All mock data (backend = Slice 3, tutor = Slice 8)
+- **Supabase MCP** authenticated against project `ybimrervmmajsbclxbxy` (public schema empty)
+
+**Gates**
+- `pnpm check` ✅ end-to-end: typecheck · lint 0/0 · **tests 35/35** · ui:tokens ·
+  ui:contrast **42/42** — plus `@lumora/web` prod build ✅ (210 kB js → 67 kB gz) and a live
+  dev-server check (/, main.tsx transform, page, css, logo all 200; vite log clean)
+
+**Problems hit**
+- jsdom's synthetic `fireEvent.click` toggles a **disabled** checkbox (real browsers block
+  activation) → the disabled test now asserts the shipped contract: native `disabled`
+  attribute + wrapper class, not jsdom's non-spec click behaviour
+- Checkable/Textarea had a half-finished ref-merge: forwarded refs were dropped → `setRefs`
+  (merges forwarded + inner ref) wired onto the actual inputs; Textarea also sizes initial
+  `defaultValue` content pre-paint via `useLayoutEffect`
+- Root-level logo scratch images (`option 1.png`, ChatGPT/krea pngs) left **untracked** on
+  purpose — owner assets, not code; the shipped logo copies live in `apps/web/public/` and
+  `packages/ui/`
+
+**Next agent should**
+1. `export PATH="$HOME/.npm-global/bin:$PATH" && pnpm install && pnpm check` — expect green
+2. `cd apps/web && pnpm dev` → `localhost:5173` — this is the product surface now
+3. Build **Tier 2 composites** (Card, Modal/Dialog, Tabs, Toast, Tooltip, Dropdown/Menu),
+   then **Tier 3** (MasteryBadge, StreakFlame, XPBar, GlassPanel…), then **Storybook** and
+   re-run Part 12 §12.11 acceptance
+4. Deferred within Tier 1 (small, do during Tier 2): searchable/combobox Select variant,
+   axe automated a11y pass, Button loading-state story
+5. ⚠️ `foundation.html` is now a static mockup with hardcoded rgba() literals — it is outside
+   `ui:tokens` scan scope by design, but do NOT copy styles from it; copy from
+   `components.css`/tokens
+
+**Commits:** `23d4046` (chore — keep Antigravity work + MCP config), `8fd9703` (feat(ui) —
+Tier 1), `c0a80e2` (feat(web) — dashboard), plus the docs(log) commit for this entry, all on
+`slice/01-design-system`
+
+---
+
+### 2026-07-26 (evening) · Antigravity · interim session — RETROACTIVE LOG
+
+*Logged 2026-07-27 by Claude from the owner's chat transcript. Antigravity did not write a
+session entry (AI_FOLLOWER.md §9 violation) — this entry reconstructs what it did.*
+
+**Worked on:** Logo integration + a static dashboard preview, at the owner's request
+**Status:** ⚠️ finished with a broken install and no log
+
+**Done (kept):** logo theme-blending (dark: `mix-blend-mode: screen`; light: invert +
+hue-rotate + multiply); `--neutral-950` → `1 2 17`; replaced `foundation.html` with a static
+dashboard mockup (all owner-ratified 2026-07-27 — see DEVIATIONS)
+**Broke (fixed 2026-07-27):** pinned nonexistent `vite@7.3.4` (install failed repo-wide);
+root tsconfig references to projects that have no tsconfig; hardcoded rgba() literals in
+`foundation.html` (uncaught — the file is outside `ui:tokens` scope)
+
+**Commits:** none — everything was left uncommitted in the working tree
 
 ---
 
