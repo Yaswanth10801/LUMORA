@@ -39,6 +39,47 @@ export type { ProgressProps, ProgressRingProps } from './components/Progress'
 export { Skeleton } from './components/Skeleton'
 export type { SkeletonProps, SkeletonShape } from './components/Skeleton'
 
+// ── Tier 2 composites (Slice 1, Step 1.2) ──────────────────────
+export { Card, CardHeader, CardBody, CardFooter } from './components/Card'
+export type { CardProps, CardSectionProps } from './components/Card'
+export { Dialog } from './components/Dialog'
+export type { DialogProps, DialogSize } from './components/Dialog'
+export { Drawer } from './components/Drawer'
+export type { DrawerProps, DrawerSide } from './components/Drawer'
+export { DropdownMenu } from './components/DropdownMenu'
+export type {
+  DropdownMenuProps,
+  MenuItem,
+  MenuAction,
+  MenuSeparator,
+  MenuLabel,
+  MenuTriggerProps,
+} from './components/DropdownMenu'
+export { Tooltip } from './components/Tooltip'
+export type { TooltipProps, TooltipSide } from './components/Tooltip'
+export { Tabs, TabList, Tab, TabPanel } from './components/Tabs'
+export type {
+  TabsProps,
+  TabListProps,
+  TabProps,
+  TabPanelProps,
+  TabsVariant,
+} from './components/Tabs'
+export { Accordion, AccordionItem } from './components/Accordion'
+export type { AccordionProps, AccordionItemProps } from './components/Accordion'
+export { ToastProvider, useToast } from './components/Toast'
+export type { ToastOptions, ToastVariant } from './components/Toast'
+export { Table } from './components/Table'
+export type { TableProps, TableColumn } from './components/Table'
+export { Pagination } from './components/Pagination'
+export type { PaginationProps } from './components/Pagination'
+export { Breadcrumb } from './components/Breadcrumb'
+export type { BreadcrumbProps, BreadcrumbItem } from './components/Breadcrumb'
+export { EmptyState, ErrorState } from './components/EmptyState'
+export type { EmptyStateProps, ErrorStateProps } from './components/EmptyState'
+export { Command } from './components/Command'
+export type { CommandProps, CommandItem } from './components/Command'
+
 // ── Tokens ─────────────────────────────────────────────────────
 export { ELEVATION, RADIUS, nestedRadius } from './tokens/elevation'
 export type { ElevationLevel, Radius } from './tokens/elevation'
