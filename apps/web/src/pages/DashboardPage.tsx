@@ -10,12 +10,15 @@ import {
   Avatar,
   Badge,
   Button,
+  Command,
   ELEVATION,
   Icon,
   Input,
   Progress,
   ProgressRing,
   useTheme,
+  useToast,
+  type CommandItem,
 } from '@lumora/ui'
 import {
   BookOpen,
@@ -26,6 +29,7 @@ import {
   Flame,
   Layers,
   Lock,
+  Map,
   Moon,
   Play,
   Search,
@@ -36,7 +40,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 const NAV_LINKS = ['Dashboard', 'Roadmaps', 'AI Tutor', 'Workspace', 'Analytics'] as const
 
@@ -92,7 +96,7 @@ const TUTOR_CHIPS = [
   { icon: Sparkles, text: 'Explain a concept' },
 ] as const
 
-function Navbar() {
+function Navbar({ onOpenPalette }: { onOpenPalette: () => void }) {
   const { resolved, setMode } = useTheme()
   return (
     <nav className={`dash-nav ${ELEVATION.floating.className}`} aria-label="Main">
@@ -113,7 +117,12 @@ function Navbar() {
         ))}
       </ul>
       <div className="dash-nav__actions">
-        <Button variant="ghost" size="sm" iconStart={<Icon icon={Search} />}>
+        <Button
+          variant="ghost"
+          size="sm"
+          iconStart={<Icon icon={Search} />}
+          onClick={onOpenPalette}
+        >
           ⌘K
         </Button>
         <Badge variant="warning" pill>
@@ -306,10 +315,101 @@ function Stats() {
   )
 }
 
+function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { toast } = useToast()
+  const { resolved, setMode } = useTheme()
+
+  // Real actions where they exist; honest toasts where the feature
+  // lands in a later slice.
+  const later = (what: string, slice: number) => () => {
+    toast({
+      title: `${what} arrives with Slice ${String(slice)}`,
+      description: 'The palette is real — that destination is still being built.',
+    })
+  }
+
+  const items: CommandItem[] = [
+    {
+      id: 'resume',
+      label: 'Resume learning',
+      icon: Play,
+      group: 'Learn',
+      onSelect: later('The lesson player', 5),
+    },
+    {
+      id: 'quiz',
+      label: 'Take a quick quiz',
+      icon: Zap,
+      group: 'Learn',
+      onSelect: later('Quizzes', 8),
+    },
+    {
+      id: 'cards',
+      label: 'Review flashcards',
+      icon: BookOpen,
+      group: 'Learn',
+      onSelect: later('Spaced repetition', 8),
+    },
+    {
+      id: 'roadmaps',
+      label: 'Go to roadmaps',
+      icon: Map,
+      group: 'Navigate',
+      keywords: ['learn', 'curriculum'],
+      onSelect: later('Routing', 2),
+    },
+    {
+      id: 'tutor',
+      label: 'Ask the AI tutor',
+      icon: Sparkles,
+      group: 'Navigate',
+      keywords: ['chat', 'help'],
+      onSelect: later('The real tutor', 8),
+    },
+    {
+      id: 'theme',
+      label: resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
+      icon: resolved === 'dark' ? Sun : Moon,
+      group: 'Preferences',
+      keywords: ['dark', 'light', 'appearance'],
+      onSelect: () => {
+        setMode(resolved === 'dark' ? 'light' : 'dark')
+      },
+    },
+  ]
+
+  return <Command open={open} onClose={onClose} items={items} />
+}
+
 export function DashboardPage() {
+  const [paletteOpen, setPaletteOpen] = useState(false)
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPaletteOpen((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [])
+
   return (
     <div className="dash">
-      <Navbar />
+      <Navbar
+        onOpenPalette={() => {
+          setPaletteOpen(true)
+        }}
+      />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => {
+          setPaletteOpen(false)
+        }}
+      />
       <Hero />
       <section aria-label="Active curriculum">
         <div className="dash-section__head">
