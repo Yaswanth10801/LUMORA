@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lumora — AI Learning OS</title>
+    <link rel="icon" type="image/png" href="/lumora-logo.png" />
+    <!-- Pre-paint theme: MUST run before any stylesheet so there is no
+         white flash (planner.md Step 1.4). Mirrors themeInitScript. -->
+    <script>
+      ;(function () {
+        try {
+          var m = localStorage.getItem('lumora-theme')
+          var t =
+            m === 'light' || m === 'dark'
+              ? m
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+          document.documentElement.setAttribute('data-theme', t)
+          document.documentElement.style.colorScheme = t
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark')
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
