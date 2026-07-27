@@ -1,8 +1,3 @@
-
-
-
-
-
 # LUMORA — MASTER BUILD PLAN
 
 **Document type:** Execution Plan (PRD + Technical Design + Engineering Handbook)

@@ -107,6 +107,6 @@
   --neutral-700: 51 65 85;
   --neutral-800: 30 41 59;
   --neutral-900: 15 23 42;
-  --neutral-950: 2 6 23;
+  --neutral-950: 1 2 17; /* matches the logo's deep-navy canvas (option 1.png) */
   --neutral-1000: 0 0 0;
 }

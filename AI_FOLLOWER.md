@@ -1,3 +1,10 @@
+
+
+
+
+
+
+
 # AI_FOLLOWER.md — OPERATING INSTRUCTIONS
 
 **For:** Claude · Gemini · Antigravity · any AI agent building Lumora
@@ -41,11 +48,11 @@ Section 10 lists the moments the AI will stop and ask you something.
 
 ## 1. WHAT THESE THREE FILES ARE
 
-| File | Role | Who writes it |
-|---|---|---|
-| **`planner.md`** | The plan. Specification, architecture, all 17 slices, UI system, fine-tuning reminder | **Nobody edits it during the build.** Changes require owner approval (§7.3) |
-| **`AI_FOLLOWER.md`** | This file. How to execute the plan | Nobody. It is fixed |
-| **`completion.md`** | The log. What has actually been built, by whom, when, and what broke | **Every AI, every session, without exception** |
+| File                         | Role                                                                                  | Who writes it                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| **`planner.md`**     | The plan. Specification, architecture, all 17 slices, UI system, fine-tuning reminder | **Nobody edits it during the build.** Changes require owner approval (§7.3) |
+| **`AI_FOLLOWER.md`** | This file. How to execute the plan                                                    | Nobody. It is fixed                                                                |
+| **`completion.md`**  | The log. What has actually been built, by whom, when, and what broke                  | **Every AI, every session, without exception**                               |
 
 ⚠️ **The most common way this project fails is an AI that builds well but logs nothing.** The next
 session — possibly a different model, possibly weeks later — then has no idea what exists, rebuilds
@@ -85,14 +92,14 @@ what prevents two agents doing the same slice twice.
 
 ### 2.2 During the session
 
-| Rule | Detail |
-|---|---|
-| Follow the slice's steps **in the written order** | The order encodes dependencies |
-| Build **only** what the current slice lists | Anything else is scope creep, even if it seems obviously needed |
-| Commit **frequently**, with Conventional Commits | `feat(api): add roadmap generation endpoint` |
-| Log a blocker **the moment** you hit it | Not at the end. A blocker written down late has already cost time |
-| If the plan is ambiguous | Re-read the surrounding section, then §7.2 |
-| If the plan is wrong | §7.3. Do not silently "fix" it |
+| Rule                                                   | Detail                                                            |
+| ------------------------------------------------------ | ----------------------------------------------------------------- |
+| Follow the slice's steps**in the written order** | The order encodes dependencies                                    |
+| Build**only** what the current slice lists       | Anything else is scope creep, even if it seems obviously needed   |
+| Commit**frequently**, with Conventional Commits  | `feat(api): add roadmap generation endpoint`                    |
+| Log a blocker**the moment** you hit it           | Not at the end. A blocker written down late has already cost time |
+| If the plan is ambiguous                               | Re-read the surrounding section, then §7.2                       |
+| If the plan is wrong                                   | §7.3. Do not silently "fix" it                                   |
 
 ### 2.3 Session end — mandatory, even if you finished nothing
 
@@ -135,13 +142,13 @@ far more than one extra half-built component. Signs you are approaching the limi
 
 In priority order:
 
-| # | Action | Why |
-|---|---|---|
-| 1 | **Finish the file you are editing** | ⚠️ A half-written file that does not parse blocks the next agent entirely |
-| 2 | **Run `pnpm typecheck && pnpm lint`** | The next agent must know if it inherits a clean or broken tree |
-| 3 | **Commit everything**, even if incomplete | `wip(slice-03): auth guard — incomplete, see completion.md` |
-| 4 | **Write the handoff entry** (below) | The actual memory transfer |
-| 5 | **Commit `completion.md` separately** | So the log commit is easy to find |
+| # | Action                                          | Why                                                                         |
+| - | ----------------------------------------------- | --------------------------------------------------------------------------- |
+| 1 | **Finish the file you are editing**       | ⚠️ A half-written file that does not parse blocks the next agent entirely |
+| 2 | **Run `pnpm typecheck && pnpm lint`**   | The next agent must know if it inherits a clean or broken tree              |
+| 3 | **Commit everything**, even if incomplete | `wip(slice-03): auth guard — incomplete, see completion.md`              |
+| 4 | **Write the handoff entry** (below)       | The actual memory transfer                                                  |
+| 5 | **Commit `completion.md` separately**   | So the log commit is easy to find                                           |
 
 ⚠️ **Never leave uncommitted work.** The next session may be a different tool on a different day.
 Uncommitted changes are invisible to it and will be lost or conflict.
@@ -227,20 +234,20 @@ naming, and library choice. Anything you left implicit will likely be resolved d
 These come from `planner.md` Part 0. They are repeated here because they are the ones most
 often broken.
 
-| # | Directive | Why it matters |
-|---|---|---|
-| 1 | **One slice at a time, in numeric order** | Each slice depends on the last. Skipping produces a house with no foundation |
-| 2 | **All 7 Definition-of-Done gates before moving on** | See §5. "Mostly done" compounds into unshippable |
-| 3 | **Never invent a technology** | If it is not in `planner.md` Part 3, you may not use it. Ask instead |
-| 4 | **TypeScript strict, no `any`** | Use `unknown` and narrow it |
-| 5 | **No secrets in code, ever** | ⚠️ Especially never a `VITE_`-prefixed secret — that ships to the browser |
-| 6 | **Every endpoint validates input with Zod** | Before it touches the database |
-| 7 | **Every user-owned query filters by `userId` server-side** | Never trust an ID from the browser |
-| 8 | **No colour literals outside `palette.css`** | ⚠️ Breaks the pending Gemini palette swap. Part 12.3 |
-| 9 | **No model names in feature code** | Route by task name through the Model Router. Part 4.1 |
-| 10 | **Log full AI input + output + outcome** | The fine-tuning data in Part 13 cannot be retrofitted |
-| 11 | **Every migration is a file** | Never edit the database by hand |
-| 12 | **Accessibility is not optional** | Keyboard-reachable, named, contrast-checked |
+| #  | Directive                                                          | Why it matters                                                                |
+| -- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| 1  | **One slice at a time, in numeric order**                    | Each slice depends on the last. Skipping produces a house with no foundation  |
+| 2  | **All 7 Definition-of-Done gates before moving on**          | See §5. "Mostly done" compounds into unshippable                             |
+| 3  | **Never invent a technology**                                | If it is not in`planner.md` Part 3, you may not use it. Ask instead         |
+| 4  | **TypeScript strict, no `any`**                            | Use`unknown` and narrow it                                                  |
+| 5  | **No secrets in code, ever**                                 | ⚠️ Especially never a`VITE_`-prefixed secret — that ships to the browser |
+| 6  | **Every endpoint validates input with Zod**                  | Before it touches the database                                                |
+| 7  | **Every user-owned query filters by `userId` server-side** | Never trust an ID from the browser                                            |
+| 8  | **No colour literals outside `palette.css`**               | ⚠️ Breaks the pending Gemini palette swap. Part 12.3                        |
+| 9  | **No model names in feature code**                           | Route by task name through the Model Router. Part 4.1                         |
+| 10 | **Log full AI input + output + outcome**                     | The fine-tuning data in Part 13 cannot be retrofitted                         |
+| 11 | **Every migration is a file**                                | Never edit the database by hand                                               |
+| 12 | **Accessibility is not optional**                            | Keyboard-reachable, named, contrast-checked                                   |
 
 ---
 
@@ -251,14 +258,14 @@ task, and they must not work on the same thing at the same time. This section as
 
 ### 4.1 Role assignment
 
-| Task | Best suited | Why |
-|---|---|---|
-| **Executing slices (writing the code)** | Claude or Antigravity | Long multi-file work, strict adherence to a spec |
-| **Generating the colour palette** | **Gemini** | The owner's explicit choice. Spec in `planner.md` §12.3 |
-| **Curriculum & skill-graph seed content** | Either | High volume, needs breadth |
-| **Prompt writing and refinement** | Claude | Prompt-on-prompt work |
-| **Code review of another AI's slice** | The *other* model | ⚠️ A model reviewing its own work is the weakest possible review |
-| **Anything touching security or auth** | Either — but **always** with a second-model review | The cost of a mistake is unrecoverable |
+| Task                                            | Best suited                                              | Why                                                                |
+| ----------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------ |
+| **Executing slices (writing the code)**   | Claude or Antigravity                                    | Long multi-file work, strict adherence to a spec                   |
+| **Generating the colour palette**         | **Gemini**                                         | The owner's explicit choice. Spec in`planner.md` §12.3          |
+| **Curriculum & skill-graph seed content** | Either                                                   | High volume, needs breadth                                         |
+| **Prompt writing and refinement**         | Claude                                                   | Prompt-on-prompt work                                              |
+| **Code review of another AI's slice**     | The*other* model                                       | ⚠️ A model reviewing its own work is the weakest possible review |
+| **Anything touching security or auth**    | Either — but**always** with a second-model review | The cost of a mistake is unrecoverable                             |
 
 ### 4.2 Instructions specific to **Claude**
 
@@ -312,15 +319,15 @@ If two AIs disagree about how to implement something:
 
 A slice is done when **all seven gates pass**. Not six. The gates are from `planner.md` Part 0.3.
 
-| # | Gate | Command / method | Evidence to log |
-|---|---|---|---|
-| 1 | Builds | `pnpm build` | "clean" |
-| 2 | Types | `pnpm typecheck` | "0 errors" |
-| 3 | Lint | `pnpm lint` | "0 errors, 0 warnings" |
-| 4 | Tests | `pnpm test` | pass count + coverage % |
-| 5 | **Acceptance** | Run **every** ✅ row in the slice's table, by hand | `14/14 passed` |
-| 6 | Docs | `docs/slices/slice-NN.md` written | file path |
-| 7 | Merged | PR merged to `main`, CI green | commit SHA |
+| # | Gate                 | Command / method                                        | Evidence to log         |
+| - | -------------------- | ------------------------------------------------------- | ----------------------- |
+| 1 | Builds               | `pnpm build`                                          | "clean"                 |
+| 2 | Types                | `pnpm typecheck`                                      | "0 errors"              |
+| 3 | Lint                 | `pnpm lint`                                           | "0 errors, 0 warnings"  |
+| 4 | Tests                | `pnpm test`                                           | pass count + coverage % |
+| 5 | **Acceptance** | Run**every** ✅ row in the slice's table, by hand | `14/14 passed`        |
+| 6 | Docs                 | `docs/slices/slice-NN.md` written                     | file path               |
+| 7 | Merged               | PR merged to`main`, CI green                          | commit SHA              |
 
 ### 5.1 Rules about acceptance tests
 
@@ -328,8 +335,7 @@ A slice is done when **all seven gates pass**. Not six. The gates are from `plan
 
 1. **Run each test. Actually run it.** Do not reason that it would pass. Open the browser, click
    the button, read the output.
-2. **Report the real result.** `12/14 passed` with the two failures named is a good report. `14/14
-   passed` when you ran nine is a lie that will surface three slices later, at ten times the cost.
+2. **Report the real result.** `12/14 passed` with the two failures named is a good report. `14/14 passed` when you ran nine is a lie that will surface three slices later, at ten times the cost.
 3. **A failing acceptance test means the slice is not done.** Not "done with a known issue."
 4. If a test cannot be run — needs a paid account, needs production, needs a week of data — mark
    it **`DEFERRED`** with the reason, and list it in `completion.md` under **Deferred Verification**.
@@ -353,52 +359,52 @@ Report format for partial work is in §9.4.
 
 ### 6.1 Always, every session
 
-| Part | Lines | Why |
-|---|---|---|
-| Part 0 — Execution Protocol | ~56–140 | The rules |
-| The current slice, in full | see table below | Your task |
+| Part                         | Lines           | Why       |
+| ---------------------------- | --------------- | --------- |
+| Part 0 — Execution Protocol | ~56–140        | The rules |
+| The current slice, in full   | see table below | Your task |
 
 ### 6.2 By task
 
-| If you are… | Read |
-|---|---|
-| Starting the project | Part 0, 1, 3, 4, **Part 12 (all)** |
-| Building any UI at all | **Part 12** — glass system, elevation, motion, a11y |
-| Building a component | Part 12.4 (pick an elevation level), 12.5, 12.8 |
-| Touching colours | Part 12.3 — ⚠️ then do not write a colour anywhere but `palette.css` |
-| Building any backend | Part 0.2, Part 4 (structure), Part 5 (database) |
-| Adding a database model | Part 5 — the destination schema. Add only this slice's models |
-| Building anything AI | Part 3.1, Slice 4 (all), **Part 13.2** (logging) |
-| Building the tutor | Slice 7 + Slice 8 + Part 13.2.2 |
-| Writing a prompt | Slice 4 Step 4.2, `docs/AI_PROMPTS.md` |
-| Deploying | Slice 15 |
-| Unsure whether to build something | Part 9 — the deliberate "not building" list |
-| Wondering about fine-tuning | **Part 13 — the answer is "not yet, just log the data"** |
+| If you are…                      | Read                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------ |
+| Starting the project              | Part 0, 1, 3, 4,**Part 12 (all)**                                  |
+| Building any UI at all            | **Part 12** — glass system, elevation, motion, a11y               |
+| Building a component              | Part 12.4 (pick an elevation level), 12.5, 12.8                          |
+| Touching colours                  | Part 12.3 — ⚠️ then do not write a colour anywhere but`palette.css` |
+| Building any backend              | Part 0.2, Part 4 (structure), Part 5 (database)                          |
+| Adding a database model           | Part 5 — the destination schema. Add only this slice's models           |
+| Building anything AI              | Part 3.1, Slice 4 (all),**Part 13.2** (logging)                    |
+| Building the tutor                | Slice 7 + Slice 8 + Part 13.2.2                                          |
+| Writing a prompt                  | Slice 4 Step 4.2,`docs/AI_PROMPTS.md`                                  |
+| Deploying                         | Slice 15                                                                 |
+| Unsure whether to build something | Part 9 — the deliberate "not building" list                             |
+| Wondering about fine-tuning       | **Part 13 — the answer is "not yet, just log the data"**          |
 
 ### 6.3 Slice line numbers
 
 Verified against `planner.md` v1.2.
 
-| Slice | Name | Line | Acceptance tests |
-|---|---|---|---|
-| — | **Part 12 — Glass UI Foundation** ⚡ | 3763 | 20 |
-| 0 | Product Foundation | 1126 | 7 |
-| 1 | Design System | 1288 | 8 |
-| 2 | Website Foundation | 1476 | 14 |
-| 3 | Backend Platform | 1665 | 15 |
-| 4 | AI Infrastructure | 1877 | 12 |
-| 5 | Curriculum Engine ⭐ | 2134 | 15 |
-| 6 | Content Intelligence | 2351 | 14 |
-| 7 | Knowledge Engine (RAG) | 2486 | 14 |
-| 8 | AI Tutor ⭐ | 2639 | 18 |
-| 9 | Learning Workspace | 2827 | 13 |
-| 10 | Analytics Engine | 2906 | 11 |
-| 11 | Productivity System | 2991 | 12 |
-| 12 | Gamification | 3070 | 12 |
-| 13 | Community | 3158 | 12 |
-| 14 | Admin Platform | 3235 | 12 |
-| 15 | Production Platform | 3307 | 15 |
-| 16 | Business Platform | 3453 | 15 |
+| Slice | Name                                        | Line | Acceptance tests |
+| ----- | ------------------------------------------- | ---- | ---------------- |
+| —    | **Part 12 — Glass UI Foundation** ⚡ | 3763 | 20               |
+| 0     | Product Foundation                          | 1126 | 7                |
+| 1     | Design System                               | 1288 | 8                |
+| 2     | Website Foundation                          | 1476 | 14               |
+| 3     | Backend Platform                            | 1665 | 15               |
+| 4     | AI Infrastructure                           | 1877 | 12               |
+| 5     | Curriculum Engine ⭐                        | 2134 | 15               |
+| 6     | Content Intelligence                        | 2351 | 14               |
+| 7     | Knowledge Engine (RAG)                      | 2486 | 14               |
+| 8     | AI Tutor ⭐                                 | 2639 | 18               |
+| 9     | Learning Workspace                          | 2827 | 13               |
+| 10    | Analytics Engine                            | 2906 | 11               |
+| 11    | Productivity System                         | 2991 | 12               |
+| 12    | Gamification                                | 3070 | 12               |
+| 13    | Community                                   | 3158 | 12               |
+| 14    | Admin Platform                              | 3235 | 12               |
+| 15    | Production Platform                         | 3307 | 15               |
+| 16    | Business Platform                           | 3453 | 15               |
 
 ⚠️ Line numbers drift if `planner.md` is ever edited. If one looks wrong, search for the heading
 `# 🟦 SLICE N` instead. **The acceptance-test counts are the number you must report against** —
@@ -453,23 +459,23 @@ If you find a defect in a slice marked complete:
 
 These are always violations. There is no situation in which they are acceptable.
 
-| ❌ Never | Why |
-|---|---|
-| Mark a slice done when an acceptance test fails | Corrupts the only signal the owner has |
-| Delete or skip a test to make CI pass | Hides the defect and destroys the safety net |
-| Write a real secret into any file | It ends up in git history permanently |
-| Put a secret in a `VITE_` variable | ⚠️ Ships to every visitor's browser |
-| Hardcode a colour outside `palette.css` | Breaks the pending Gemini palette swap |
-| Hardcode an AI model name in feature code | Breaks the Model Router and Part 13 fallback |
-| Add a technology not in Part 3 | Ask first |
-| Edit `planner.md` | It is the contract. Propose changes via §7.3 |
-| Skip writing `completion.md` | The single most damaging omission possible |
-| Build two slices at once | Untestable, unreviewable, unmergeable |
-| Commit directly to `main` | Branch per slice, PR, CI |
-| Query user data without a `userId` filter | A data breach |
-| Return a stack trace to the browser | Leaks internals to attackers |
-| Claim work another agent has claimed | Duplicated effort and merge conflicts |
-| Fine-tune anything during Slices 0–16 | Part 13: not yet. Only collect data |
+| ❌ Never                                        | Why                                           |
+| ----------------------------------------------- | --------------------------------------------- |
+| Mark a slice done when an acceptance test fails | Corrupts the only signal the owner has        |
+| Delete or skip a test to make CI pass           | Hides the defect and destroys the safety net  |
+| Write a real secret into any file               | It ends up in git history permanently         |
+| Put a secret in a`VITE_` variable             | ⚠️ Ships to every visitor's browser         |
+| Hardcode a colour outside`palette.css`        | Breaks the pending Gemini palette swap        |
+| Hardcode an AI model name in feature code       | Breaks the Model Router and Part 13 fallback  |
+| Add a technology not in Part 3                  | Ask first                                     |
+| Edit`planner.md`                              | It is the contract. Propose changes via §7.3 |
+| Skip writing`completion.md`                   | The single most damaging omission possible    |
+| Build two slices at once                        | Untestable, unreviewable, unmergeable         |
+| Commit directly to`main`                      | Branch per slice, PR, CI                      |
+| Query user data without a`userId` filter      | A data breach                                 |
+| Return a stack trace to the browser             | Leaks internals to attackers                  |
+| Claim work another agent has claimed            | Duplicated effort and merge conflicts         |
+| Fine-tune anything during Slices 0–16          | Part 13: not yet. Only collect data           |
 
 ---
 
@@ -571,15 +577,15 @@ still works. Slice 2 status reverted to IN PROGRESS. Fixing before starting Slic
 
 ### 9.6 The other required sections
 
-| Section | Contains |
-|---|---|
-| **Slice Progress** | The status table for all 17 slices — update on every status change |
-| **Blockers** | Anything preventing progress, with who can unblock it |
-| **Owner Decisions Needed** | 🛑 items. The owner reads this section first |
-| **Deferred Verification** | Acceptance tests that could not be run yet, and why |
-| **Deviations** | Index of everything in `docs/DEVIATIONS.md`, one line each |
-| **Clarifications** | Ambiguities you resolved by choosing — so the owner can correct cheaply |
-| **Regressions** | Defects found in previously-completed slices |
+| Section                          | Contains                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| **Slice Progress**         | The status table for all 17 slices — update on every status change      |
+| **Blockers**               | Anything preventing progress, with who can unblock it                    |
+| **Owner Decisions Needed** | 🛑 items. The owner reads this section first                             |
+| **Deferred Verification**  | Acceptance tests that could not be run yet, and why                      |
+| **Deviations**             | Index of everything in`docs/DEVIATIONS.md`, one line each              |
+| **Clarifications**         | Ambiguities you resolved by choosing — so the owner can correct cheaply |
+| **Regressions**            | Defects found in previously-completed slices                             |
 
 ---
 
@@ -587,17 +593,17 @@ still works. Slice 2 status reverted to IN PROGRESS. Fixing before starting Slic
 
 🛑 Stop work, write it in `completion.md` under **Owner Decisions Needed**, and wait.
 
-| # | Situation |
-|---|---|
-| 1 | You need an account, API key, or credit card the owner has not provided |
-| 2 | A service says "quota exceeded" or requires payment to continue |
-| 3 | Two requirements in `planner.md` genuinely contradict each other |
-| 4 | A decision would cost more than **$50/month** at launch scale |
-| 5 | You are about to delete or overwrite data you did not create |
-| 6 | You found a security hole in already-shipped code |
-| 7 | The owner must choose between two valid approaches and the plan does not decide |
-| 8 | A slice would take more than **double** its estimate |
-| 9 | Pricing, legal text, or anything the owner's name goes on |
+| #  | Situation                                                                                                                                |
+| -- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | You need an account, API key, or credit card the owner has not provided                                                                  |
+| 2  | A service says "quota exceeded" or requires payment to continue                                                                          |
+| 3  | Two requirements in`planner.md` genuinely contradict each other                                                                        |
+| 4  | A decision would cost more than**$50/month** at launch scale                                                                       |
+| 5  | You are about to delete or overwrite data you did not create                                                                             |
+| 6  | You found a security hole in already-shipped code                                                                                        |
+| 7  | The owner must choose between two valid approaches and the plan does not decide                                                          |
+| 8  | A slice would take more than**double** its estimate                                                                                |
+| 9  | Pricing, legal text, or anything the owner's name goes on                                                                                |
 | 10 | Anything irreversible or outward-facing — deploying to production the first time, sending real email to real users, publishing publicly |
 
 **How to ask well:**
@@ -634,18 +640,18 @@ Stopping too often is as damaging as never stopping.
 🧑 These are the specific ways AI agents break long build plans. Read this list at the start of
 every session.
 
-| # | Failure | What it looks like | Guard |
-|---|---|---|---|
-| 1 | **Silent scope creep** | "While I was in there I also added…" | Build only the current slice's list |
-| 2 | **Optimistic reporting** | Marking tests passed that you reasoned about instead of ran | §5.1 |
-| 3 | **Amnesia** | Rebuilding what exists because you did not read the log | §2.1 Step 1 |
-| 4 | **Plan drift** | A dozen small "improvements" until the code and plan no longer match | §7.3 |
-| 5 | **Skipping the boring gates** | Docs and acceptance tests are the ones people skip | All 7 or it is not done |
-| 6 | **Fixing forward past a red build** | Building on a broken foundation | §2.1 Step 3 |
-| 7 | **Over-asking** | Stopping for things you could decide | §7.2 |
-| 8 | **Under-asking** | Guessing on pricing, legal, security, or irreversible actions | §10 |
-| 9 | **Losing the ⚠️ details** | Skimming a section and missing the warning that mattered | Read callouts twice |
-| 10 | **Ending without logging** | The single most damaging habit | §2.3 |
+| #  | Failure                                   | What it looks like                                                   | Guard                               |
+| -- | ----------------------------------------- | -------------------------------------------------------------------- | ----------------------------------- |
+| 1  | **Silent scope creep**              | "While I was in there I also added…"                                | Build only the current slice's list |
+| 2  | **Optimistic reporting**            | Marking tests passed that you reasoned about instead of ran          | §5.1                               |
+| 3  | **Amnesia**                         | Rebuilding what exists because you did not read the log              | §2.1 Step 1                        |
+| 4  | **Plan drift**                      | A dozen small "improvements" until the code and plan no longer match | §7.3                               |
+| 5  | **Skipping the boring gates**       | Docs and acceptance tests are the ones people skip                   | All 7 or it is not done             |
+| 6  | **Fixing forward past a red build** | Building on a broken foundation                                      | §2.1 Step 3                        |
+| 7  | **Over-asking**                     | Stopping for things you could decide                                 | §7.2                               |
+| 8  | **Under-asking**                    | Guessing on pricing, legal, security, or irreversible actions        | §10                                |
+| 9  | **Losing the ⚠️ details**         | Skimming a section and missing the warning that mattered             | Read callouts twice                 |
+| 10 | **Ending without logging**          | The single most damaging habit                                       | §2.3                               |
 
 ---
 
