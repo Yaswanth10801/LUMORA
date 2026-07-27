@@ -17,18 +17,19 @@
 ## CURRENT STATE
 
 **Last updated:** 2026-07-27 by Claude (Fable 5)
-**Current slice:** Slice 1 — **Tier 1 complete (12 primitives)** + live dashboard shell in `apps/web`
+**Current slice:** Slice 1 — **Tier 1 (12 primitives) + Tier 2 (14 composites) complete**, live dashboard shell in `apps/web`
 **Status:** 🔨 IN PROGRESS on `slice/01-design-system`
 **Claimed by:** Claude (session ended cleanly — unclaimed, safe to pick up)
-**Build:** ✅ `pnpm check` green (typecheck, lint, **35/35 tests**, ui:tokens, ui:contrast 42/42)
-· ✅ `@lumora/web` prod build green · ✅ dev server verified at `localhost:5173`
+**Build:** ✅ `pnpm check` green (typecheck, lint, **65/65 tests**, ui:tokens, ui:contrast 42/42)
+· ✅ `@lumora/web` prod build green (1830 modules, 69.71 kB gzip JS) · ✅ dev server verified at `localhost:5173`
 **Blockers:** 1 — B-001 (partially eased: Supabase project exists, MCP connected,
 project ref `ybimrervmmajsbclxbxy`, public schema still empty)
-**Owner decisions pending:** 0 (two were resolved this session — see 2026-07-27 entry)
-**Next action:** Slice 1 **Tier 2 composites** (Card, Modal/Dialog, Tabs, Toast, Tooltip,
-Dropdown/Menu per planner.md Slice 1 component table), then Tier 3 Lumora-specific
-(MasteryBadge, StreakFlame, XPBar…), then Storybook + re-run Part 12 §12.11 acceptance.
-Dashboard (`cd apps/web && pnpm dev`) uses mock data until Slice 3+.
+**Owner decisions pending:** 0
+**Next action:** Slice 1 **Tier 3 Lumora-specific** (SkillChip, StreakFlame, XpBar,
+MarkdownRenderer, CodeBlock, CitationChip, StreamingText — ProgressRing already shipped in
+Tier 1), then **Storybook** (Step 1.6) + re-run Part 12 §12.11 + Slice 1 acceptance (8 checks).
+Deferred within Tier 2: DropdownMenu submenus, Command palette recent/pinned sections.
+Dashboard (`cd apps/web && pnpm dev`) uses mock data until Slice 3+; ⌘K palette is live.
 
 ---
 
@@ -61,7 +62,7 @@ Needed by Slice 4: **OpenRouter**, **OpenAI**. Needed by Slice 6: **Google Cloud
 |---|---|---|---|---|---|---|
 | — | **Part 12 — Glass UI Foundation** ⚡ | ✅ | 6/7³ | 8/20 (12 need components/Storybook) | Claude | 2026-07-26 |
 | 0 | Product Foundation | ✅ | 6/7¹ | 6/7 (1 deferred²) | Claude | 2026-07-26 |
-| 1 | Design System | 🔨 | 0/7 | Tier 1 of 3 built | Claude | — |
+| 1 | Design System | 🔨 | 0/7 | Tier 1 + Tier 2 of 3 built | Claude | — |
 | 2 | Website Foundation | ⬜ | 0/7 | 0/14 | — | — |
 | 3 | Backend Platform | ⬜ | 0/7 | 0/15 | — | — |
 | 4 | AI Infrastructure | ⬜ | 0/7 | 0/12 | — | — |
@@ -192,6 +193,60 @@ these cheaply — that is the point of logging them.*
 ### 🔒 CLAIMED — Part 12 foundation + Slice 1 — Design System
 **By:** Claude Opus 4.8 · **At:** 2026-07-26 · **Expected:** ~5.5 days
 **Branch:** `slice/01-design-system`
+
+---
+
+### 2026-07-27 (later) · Claude (Fable 5) · Slice 1 Tier 2 — 14 composites
+
+**Worked on:** Slice 1 Tier 2 composites (planner.md Slice 1 component table), wired the
+Command palette + toasts into the dashboard.
+**Status:** ✅ TIER 2 COMPLETE — Tier 3 Lumora-specific + Storybook remain
+
+**Built — 14 Tier 2 composites** (`packages/ui/src/components/`, recipes in `tier2.css`)
+- `Card` (+ `CardHeader`/`CardBody`/`CardFooter`) — raised glass-2, optional `hoverLift`
+- `Dialog` — level-5 modal, `Overlay` shared scaffolding (focus trap, Escape, scroll lock, focus return)
+- `Drawer` — same contract, slides from any of the four edges
+- `DropdownMenu` — full menu-button keyboard pattern (Arrow/Home/End/Escape/Tab), outside-click close
+- `Tooltip` — 300ms hover delay, touch-aware, instant on focus, clones child for `aria-describedby`
+- `Tabs` (+ `TabList`/`Tab`/`TabPanel`) — underline & pill, roving tabindex, automatic activation
+- `Accordion` (+ `AccordionItem`) — single/multiple, disclosure ARIA
+- `ToastProvider`/`useToast` — success/error/info/warning, auto-dismiss, action, stacking; errors assertive
+- `Table` — sortable headers cycle none→asc→desc with `aria-sort`, sticky head, empty slot
+- `Pagination` — number list with ellipsis collapse, prev/next, `aria-current`
+- `Breadcrumb` — truncates the middle past `maxItems`
+- `EmptyState` / `ErrorState` — icon + title + description + action; ErrorState has retry + `role=alert`
+- `Command` — ⌘K palette on `Overlay`, combobox pattern (`aria-activedescendant`), keyword filter, grouping
+
+**Shared internal:** `Overlay.tsx` (portal + `.scrim` + focus trap + scroll lock + focus return),
+not exported — Dialog, Drawer, and Command all sit on it. Acceptance test 5 (open Dialog →
+Escape → focus returns to opener) covered by a test.
+
+**Dashboard wiring** (`apps/web`)
+- `main.tsx` — nested `ToastProvider` inside `ThemeProvider` (planner Slice 2 provider order)
+- `DashboardPage.tsx` — `CommandPalette` with real theme-toggle action + honest "arrives in Slice N"
+  toasts for not-yet-built destinations; ⌘K / Ctrl+K global shortcut + navbar ⌘K button open it
+
+**Tests:** `tier2.spec.tsx` — 30 new tests (65 total). Behaviour + a11y contract, not pixels.
+
+**Gates (all green):**
+- `pnpm check` — typecheck, lint (0/0), **65/65 tests**, `ui:tokens`, `ui:contrast` **42/42** both themes
+- `@lumora/web` prod build — 1830 modules, 217.50 kB JS / **69.71 kB gzip**
+- dev server — vite ready in ~169ms, `/`, `/src/main.tsx`, `/lumora-logo.png` all `200`, clean log
+
+**Problems hit**
+- Tooltip first assigned `aria-describedby` to its wrapper `<span>`, so the described element was
+  the anchor, not the focusable child → `toHaveAccessibleDescription` failed. Fixed by cloning the
+  child element and attaching the aria wiring + focus/blur handlers to it directly.
+- ESLint flagged the new files: import-order + `Array<T>` auto-fixed with `--fix`; five
+  `restrict-template-expressions` (number in a template literal) fixed by hand with `String(...)`.
+
+**Next agent**
+1. Tier 3 Lumora-specific: SkillChip, StreakFlame, XpBar, MarkdownRenderer (⚠️ sanitise HTML),
+   CodeBlock, CitationChip, StreamingText (ProgressRing already shipped in Tier 1).
+2. Storybook (Step 1.6) — a story per component, then run the 8 Slice 1 acceptance checks + §12.11.
+3. Deferred within Tier 2: DropdownMenu submenus, Command recent/pinned sections, searchable Select.
+
+**Commits:** see `git log` on `slice/01-design-system` (this entry's commit is the newest).
 
 ---
 
