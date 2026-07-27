@@ -10,6 +10,7 @@
 @import './tokens/surfaces.css';
 @import './tokens/typography.css';
 @import './tokens/a11y.css';
+@import './components/components.css';
 
 /* ── Base ───────────────────────────────────────────────────────── */
 *,

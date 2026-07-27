@@ -5,3 +5,6 @@ packages:
 # Postinstall scripts allowed to run. pnpm blocks all others.
 allowBuilds:
   esbuild: true
+
+minimumReleaseAgeExclude:
+  - lucide-react@1.27.0
