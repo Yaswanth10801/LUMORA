@@ -118,6 +118,11 @@
   font-size: 0.875rem;
 }
 
+.dash-hero__xp {
+  max-width: 340px;
+  margin: 0 0 20px;
+}
+
 .dash-hero__ring {
   flex: none;
   display: flex;
@@ -210,6 +215,12 @@
   font-size: 0.875rem;
   line-height: 1.35rem;
   flex: 1;
+}
+
+.dash-module__skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .dash-module__foot {

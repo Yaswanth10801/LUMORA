@@ -16,8 +16,11 @@ import {
   Input,
   Progress,
   ProgressRing,
+  SkillChip,
+  StreakFlame,
   useTheme,
   useToast,
+  XpBar,
   type CommandItem,
 } from '@lumora/ui'
 import {
@@ -50,6 +53,7 @@ interface ModuleInfo {
   desc: string
   progress: number
   state: 'mastered' | 'active' | 'locked'
+  skills: { label: string; level: 0 | 1 | 2 | 3 | 4 }[]
 }
 
 const MODULES: ModuleInfo[] = [
@@ -59,6 +63,10 @@ const MODULES: ModuleInfo[] = [
     desc: 'Normalisation, indexing strategy, and schema design for real workloads.',
     progress: 100,
     state: 'mastered',
+    skills: [
+      { label: 'SQL', level: 4 },
+      { label: 'Indexing', level: 4 },
+    ],
   },
   {
     icon: Layers,
@@ -66,6 +74,10 @@ const MODULES: ModuleInfo[] = [
     desc: 'Chunking, embeddings, and retrieval quality with pgvector.',
     progress: 75,
     state: 'active',
+    skills: [
+      { label: 'Embeddings', level: 3 },
+      { label: 'pgvector', level: 2 },
+    ],
   },
   {
     icon: Brain,
@@ -73,6 +85,10 @@ const MODULES: ModuleInfo[] = [
     desc: 'Prompt routing, context assembly, and cost control with NestJS.',
     progress: 0,
     state: 'locked',
+    skills: [
+      { label: 'NestJS', level: 1 },
+      { label: 'Prompting', level: 0 },
+    ],
   },
 ]
 
@@ -125,9 +141,7 @@ function Navbar({ onOpenPalette }: { onOpenPalette: () => void }) {
         >
           ⌘K
         </Button>
-        <Badge variant="warning" pill>
-          <Icon icon={Flame} size="sm" /> 12-day streak
-        </Badge>
+        <StreakFlame days={12} />
         <Button
           variant="ghost"
           size="sm"
@@ -156,6 +170,9 @@ function Hero() {
           <span>17 of 25 skills mastered</span>
           <span aria-hidden>·</span>
           <span>~12 min left in current lesson</span>
+        </div>
+        <div className="dash-hero__xp">
+          <XpBar level={5} xp={320} xpMax={500} />
         </div>
         <Button size="lg" iconStart={<Icon icon={Play} />}>
           Resume learning
@@ -198,6 +215,11 @@ function ModuleCard({ module }: { module: ModuleInfo }) {
       </div>
       <h3 className="dash-module__title text-h4">{module.title}</h3>
       <p className="dash-module__desc">{module.desc}</p>
+      <div className="dash-module__skills">
+        {module.skills.map((skill) => (
+          <SkillChip key={skill.label} label={skill.label} level={skill.level} />
+        ))}
+      </div>
       <div className="dash-module__foot">
         <Progress
           value={module.progress}

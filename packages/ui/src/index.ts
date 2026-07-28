@@ -80,6 +80,22 @@ export type { EmptyStateProps, ErrorStateProps } from './components/EmptyState'
 export { Command } from './components/Command'
 export type { CommandProps, CommandItem } from './components/Command'
 
+// ── Tier 3 Lumora-specific (Slice 1, Step 1.2) ─────────────────
+export { SkillChip } from './components/SkillChip'
+export type { SkillChipProps, MasteryLevel } from './components/SkillChip'
+export { StreakFlame } from './components/StreakFlame'
+export type { StreakFlameProps } from './components/StreakFlame'
+export { XpBar } from './components/XpBar'
+export type { XpBarProps } from './components/XpBar'
+export { MarkdownRenderer } from './components/MarkdownRenderer'
+export type { MarkdownRendererProps } from './components/MarkdownRenderer'
+export { CodeBlock } from './components/CodeBlock'
+export type { CodeBlockProps } from './components/CodeBlock'
+export { CitationChip } from './components/CitationChip'
+export type { CitationChipProps } from './components/CitationChip'
+export { StreamingText } from './components/StreamingText'
+export type { StreamingTextProps } from './components/StreamingText'
+
 // ── Tokens ─────────────────────────────────────────────────────
 export { ELEVATION, RADIUS, nestedRadius } from './tokens/elevation'
 export type { ElevationLevel, Radius } from './tokens/elevation'

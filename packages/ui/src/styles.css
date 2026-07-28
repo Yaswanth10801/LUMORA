@@ -12,6 +12,7 @@
 @import './tokens/a11y.css';
 @import './components/components.css';
 @import './components/tier2.css';
+@import './components/tier3.css';
 
 /* ── Base ───────────────────────────────────────────────────────── */
 *,
