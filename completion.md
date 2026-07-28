@@ -16,20 +16,21 @@
 
 ## CURRENT STATE
 
-**Last updated:** 2026-07-27 by Claude (Fable 5)
-**Current slice:** Slice 1 — **Tier 1 (12 primitives) + Tier 2 (14 composites) complete**, live dashboard shell in `apps/web`
+**Last updated:** 2026-07-28 by Claude (Fable 5)
+**Current slice:** Slice 1 — **all 3 component tiers complete** (12 primitives + 14 composites
++ 7 Lumora-specific), live dashboard shell in `apps/web`
 **Status:** 🔨 IN PROGRESS on `slice/01-design-system`
 **Claimed by:** Claude (session ended cleanly — unclaimed, safe to pick up)
-**Build:** ✅ `pnpm check` green (typecheck, lint, **65/65 tests**, ui:tokens, ui:contrast 42/42)
-· ✅ `@lumora/web` prod build green (1830 modules, 69.71 kB gzip JS) · ✅ dev server verified at `localhost:5173`
+**Build:** ✅ `pnpm check` green (typecheck, lint, **95/95 tests**, ui:tokens, ui:contrast 42/42)
+· ✅ `@lumora/web` prod build green (70.24 kB gzip JS) · ✅ dev server verified at `localhost:5173`
 **Blockers:** 1 — B-001 (partially eased: Supabase project exists, MCP connected,
 project ref `ybimrervmmajsbclxbxy`, public schema still empty)
 **Owner decisions pending:** 0
-**Next action:** Slice 1 **Tier 3 Lumora-specific** (SkillChip, StreakFlame, XpBar,
-MarkdownRenderer, CodeBlock, CitationChip, StreamingText — ProgressRing already shipped in
-Tier 1), then **Storybook** (Step 1.6) + re-run Part 12 §12.11 + Slice 1 acceptance (8 checks).
-Deferred within Tier 2: DropdownMenu submenus, Command palette recent/pinned sections.
-Dashboard (`cd apps/web && pnpm dev`) uses mock data until Slice 3+; ⌘K palette is live.
+**Next action:** **Storybook** (Step 1.6, one story per component) → Slice 1 acceptance
+(8 checks) + Part 12 §12.11 re-run → PR to `main`.
+Deferred: DropdownMenu submenus, Command recent/pinned, searchable Select, CodeBlock real
+syntax highlighting. Dashboard (`cd apps/web && pnpm dev`) uses mock data until Slice 3+;
+⌘K palette, StreakFlame, XpBar, SkillChips are live on the page.
 
 ---
 
@@ -62,7 +63,7 @@ Needed by Slice 4: **OpenRouter**, **OpenAI**. Needed by Slice 6: **Google Cloud
 |---|---|---|---|---|---|---|
 | — | **Part 12 — Glass UI Foundation** ⚡ | ✅ | 6/7³ | 8/20 (12 need components/Storybook) | Claude | 2026-07-26 |
 | 0 | Product Foundation | ✅ | 6/7¹ | 6/7 (1 deferred²) | Claude | 2026-07-26 |
-| 1 | Design System | 🔨 | 0/7 | Tier 1 + Tier 2 of 3 built | Claude | — |
+| 1 | Design System | 🔨 | 0/7 | All 3 tiers built (Storybook pending) | Claude | — |
 | 2 | Website Foundation | ⬜ | 0/7 | 0/14 | — | — |
 | 3 | Backend Platform | ⬜ | 0/7 | 0/15 | — | — |
 | 4 | AI Infrastructure | ⬜ | 0/7 | 0/12 | — | — |
@@ -193,6 +194,55 @@ these cheaply — that is the point of logging them.*
 ### 🔒 CLAIMED — Part 12 foundation + Slice 1 — Design System
 **By:** Claude Opus 4.8 · **At:** 2026-07-26 · **Expected:** ~5.5 days
 **Branch:** `slice/01-design-system`
+
+---
+
+### 2026-07-28 · Claude (Fable 5) · Slice 1 Tier 3 — 7 Lumora-specific components
+
+**Worked on:** Tier 3 Lumora-specific components (planner.md Slice 1 component table),
+wired three of them into the dashboard.
+**Status:** ✅ TIER 3 COMPLETE — all 3 component tiers done; Storybook + acceptance remain
+
+**Built — 7 Tier 3 components** (`packages/ui/src/components/`, recipes in `tier3.css`)
+- `SkillChip` — skill pill with mastery level 0–4; dots coloured by the purpose-built
+  `--mastery-*` tokens; accessible name includes the level ("TypeScript — Proficient")
+- `StreakFlame` — flame + day count on `--streak-flame`; flicker animation on `active`,
+  cut by `prefers-reduced-motion`
+- `XpBar` — level badge (`--xp-bar`) + Tier-1 `Progress` + xp count; guards xpMax=0
+- `MarkdownRenderer` — ⚠️ sanitisation solved by construction: a pure React parser
+  (headings, bold/italic/inline code, fenced code, blockquotes, lists, paragraphs) —
+  **no `dangerouslySetInnerHTML` anywhere**, so script injection is structurally impossible;
+  no DOMPurify dependency needed
+- `CodeBlock` — mono block + language label + copy button (clipboard API, ✓ feedback 2s)
+- `CitationChip` — [N] superscript button, `aria-label="Source N"`, `onOpen(index)`
+- `StreamingText` — `aria-live=polite` span; blinking cursor while `streaming`,
+  blink stopped by `prefers-reduced-motion` (ProgressRing already shipped in Tier 1)
+
+**Dashboard wiring** (`apps/web`)
+- Navbar streak Badge → real `StreakFlame`
+- Hero: `XpBar` (Lv 5, 320/500) under the meta row
+- Module cards: two `SkillChip`s each (mastery levels match module state)
+
+**Tests:** `tier3.spec.tsx` — 30 new tests (**95 total**). A11y contract + behaviour.
+
+**Gates (all green):**
+- `pnpm check` — typecheck, lint 0/0, **95/95 tests**, `ui:tokens`, `ui:contrast` 42/42
+- `@lumora/web` prod build — 219.22 kB JS / **70.24 kB gzip**; dev server still serving 200
+
+**Problems hit**
+- First draft of `tier3.css` used token names that don't exist (`--brand-default`,
+  `--radius-md`…). Rewrote against the real `semantic.css` names — and switched SkillChip/
+  StreakFlame/XpBar onto the learning-domain tokens (`--mastery-*`, `--streak-flame`,
+  `--xp-bar`) that were created for exactly these components in Part 12.
+- One unused import (TS6133) + 4 import-order lint errors — `eslint --fix` + manual removal.
+
+**Next agent**
+1. **Storybook** (Step 1.6) — one story per component, all variants
+2. Then the 8 Slice 1 acceptance checks + Part 12 §12.11 re-run
+3. Deferred: DropdownMenu submenus, Command recent/pinned, searchable Select,
+   CodeBlock real syntax highlighting (CSS-only now — revisit when a highlighter is chosen)
+
+**Commits:** see `git log` on `slice/01-design-system` (this entry's commit is the newest).
 
 ---
 
