@@ -268,6 +268,39 @@ root-level artifacts that are not project files — `option 1.png`, `krea-2-turb
 `.workbuddy-ai/` (another tool's scratch memory). They stay untracked rather than deleted; not my
 call to remove the owner's files. No new code in this task.
 
+#### ✅ REPORT — Slice 2 committed (4 commits)
+**Finished:** 2026-07-30 · **Verdict:** ✅ done · `b883a8a` → `8383a83`, 83 files
+
+| Commit | Contents |
+|---|---|
+| `3a6f51e` | `feat(ui)`: Storybook 9 workspace (a11y + themes addons, one stories file) and the Toast viewport landmark fix |
+| `6820eb9` | `feat(sdk,types)`: shared contracts + typed API client, Step 2.5 |
+| `0ed23c9` | `feat(web)`: Slice 2 proper — Steps 2.1–2.9, 61 files |
+| `8383a83` | `docs`: `slice-02.md`, this log, planner Part 13 |
+
+**Re-verified after committing, because the hooks rewrote files.** `lint-staged` ran
+`prettier --write` over every staged file — 52 in the web commit alone — so the tree that gates 1–4
+were measured against is not byte-identical to the tree that got committed. Re-ran both against
+HEAD rather than assume: `pnpm check` → 8/8 tasks, **149 tests** (95 ui + 18 sdk + 36 web), 42
+contrast pairings; `pnpm --filter @lumora/web build` → clean, entry chunk still **431.87 kB**
+(gzip 132.88 kB). Nothing regressed.
+
+`git status` is clean apart from the five deliberately-untracked artifacts listed above.
+`git check-ignore` confirms `apps/web/.env` is matched by `.gitignore:14` — no credential in any
+commit.
+
+**Two things worth knowing:**
+- ⚠️ **commitlint warned** `footer-leading-blank` on the docs commit (a warning, not an error — the
+  commit stands). The `Co-Authored-By:` trailer needs a blank line before it and one of my bodies
+  had a stray blank line mid-paragraph that confused the parser. Harmless; noted so nobody hunts it.
+- **Gate 7 remains ⛔.** There is no remote (`B-001`), so nothing was pushed and no PR exists. Four
+  local commits on `slice/01-design-system` is as far as this can go. The moment a GitHub remote
+  exists, this branch pushes as-is.
+
+**Slice 2 is closed.** Next session starts Slice 3 (NestJS API + Prisma), which is what unblocks
+the three things Slice 2 had to stub: real account deletion (#13), server-side refresh-token
+handling, and the first `@lumora/sdk` call site.
+
 #### ✅ REPORT — Supabase acceptance test user removed
 **Finished:** 2026-07-30 · **Verdict:** ✅ done · `identities_deleted: 1`, `users_deleted: 1`
 
