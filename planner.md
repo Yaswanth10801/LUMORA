@@ -1516,20 +1516,20 @@ ErrorBoundary
 
 **Protected routes** (login required, wrapped in `<ProtectedRoute>`):
 
-| Path                        | Page                                       |
-| --------------------------- | ------------------------------------------ |
-| `/onboarding`             | First-run wizard                           |
-| `/dashboard`              | Home                                       |
+| Path                        | Page                                     |
+| --------------------------- | ---------------------------------------- |
+| `/onboarding`             | First-run wizard                         |
+| `/dashboard`              | Home                                     |
 | `/learn`                  | Roadmap list*(shell only in this slice)* |
 | `/learn/:roadmapId`       | Roadmap detail*(shell)*                  |
 | `/tutor`                  | AI chat*(shell)*                         |
 | `/workspace`              | Notes*(shell)*                           |
 | `/analytics`              | Progress*(shell)*                        |
-| `/settings/profile`       | Profile                                    |
-| `/settings/account`       | Email, password, delete account            |
-| `/settings/appearance`    | Theme                                      |
-| `/settings/notifications` | Preferences                                |
-| `*`                       | 404                                        |
+| `/settings/profile`       | Profile                                  |
+| `/settings/account`       | Email, password, delete account          |
+| `/settings/appearance`    | Theme                                    |
+| `/settings/notifications` | Preferences                              |
+| `*`                       | 404                                      |
 
 ⚠️ "Shell" means the page exists, has its layout and an `EmptyState` saying what will live
 there. It does **not** mean a broken page.
@@ -3716,7 +3716,730 @@ database/auth/storage · Redis for cache and queues · OpenRouter for AI models 
 
 ---
 
+# PART 13 — THE MULTI-AGENT AI PIPELINE
+
+🧑 **In plain English:** A single AI asked to do everything in one breath — understand what you
+want, search the material, teach you, remember what it learned about you, and plan what you
+should do next — does every one of those jobs a little worse than an AI given exactly one job.
+Lumora therefore works like a good clinic, not like one overworked doctor: reception works out
+why you came, your file is pulled, the specialist treats you, the file is updated, and a
+follow-up is booked. Each of those is a separate, small, checkable step. That is what "agents"
+means here — nothing mystical, just **division of labour with a paper trail**.
+
+**Relationship to Slice 4 — read this first.** Slice 4's Model Router answers the question
+*"which model runs this task?"* This part answers the level above it: *"which tasks run, in
+what order, and how do their results combine?"* Agents are **consumers** of the Slice 4
+infrastructure — the Model Router, the Prompt Manager, the tool registry, streaming, caching,
+and the budget guard. Nothing in Slice 4 changes. No agent ever names a model (rule 0.2.8
+applies to agents exactly as it applies to feature code): each agent resolves its model through
+a task name like `agent.plan`, and the `AiTask` union from Step 4.1 simply gains new entries as
+agents come online.
+
+## 13.1 Why multiple specialised agents instead of one LLM
+
+| Problem with one giant prompt                                                                  | How the pipeline fixes it                                                                                          |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Prompt bloat.** One prompt teaching + retrieving + planning degrades at every job      | Each agent has one short, sharp, versioned prompt (Step 4.2) that can be improved in isolation                     |
+| **One model tier for everything.** Teaching needs Sonnet; deciding *what to do* does not | The Planner and Memory agents run on Haiku at ~10× lower cost; only the Tutor pays for the big model              |
+| **Unauditable failures.** When the answer is bad, which part failed?                     | Every stage logs its input, output, tokens, and latency — a bad answer is traceable to the stage that produced it |
+| **No failure isolation.** A crash in memory extraction kills the whole answer            | Post-response agents run on the queue; their failure can never block or corrupt the reply                          |
+| **Risky extensibility.** Every new capability means editing one mega-prompt              | A new capability is a new agent with its own contract — existing agents are untouched                             |
+| **Paying for what code can do free.** LLMs called for mechanical steps                   | Stages that are deterministic (retrieval merging, citation resolution, formatting) run as plain code               |
+
+⚠️ **Multi-agent is a means, not a goal.** The fashionable failure mode is a swarm of LLMs
+chatting with each other in free text — costs multiply, hallucinations compound, and nobody can
+debug it. Lumora's pipeline is the opposite: **the orchestrator is deterministic code**, agents
+communicate only through typed, Zod-validated structures, and simple requests short-circuit
+most of the pipeline entirely. If a stage can be plain TypeScript, it must be plain TypeScript.
+
+## 13.2 The pipeline at a glance
+
+```
+                          User Request
+                               │
+                               ▼
+                       ┌───────────────┐
+                       │ Planner Agent │  what is being asked?
+                       │    (Haiku)    │  which workflow? which agents?
+                       └───────┬───────┘
+                               ▼
+                       ┌───────────────┐
+                       │ Retriever     │  RAG chunks · curriculum · docs
+                       │ Agent (code)  │  learning history · citations
+                       └───────┬───────┘
+                               ▼
+                       ┌───────────────┐
+                       │ Tutor Agent   │  the answer itself — explains,
+                       │   (Sonnet)    │  quizzes, hints — STREAMS to user
+                       └───────┬───────┘
+                               ▼
+              ┌────────────────┴────────────────┐
+              ▼ (async, on the queue)           ▼
+      ┌───────────────┐                ┌─────────────────┐
+      │ Memory Agent  │                │ Recommendation  │
+      │   (Haiku)     │                │ Agent (Sonnet)  │
+      │ profile ·     │                │ next lessons ·  │
+      │ mastery ·     │                │ revision · pace │
+      │ misconceptions│                └────────┬────────┘
+      └───────┬───────┘                         │
+              └────────────────┬────────────────┘
+                               ▼
+                      ┌─────────────────┐
+                      │ Response        │  merge · cite · format ·
+                      │ Composer (code) │  consistent tone
+                      └────────┬────────┘
+                               ▼
+                             User
+```
+
+Two things the diagram cannot show:
+
+1. **The pipeline short-circuits.** "What did he just say?" runs Planner → Retriever → Tutor →
+   Composer and nothing else. A full end-of-module review runs everything. The Planner decides.
+2. **The user never waits for the tail.** The Tutor's answer starts streaming (Step 4.4) the
+   moment it begins; the Memory and Recommendation agents run *after* the response on the
+   BullMQ queue. Their output arrives as UI updates ("2 revision cards added"), not as latency.
+
+## 13.3 The agents
+
+Every agent lives in 📦 `apps/api/src/modules/ai/agents/<name>/` and declares the same
+contract: a name, the workflows it participates in, a Zod input schema, a Zod output schema,
+a model task name (or `none` for pure-code agents), and a budget class.
+
+### 13.3.1 Planner Agent
+
+🧑 **In plain English:** The receptionist. It reads the request and decides who needs to be
+involved — it never treats the patient itself.
+
+| Aspect               | Detail                                                                                             |
+| -------------------- | --------------------------------------------------------------------------------------------------- |
+| **Responsibilities** | Classify user intent · break complex learning goals into subtasks · select the workflow · select which agents run · detect the tutor mode (Step 8.2) from phrasing |
+| **Model task**       | `agent.plan` → Claude Haiku 4.5 (this is a classification job, not a reasoning job)               |
+| **Input**            | The user message + current position (roadmap, item, timestamp) + conversation summary               |
+| **Output**           | An `ExecutionPlan`: `{ workflow, stages[], tutorMode, complexity, subtasks[] }` — Zod-validated  |
+| **Latency budget**   | < 500ms. If the Planner times out, the default `tutor.question` workflow runs — never a dead end |
+
+⚠️ The Planner **never produces content**. A Planner that starts answering questions is a bug:
+it is running on the cheap model precisely because it is not allowed to teach.
+
+### 13.3.2 Retriever Agent
+
+🧑 **In plain English:** The records clerk. It gathers every piece of evidence the specialist
+might need — and it is almost entirely ordinary code, because searching is a solved problem.
+
+| Aspect               | Detail                                                                                                    |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Responsibilities** | Hybrid search over the vector store (Slice 7.4) · retrieve curriculum context (current module/skill) · retrieve official docs attached to the skill · retrieve transcript chunks near the current timestamp · retrieve relevant learning history from the PKG (Part 15) · return every item with its citation metadata |
+| **Model task**       | `none` for retrieval itself; optional `agent.retrieve.rewrite` (Haiku) reformulates vague queries before search |
+| **Input**            | The `ExecutionPlan` + the question + scope (this video / module / roadmap / everything)                    |
+| **Output**           | An `EvidenceBundle`: numbered context blocks (Step 7.5 format), relevant memories, mastery snapshot        |
+| **Honesty rule**     | Inherits Step 7.4's threshold: below the relevance floor it returns an **empty bundle**, and the Tutor must say the material doesn't cover it |
+
+### 13.3.3 Tutor Agent
+
+🧑 **In plain English:** The specialist. Slice 8 *is* this agent — its personality, modes,
+quiz generation, and hint ladders are already fully specified there and are not repeated here.
+
+| Aspect               | Detail                                                                                              |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| **Responsibilities** | Teach concepts · answer questions · create explanations · generate quizzes and examples · adapt to learner level — all per Slice 8's non-negotiable behaviours (Step 8.1) |
+| **Model task**       | `tutor.explain` / `tutor.socratic` / `tutor.hint` / `quiz.generate` → Claude Sonnet 5, with the Opus escalation rule from Step 4.1 |
+| **Input**            | The `EvidenceBundle` + learner profile + conversation context, assembled per Step 4.3's priority order |
+| **Output**           | The streamed answer (Step 4.4 events) with `[n]` citation markers resolved by the Composer          |
+| **Unique property**  | The only agent whose output streams directly to the user                                             |
+
+### 13.3.4 Memory Agent
+
+🧑 **In plain English:** The file clerk who updates your record after the visit. Slice 8's
+Step 8.7 (memory extraction) is this agent's first duty; the Personal Knowledge Graph (Part 15)
+is its full job description.
+
+| Aspect               | Detail                                                                                            |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| **Responsibilities** | Update the learner profile · write mastery evidence signals (consumed by Slice 10.1's formula) · record misconceptions, strengths, preferences (`LearningMemory`) · record completed lessons into the PKG · maintain the PKG's nodes and edges (Part 15.6) · keep long-term context current across sessions |
+| **Model task**       | `memory.extract` → Claude Haiku 4.5                                                                |
+| **Execution**        | Always post-response, on the `pkg` queue. Idempotent, max 3 attempts, per Step 3.10's job standards |
+| **Failure rule**     | A Memory Agent failure is logged and retried. It must **never** block, delay, or alter the user-facing answer |
+
+### 13.3.5 Recommendation Agent
+
+🧑 **In plain English:** The doctor who books your follow-up. It reads everything the others
+have recorded and decides what you should do next — but it can only prescribe from the
+approved formulary.
+
+| Aspect               | Detail                                                                                              |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| **Responsibilities** | Select next lessons · detect weak concepts (mastery < 40 or negative trend) · schedule revision · suggest projects when a skill cluster matures · adjust pace against real velocity (Slice 10.4) · surface motivation at the right moment · predict bottlenecks (a learner approaching a skill whose prerequisites are weak) |
+| **Model task**       | `recommend.next` → Claude Sonnet 5 (this is cross-signal synthesis, the hard kind of reasoning)    |
+| **Input**            | Mastery table (Slice 10.1) · retention forecast · PKG subgraph · roadmap state · adaptation triggers (Step 5.7) |
+| **Output**           | Structured operations only — the **same permitted-operation list as Step 5.4** (`SKIP_TOPIC`, `REORDER`, `EMPHASISE`, `SPLIT`, `ADD_CHECKPOINT`, `SET_PACE`) plus `SUGGEST_REVISION` and `SUGGEST_PROJECT` |
+| **Hard boundary**    | ⚠️ Runs through the identical post-AI validation as Step 5.4: prerequisite check, existence check, hour-budget check. **It reads templates and writes roadmaps. It never authors curriculum.** The Part 5.2 rule survives the agent era intact |
+
+### 13.3.6 Response Composer
+
+🧑 **In plain English:** The editor. Everyone else produces raw material; the Composer makes
+sure what reaches the learner reads as one coherent, cited, well-formatted answer — every time,
+from every workflow.
+
+| Aspect               | Detail                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| **Responsibilities** | Combine outputs from all agents that ran · resolve and verify citations (the Step 7.6 engine) · apply consistent formatting (headings, code blocks, quiz layout) · maintain one tone across agents · attach follow-up chips ("Quiz me", "Go deeper") appropriate to the workflow |
+| **Model task**       | `none` for the default path — composition is deterministic assembly. `agent.compose` (Haiku) exists only for genuine multi-agent merges (e.g. weekly report: analytics + recommendations into one narrative) |
+| **Failure rule**     | If composition fails, the Tutor's raw output is returned unmodified. A missing garnish must never cost the meal |
+
+## 13.4 Orchestration
+
+📦 `apps/api/src/modules/ai/orchestrator/`
+
+The orchestrator is a **deterministic state machine** — plain TypeScript, no LLM — that walks
+the stages of a named workflow, passing the shared context (13.5) between them.
+
+| Workflow          | Triggered by                          | Stages                                                                      |
+| ----------------- | ------------------------------------- | ---------------------------------------------------------------------------- |
+| `tutor.question`  | A chat message                        | Planner → Retriever → Tutor → Composer · then Memory + Recommendation async |
+| `quiz.request`    | "Quiz me" / module checkpoint         | Planner → Retriever → Tutor (quiz mode) → Composer                          |
+| `session.review`  | End of module (Step 8.2 Review mode)  | Retriever → Tutor (review) → Composer · then Memory async                   |
+| `roadmap.adapt`   | Slice 5.7 adaptation triggers         | Retriever → Recommendation → Step 5.4 validation → `adaptationLog`          |
+| `weekly.report`   | The Sunday job (Step 10.3)            | Retriever → Recommendation → Composer (`agent.compose`)                     |
+| `memory.update`   | Every completed conversation          | Memory only                                                                  |
+
+Rules, enforced in the orchestrator and nowhere else:
+
+1. **Budget check before every stage** (Step 4.7). A pipeline that is over budget stops cleanly
+   between stages, never mid-answer.
+2. **Per-stage timeout** from the agent's declared budget class. A timed-out optional stage is
+   skipped; a timed-out required stage triggers the fallback table in 13.7.
+3. **Maximum 8 stages per request** — the agent-level equivalent of Step 4.5's five-round
+   tool-call cap. Loops are structurally impossible.
+4. **Every stage writes an `AiUsageLog` row** (Step 4.7) with an `agent` field, so admin
+   spending views (Step 14.5) break down by agent as well as by task and model.
+
+## 13.5 Shared context and memory
+
+Agents share state through three layers — two of which already exist:
+
+| Layer                  | Lifetime      | Store                       | Defined in       |
+| ---------------------- | ------------- | --------------------------- | ----------------- |
+| **Working memory**     | One request   | `PipelineContext` in Redis  | This part         |
+| **Session memory**     | One conversation | `Conversation`/`Message` + summarisation | Step 4.3 |
+| **Long-term memory**   | The learner's lifetime | `LearningMemory` + the PKG | Step 8.7 + Part 15 |
+
+```ts
+interface PipelineContext {
+  requestId: string
+  userId: string                    // trusted, server-side — never from the model
+  conversationId?: string
+  plan?: ExecutionPlan              // written by Planner
+  evidence?: EvidenceBundle         // written by Retriever
+  draft?: TutorOutput               // written by Tutor
+  recommendations?: RecommendationSet
+  usage: { inputTokens: number; outputTokens: number; costUsd: number }
+  startedAt: Date
+}
+```
+
+Rules: the context is **append-only** — every agent may read all of it but writes only its own
+field; it is serialised to Redis so a dropped stream can resume (Step 4.4); and its running
+`usage` totals are what the orchestrator's budget checks read.
+
+## 13.6 The communication protocol
+
+Agents never call each other. Every agent returns the same envelope to the orchestrator, which
+decides what happens next:
+
+```ts
+interface AgentResult<T> {
+  agent: AgentName
+  status: 'ok' | 'degraded' | 'failed' | 'skipped'
+  output: T                         // Zod-validated against the agent's declared schema
+  confidence: number                // 0..1 — low confidence can trigger escalation (Step 4.1)
+  tokensUsed: number
+  latencyMs: number
+}
+```
+
+⚠️ **Free-text messages between agents are banned.** Prose passed between models is
+unauditable, unparseable, and compounds hallucination. If two agents need to share something,
+it gets a field in a Zod schema — which also means a malformed hand-off fails loudly at the
+boundary instead of silently poisoning the next stage.
+
+## 13.7 Error handling and fallbacks
+
+Model-level failures (timeouts, provider errors) are already handled *inside* each agent by
+Step 4.1's fallback chain. This table is the layer above — what the orchestrator does when an
+agent fails outright:
+
+| Failing agent      | Fallback                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| Planner            | Run the default `tutor.question` workflow with Explain mode. The user never sees a planning failure    |
+| Retriever          | Tutor runs in honesty mode: *"I couldn't check the material just now"* — cited answers only, no bluff |
+| Tutor              | The Step 4.1 chain has already been exhausted → typed `AiUnavailableError`, rendered as Step 4.1's friendly message |
+| Memory             | Log, retry on the queue (max 3), dead-letter. Never visible to the user                                |
+| Recommendation     | Skip. Yesterday's recommendations remain valid; the next trigger re-runs it                             |
+| Composer           | Return the Tutor's raw output unmodified                                                               |
+
+The invariant behind the whole table: **only the Tutor's failure may ever surface to the
+learner** — and even that surfaces as one calm sentence, never a stack trace (rule 0.2.9).
+
+## 13.8 Extensibility — future agents
+
+An agent is added by writing one folder that fulfils the 13.3 contract and registering it with
+the orchestrator; no existing agent changes. Planned future agents, in the honest order they
+might earn their place:
+
+| Future agent        | What it would do                                                                     | Plugs in via                          |
+| ------------------- | ------------------------------------------------------------------------------------ | -------------------------------------- |
+| **Coding Agent**    | Review playground code (Step 9.5), run guided debugging, grade project submissions   | New stage in `tutor.question` when code is detected |
+| **Career Agent**    | Map PKG mastery against job-role skill profiles; readiness reports; gap-to-role plans | New workflow `career.assess`, reads Part 15 |
+| **Interview Agent** | Mock interviews scoped to mastered skills, with rubric-based feedback                | New workflow `interview.session`      |
+| **Voice Agent**     | Speech in/out wrapper around the existing pipeline — same stages, different transport | A transport concern, not a new stage  |
+
+⚠️ Rule 0.1.4 applies with full force: **none of these are built until their slice exists.**
+The contract makes them cheap to add later; that is the entire point of designing it now.
+
+## 13.9 When each piece gets built
+
+This part is an architecture specification, not a new slice. The existing slices implement it
+progressively — build nothing ahead of its slice:
+
+| Slice | What comes online                                                                                        |
+| ----- | ---------------------------------------------------------------------------------------------------------- |
+| 4     | The substrate (router, prompts, tools, streaming, budget) + the orchestrator skeleton and `PipelineContext` |
+| 5     | The permitted-operation vocabulary the Recommendation Agent will later speak (Step 5.4)                     |
+| 7     | The Retriever Agent — Slice 7's search, context builder, and citation engine behind the 13.3.2 contract    |
+| 8     | The Tutor Agent (Slice 8 itself) · the Memory Agent (Step 8.7 formalised) · the Composer                   |
+| 10    | The Recommendation Agent, once mastery data (Step 10.1) exists to reason over                               |
+
+---
+
+# PART 14 — THE LEARNING GRAPH (VISUAL KNOWLEDGE NAVIGATION)
+
+🧑 **In plain English:** Slice 5 already gives every roadmap a skill tree. This part is that
+tree grown up: a **living map of knowledge** that works like a subway map. Every station is
+something you can learn. The lines show which stations lead to which. The colour of each
+station shows how well *you* know it. And unlike a printed map, this one updates itself — a
+station you haven't visited in months slowly fades back towards "needs revision."
+
+The reference points, and why we are neither of them:
+
+| Platform          | What it gets right                                | What it lacks                                                        |
+| ----------------- | -------------------------------------------------- | --------------------------------------------------------------------- |
+| **Duolingo path** | Progress feels tangible; the next step is obvious | Strictly linear — no sense of *why* things connect, no exploration   |
+| **roadmap.sh**    | Honest dependency structure; great for orientation | Static picture — identical for everyone, knows nothing about *you*   |
+| **Lumora**        | —                                                  | Both at once: real prerequisite structure, painted with **your** live mastery, navigable in any order the prerequisites allow |
+
+This is a **core navigation surface**, not a decorative chart. It answers the three questions
+the roadmap view (Step 5.8) answers — *where am I, what's next, how far to go* — but spatially,
+which is how many learners actually think.
+
+## 14.1 What the learner sees
+
+```
+                        ┌─────────────┐
+                        │ Programming │ ● mastered
+                        └──────┬──────┘
+                 ┌─────────────┴─────────────┐
+                 ▼                           ▼
+          ┌────────────┐              ┌────────────┐
+          │   Python   │ ◕ proficient │ JavaScript │ ◑ familiar
+          └─────┬──────┘              └─────┬──────┘
+                ▼                           ▼
+          ┌────────────┐              ┌────────────┐
+          │ Functions  │ ◑ familiar   │ Variables  │ ● mastered
+          └─────┬──────┘              └─────┬──────┘
+                ▼                           ▼
+          ┌────────────┐              ┌────────────┐
+          │   Loops    │ ◔ learning ✨│    DOM     │ ○ locked
+          └─────┬──────┘  recommended └────────────┘
+                ▼
+          ┌────────────┐
+          │  Projects  │ ○ locked
+          └────────────┘
+```
+
+**Node states** — these map one-to-one onto Slice 10.1's mastery bands and the design system's
+learning-domain tokens (the same scale the `SkillChip` component already renders):
+
+| State           | Mastery (Step 10.1) | Token                  | Visual                                              |
+| --------------- | ------------------- | ---------------------- | ---------------------------------------------------- |
+| Locked          | prerequisites unmet | `--mastery-none`       | Dimmed, lock glyph — clickable with a gentle warning (Step 5.6: guide, don't imprison) |
+| Not started     | 0                   | `--mastery-none`       | Neutral outline                                      |
+| Learning        | 1–40                | `--mastery-learning`   | First colour step                                    |
+| Familiar        | 41–70               | `--mastery-familiar`   | Second colour step                                   |
+| Proficient      | 71–90               | `--mastery-proficient` | Third colour step                                    |
+| Mastered        | 91–100              | `--mastery-mastered`   | Full colour + ring                                   |
+| **Weak**        | decayed / failing   | `warning` semantic     | Pulsing halo (static outline under `prefers-reduced-motion`) |
+| **Recommended** | Recommendation Agent | `accent` semantic     | ✨ badge — "start here next"                         |
+
+**Interactions:** pan and zoom (pinch, wheel, keyboard `+`/`−`) · click a node → detail panel
+(mastery breakdown, resources, "Practise this", "Ask the tutor") · hover → prerequisite chain
+highlights · filter by domain, by status, by "show only my weak areas" · a **"Where am I?"**
+button that recentres on the current roadmap position.
+
+⚠️ Meaning is never conveyed by colour alone (Step 1.5 rule 5): every state also has a distinct
+glyph, and every node an accessible name like *"SQL Joins — Familiar, 58% mastery."*
+
+## 14.2 Rendering architecture
+
+| Layer             | Decision                                                                                          |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| Renderer          | **React Flow** (`@xyflow/react`) — custom node components built from `@lumora/ui` primitives, so the graph inherits tokens, themes, and a11y for free. This is a locked Part 3-style decision: pin the version, record it in `docs/VERSIONS.md` |
+| Layout            | **Computed server-side** (14.4) and shipped as coordinates. The client never runs a layout engine — layouts are deterministic, cacheable, and identical across devices |
+| Level of detail   | Labels and mastery dots hide below a zoom threshold; clusters replace nodes above the visible-node cap (14.7) |
+| Motion            | Framer Motion for enter/route transitions; all of it disabled under `prefers-reduced-motion`       |
+| **Accessibility** | ⚠️ Non-negotiable: every graph view has an equivalent **list view** (the same data as a grouped, filterable list), one keystroke away. Canvas graphs are hostile to screen readers; the list view is the contract that keeps rule 0.2.10 honest. Keyboard users traverse the graph itself with arrow keys along prerequisite edges |
+
+## 14.3 The backend data model — a derived view, not new truth
+
+🧑 **In plain English:** The graph does not get its own database of knowledge. It is a
+*picture* of tables that already exist. That means it can never disagree with the rest of the
+product, and there is nothing extra to keep in sync.
+
+| What the graph shows       | Source of truth                                     |
+| -------------------------- | ---------------------------------------------------- |
+| Nodes (concepts/skills)    | `Skill` (Step 5.1)                                  |
+| Edges (prerequisites)      | `SkillPrerequisite` — including `REQUIRED` vs `RECOMMENDED` strength |
+| Node colour (mastery)      | `SkillMastery` (Step 10.1)                          |
+| Locked/unlocked            | `Progress` + the Step 5.6 unlocking rules           |
+| Scope and grouping         | `Roadmap → RoadmapModule` (Slice 5) or domain      |
+| ✨ Recommended next        | The Recommendation Agent (Part 13.3.5)              |
+| Weak-area highlight        | Mastery < 40, negative trend, or retention forecast (Step 10.4) |
+
+One endpoint serves every view:
+
+```
+GET /api/v1/graph?scope=roadmap:{id} | domain:{slug} | me
+```
+
+```ts
+interface GraphNode {
+  skillSlug: string
+  label: string
+  x: number; y: number            // precomputed layout
+  mastery: number                 // 0..100
+  state: 'locked' | 'not_started' | 'learning' | 'familiar'
+       | 'proficient' | 'mastered'
+  weak: boolean
+  recommended: boolean
+  moduleId?: string               // grouping within a roadmap scope
+}
+
+interface GraphEdge {
+  from: string; to: string
+  strength: 'REQUIRED' | 'RECOMMENDED'
+  satisfied: boolean              // is the prerequisite met for THIS learner?
+}
+```
+
+The response is cached in Redis, keyed by `(userId, scope, templateVersion, masteryVersion)` —
+so a graph render costs one cache read, and any mastery write invalidates exactly one key.
+
+## 14.4 The graph generation algorithm
+
+Runs server-side, deterministic, and cheap enough to run on cache miss:
+
+1. **Select** the skills in scope (a roadmap's skills, a domain, or every skill the learner has
+   ever touched for `scope=me`).
+2. **Layer** them with the topological sort that Slice 5.1 already requires — layer index =
+   longest prerequisite path from a root. (The CI acyclicity check from Step 5.1 is what makes
+   this safe to run blindly.)
+3. **Order within layers** by the barycenter heuristic — each node moves toward the average
+   position of its prerequisites — iterated 4 times to reduce edge crossings. Deterministic:
+   ties broken by slug, so the same graph always renders the same way.
+4. **Assign coordinates** from layer (y) and order (x), spaced on the 4px grid scale.
+5. **Join learner state**: mastery, lock status, weak flags, recommendation flags.
+6. **Cluster** if the node count exceeds the 14.7 cap — collapse by module (roadmap scope) or
+   sub-domain (domain scope) into expandable group nodes.
+7. **Cache** the result.
+
+Steps 1–4 depend only on `(templateVersion, scope)` and are cached separately from steps 5–6,
+which are per-learner — so the expensive geometry is computed once per curriculum version, not
+once per user.
+
+## 14.5 How the graph updates as the learner lives in it
+
+🧑 **In plain English:** The map redraws itself from evidence, never from hope.
+
+| Learner event                  | What changes on the graph                                                        |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| Completes a lesson             | That skill's mastery rises (Step 10.1 evidence weights); node colour steps up     |
+| Passes / fails a quiz          | Mastery moves in the right direction; a failed skill may gain the weak halo       |
+| Finishes a project             | Large mastery evidence on the project's skill cluster                             |
+| Reviews flashcards             | Retention component of mastery updates                                            |
+| **Does nothing for weeks**     | Decay (Step 10.1: ~2%/week) slowly fades mastered nodes — honest, and it drives revision |
+| Prerequisites become satisfied | Locked nodes unlock, with a small (reduced-motion-aware) reveal                   |
+| Recommendation Agent runs      | The ✨ marker moves to the new best-next skill                                    |
+
+The mechanics: every mastery-relevant event already flows into `SkillMastery` via Slice 10's
+analytics path. The graph adds **no new event pipeline** — a `SkillMastery` write bumps the
+learner's `masteryVersion`, which invalidates the 14.3 cache key. The client refetches on
+navigation, on window focus, and after its own mutations. ⚠️ No WebSockets for this: a
+knowledge map that is seconds stale is indistinguishable from a live one, and realtime plumbing
+is real cost.
+
+## 14.6 Recommendation integration
+
+The graph is the Recommendation Agent's (13.3.5) primary display surface:
+
+- **✨ Recommended next** — the agent's top pick gets the badge; clicking it deep-links into
+  that skill's next learning item, which makes the graph the fastest "just tell me what to do"
+  button in the product.
+- **Weak-area view** — one filter shows only decayed and failing skills, each with a one-click
+  "Practise this" (the same action as Step 10.2's weak-topics list — same endpoint, different
+  clothes).
+- **Bottleneck warnings** — when the agent predicts trouble ahead (a near-future skill whose
+  prerequisites are weak), the offending prerequisite chain is highlighted, with the reason in
+  plain English on hover.
+
+## 14.7 Performance at scale
+
+| Concern              | Budget / rule                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| Payload              | A 200-skill domain graph ≈ 30–50 KB JSON. Fine. `scope=me` after years of learning: paginate by domain cluster, never ship the universe |
+| Visible nodes        | **Cap ~300.** Beyond it, step 6 clustering kicks in — expand a cluster to see inside      |
+| Layout cost          | Precomputed per `(templateVersion, scope)`; per-user joins are O(nodes); target < 150ms on cache miss, < 20ms on hit |
+| Frame rate           | 60fps pan/zoom via React Flow viewport culling + the level-of-detail rules in 14.2         |
+| First paint          | The graph page shows a skeleton of the previous layout instantly (Step 2.6 loading rules)  |
+| Giant curricula      | A curriculum over ~500 skills is a *curriculum design* smell before it is a rendering problem — flag it to the template author (Step 14.3 admin tooling) |
+
+## 14.8 Where it lives in the build
+
+| Slice | Delivery                                                                                                     |
+| ----- | ---------------------------------------------------------------------------------------------------------------- |
+| 5     | `/learn/:id/skills` (Step 5.8) ships as **this part's v1**: real layout algorithm, lock/unlock states, list view — mastery colouring stubbed to progress data |
+| 10    | The Step 10.2 "Skill graph" dashboard view: full mastery colouring, decay, weak halos — the graph becomes alive |
+| 10+   | The ✨ recommendation layer, as the Recommendation Agent (13.3.5) comes online                                    |
+
+⚠️ Do not build the cross-domain `scope=me` "galaxy view" before Slice 10 exists. A knowledge
+map with no mastery data is roadmap.sh — the entire differentiator is the paint.
+
+---
+
+# PART 15 — THE PERSONAL KNOWLEDGE GRAPH (PKG)
+
+🧑 **In plain English:** Every learning product tracks progress *inside* its own courses. Close
+the course and the memory of what you learned closes with it. Lumora keeps one lifelong,
+interconnected record of everything you have ever learned here — across every roadmap, quiz,
+project, note, and conversation. Learn SQL this year and start Machine Learning next year, and
+Lumora already knows you can skip the data-handling basics, that you once confused joins with
+unions, and that you learn best from worked examples.
+
+This is Part 1.6's differentiator #3 — *"long-term learning memory"* — made concrete. The PKG
+is **Lumora's central intelligence layer**: the tutor reads it to personalise, the
+Recommendation Agent reads it to plan, the curriculum engine reads it to trim, the analytics
+dashboard reads it to report, and the Learning Graph (Part 14) reads it to paint. One graph,
+many consumers.
+
+## 15.1 Purpose
+
+Maintain a persistent, queryable representation of the learner's knowledge that:
+
+1. **Outlives any single roadmap** — knowledge earned in one curriculum counts everywhere.
+2. **Connects everything to everything** — a note remembers the lesson it came from; a
+   misconception remembers the quiz that revealed it; a skill remembers every piece of evidence
+   behind its mastery score.
+3. **Changes only on evidence** — the same honesty rule as mastery (Step 10.1): the graph
+   records what the learner *demonstrated*, never what they merely clicked past.
+
+## 15.2 What it connects
+
+```
+User
+ │
+ ├── Python ──────────────── mastery 82 · Proficient
+ │      ├── Functions ────── evidenced by: 2 quizzes · 14 flashcards
+ │      ├── OOP ──────────── misconception: "classes are just dicts" (resolving)
+ │      └── Projects ─────── "CLI todo app" · applied: Functions, File I/O
+ │
+ ├── SQL ─────────────────── mastery 91 · Mastered  ⚠ decaying (last practice 6 wks)
+ │      ├── Joins ────────── 12 notes · 3 highlights · strong quiz history
+ │      ├── Indexing ─────── learned from: "Postgres Explained" 14:20–22:05
+ │      └── Optimization ─── transfer edge → ML.Feature-Engineering
+ │
+ └── Machine Learning ────── in progress · roadmap #3
+        ├── Regression ───── prerequisite satisfied by: SQL.Aggregation, Python.Functions
+        ├── Neural Networks─ weak (mastery 31) · 2 revision items scheduled
+        └── Projects ─────── recommended next: "Predict house prices"
+```
+
+The node and edge vocabulary:
+
+| Node kinds                                                     | Edge kinds                                                                  |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Concept / Skill (`Skill`) · Lesson (`LearningItem`) · Course (`Roadmap`) · Project · Note · Flashcard · Quiz attempt · AI conversation · Study session · Interest · Career goal | `PREREQUISITE_OF` · `LEARNED_FROM` · `EVIDENCED_BY` · `APPLIED_IN` · `NOTED_IN` · `STRUGGLES_WITH` · `MISCONCEPTION_OF` · `TRANSFERS_TO` · `INTERESTED_IN` · `WORKS_TOWARD` |
+
+Mastery levels, weak areas, and temporal history are **properties on nodes and edges**, not
+separate structures — "weak area" is a state a skill node is in, not a different thing.
+
+## 15.3 Storage architecture — graph database vs relational
+
+🛑 The obvious question: doesn't a knowledge *graph* need a graph *database* (Neo4j etc.)?
+**No — and this is a locked decision**, for the same reason pgvector beat a dedicated vector
+database in Part 3:
+
+| Consideration        | Verdict                                                                                       |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| Query depth          | PKG queries are 1–4 hops ("evidence for this skill", "prerequisite chain", "notes near this concept"). Recursive CTEs in PostgreSQL handle this comfortably — the Skill graph (Step 5.1) already works exactly this way |
+| Graph size           | The graph is **partitioned per user**: a very active learner accrues thousands of nodes per year, not millions. Every query is scoped by `userId` (rule 0.2.6), so each query touches a small subgraph |
+| Operational cost     | One database (Part 3.2's whole argument). A second datastore means a second thing to migrate, back up, secure, and pay for |
+| Tooling              | Prisma migrations, the existing test infrastructure, and pgvector similarity on node labels all come for free |
+| **Revisit when**     | Cross-user knowledge inference (e.g. "learners like you found X hard") at large scale — a different product era, and the relational representation exports cleanly if that day comes |
+
+**The two-layer representation — the design decision that prevents a synchronisation swamp:**
+
+⚠️ The naive design copies every note, quiz, and lesson into a generic node/edge store — and
+then spends eternity keeping the copies in sync. Lumora refuses. Most of the PKG **already
+exists as foreign keys**: `Note → Resource`, `Citation → Chunk`, `Progress → LearningItem`,
+`QuizAttempt → Quiz → Skill`, `SkillMastery → Skill`. These are **implicit edges** — derived
+at read time, always consistent, costing nothing.
+
+Only relationships **no foreign key captures** are stored explicitly:
+
+```prisma
+/// A first-class semantic relationship in the learner's knowledge graph.
+/// Rows exist ONLY for what the relational schema cannot already express.
+model KnowledgeEdge {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  fromKind   NodeKind
+  fromRefId  String   @db.Uuid          // points at the source row (Skill, Note, …)
+  toKind     NodeKind
+  toRefId    String   @db.Uuid
+  kind       EdgeKind
+  weight     Float    @default(0.5)     // strength of the relationship, 0..1
+  confidence Float    @default(0.5)     // how sure we are it is real, 0..1
+  evidence   Json     @default("[]")    // [{type, refId, at}] — why this edge exists
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  expiresAt  DateTime?                  // low-confidence edges are mortal (15.9)
+
+  @@unique([userId, fromKind, fromRefId, toKind, toRefId, kind])
+  @@index([userId, fromKind, fromRefId])
+  @@index([userId, toKind, toRefId])
+  @@index([userId, kind])
+}
+
+enum NodeKind { SKILL LESSON COURSE PROJECT NOTE FLASHCARD QUIZ_ATTEMPT
+                CONVERSATION SESSION INTEREST CAREER_GOAL }
+
+enum EdgeKind { LEARNED_FROM EVIDENCED_BY APPLIED_IN NOTED_IN STRUGGLES_WITH
+                MISCONCEPTION_OF TRANSFERS_TO INTERESTED_IN WORKS_TOWARD RELATES_TO }
+```
+
+```prisma
+/// Append-only mastery history — the temporal dimension of the PKG.
+/// SkillMastery (Step 10.1) holds the CURRENT score; this holds its story.
+model MasterySnapshot {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  skillId   String   @db.Uuid
+  score     Int                          // 0..100, the Step 10.1 formula
+  trigger   String                       // "quiz" | "review" | "decay" | "project" | …
+  at        DateTime @default(now())
+
+  @@index([userId, skillId, at])
+}
+```
+
+A read-side `KnowledgeGraphService` (📦 `apps/api/src/modules/knowledge/pkg/`) unions both
+layers behind one interface — callers never know which edges were stored and which were
+derived. `LearningMemory` (Step 8.7) remains exactly what it is: free-text durable facts. The
+PKG is its structured sibling; the Memory Agent writes both from the same extraction pass.
+
+## 15.4 Mastery scoring, temporal history, and versioning
+
+- **One formula, one owner.** Node mastery **is** Step 10.1's weighted-evidence score. The PKG
+  does not invent a second scoring system — it stores the score's history (`MasterySnapshot`)
+  and its connections. ⚠️ Two mastery numbers that can disagree is a product-integrity bug.
+- **Decay** is Step 10.1's (~2%/week), modulated by the domain-volatility half-life from
+  Step 6.3 — fading JavaScript-framework knowledge is realism; fading algebra at the same rate
+  is not.
+- **Temporal queries** the snapshots make cheap: "mastery 6 months ago vs now", the Step 10.2
+  retention forecast curve, "what did I know when I started roadmap #2".
+- **Versioning:** snapshots are append-only and never rewritten; explicit edges carry
+  `updatedAt` and their `evidence` trail; and a `schemaVersion` in each `evidence` entry lets
+  the extraction logic evolve without invalidating history.
+
+## 15.5 How every interaction updates the graph
+
+🧑 **In plain English:** The learner never "maintains" this graph and never fills in a form
+about what they know. It is a by-product of learning. Everything below happens on the queue,
+after the response — never while the learner waits.
+
+| Learner action           | PKG writes (by whom)                                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Watches a video          | `LEARNED_FROM` edge skill → resource; mastery evidence (analytics worker, from Step 5.6 progress events)        |
+| Completes a lesson       | Completion recorded; `MasterySnapshot`; possible unlock propagation (analytics worker)                            |
+| Asks the AI a question   | Memory Agent (13.3.4): `STRUGGLES_WITH` on repeated confusion · `MISCONCEPTION_OF` with the conversation as evidence · `INTERESTED_IN` on off-roadmap curiosity |
+| Writes a note            | `NOTED_IN` implicit edge (the Slice 9 FK **is** the edge — nothing stored)                                        |
+| Takes a quiz             | `EVIDENCED_BY` implicit edge via `QuizAttempt`; snapshot per affected skill (analytics worker)                     |
+| Builds a project         | `APPLIED_IN` edges from the project to every skill it exercised (Memory Agent, from the project's skill list)     |
+| Reviews flashcards       | Retention evidence → snapshots (analytics worker)                                                                 |
+| A practice session ends  | Session node linked to the skills practised (analytics worker)                                                    |
+| Misconception resolved   | The `MISCONCEPTION_OF` edge's confidence decays to expiry — mirroring Step 8.7's resolution rule                  |
+
+Job standards are Step 3.10's, with one addition: PKG writes are **idempotent by the 15.3
+unique constraint** — replaying an event updates weight and evidence instead of duplicating the
+edge.
+
+## 15.6 What the PKG enables
+
+| Capability                       | Mechanism                                                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Cross-roadmap recommendations**| The Recommendation Agent queries mastery across *all* history, not the current roadmap — "you're 80% of the way to Data Engineering already" |
+| **Personalised tutoring**        | Step 4.3's context priority 5 draws from PKG state: known strengths, live misconceptions, preferred explanation styles |
+| **Intelligent revision**         | Decayed nodes + retention forecast → revision items with a stated reason (Step 5.7's visible-adaptation rule)  |
+| **Gap detection**                | Prerequisite chains with weak links surface *before* the learner hits the wall (13.3.5 bottleneck prediction)  |
+| **Skill transfer**               | `TRANSFERS_TO` edges let mastery in one domain satisfy or accelerate prerequisites in another — the personalisation engine (Step 5.4) reads them as `knownSkills` input |
+| **Long-term memory**             | "You found recursion hard in March; here's the analogy that finally worked" — evidence-linked, not vibes      |
+| **Adaptive curriculum**          | Slice 5's adaptation triggers gain a memory: repeated misconception patterns shape *how* topics are re-taught, not just *whether* |
+| **Career readiness**             | The future Career Agent (13.8) diffs the PKG against role skill profiles — the graph is the résumé's evidence layer |
+
+## 15.7 Integration map
+
+| Consumer                          | Reads                                                | Writes                          |
+| --------------------------------- | ----------------------------------------------------- | -------------------------------- |
+| Multi-Agent Pipeline (Part 13)    | Retriever pulls history; Recommendation reads the subgraph | Memory Agent — the primary writer |
+| AI Tutor (Slice 8)                | Misconceptions, strengths, style — via context assembly (Step 4.3) | Nothing directly (goes through the Memory Agent) |
+| Curriculum personalisation (Step 5.4) | `knownSkills` + transfer edges at roadmap generation | Adaptation events               |
+| Analytics dashboard (Slice 10)    | Snapshots for trends, retention, velocity             | Snapshots + evidence edges (its workers) |
+| Learning Graph (Part 14)          | Node states for `scope=me`; evidence in the detail panel | Nothing — pure read model     |
+| Weekly report (Step 10.3)         | The week's snapshot deltas — what genuinely moved     | Nothing                          |
+
+## 15.8 Scale, privacy, and ownership
+
+- **Partitioning:** every table carries `userId` and every query filters by it — rule 0.2.6,
+  no exceptions, audited in the Step 15.6 sweep like everything else.
+- **Size honesty:** an intense learner ≈ 3–5k nodes and 10–20k explicit edges per year. At
+  100k users that is a few hundred million narrow rows — routine PostgreSQL territory with the
+  15.3 indexes. No premature sharding.
+- **Pruning:** low-confidence edges expire via `expiresAt` (resolved misconceptions, stale
+  interests). Mastery snapshots older than 2 years are downsampled to weekly resolution.
+  Evidence trails are capped at the 20 most recent entries per edge.
+- **The learner owns it.** Settings → AI Memory (Step 8.7) grows a PKG tab: see the graph of
+  what Lumora believes about you, correct it, delete any part of it. GDPR export (Step 14.2)
+  includes the full PKG; account deletion purges it with everything else.
+- ⚠️ **Strictly per-user, forever.** PKG data never enters a shared cache (Step 4.6's rule),
+  never trains anything, never feeds another user's recommendations. An AI holding an
+  unviewable dossier is the failure mode; the PKG is the *viewable, correctable* opposite.
+
+## 15.9 Where it lives in the build
+
+| Slice | Delivery                                                                                                     |
+| ----- | ---------------------------------------------------------------------------------------------------------------- |
+| 5–9   | The **implicit layer** accretes for free — every FK those slices create is already a PKG edge                     |
+| 8     | `KnowledgeEdge`, the `pkg` queue, and the Memory Agent's structured writes — landing with Step 8.7, one extraction pass writing both `LearningMemory` and edges |
+| 10    | `MasterySnapshot` + decay + the `KnowledgeGraphService` read API — landing with Step 10.1, whose evidence pipeline it rides |
+| 10+   | The Settings PKG viewer · Part 14's `scope=me` graph · transfer-edge input into Step 5.4                         |
+
+⚠️ Rule 0.1.4 one last time: no slice named "PKG" exists and none should. It is deliberately
+**woven into the slices that produce its data**, because a knowledge graph built before the
+knowledge exists is an empty museum.
+
+---
+
 **END OF PLAN**
 
-*Document version 1.0 · 2026-07-25 · Supersedes `Lumora_Change_Log_v2.md`*
+*Document version 1.1 · 2026-07-28 · Supersedes `Lumora_Change_Log_v2.md`*
+*v1.1 adds Parts 13–15: the Multi-Agent AI Pipeline, the Learning Graph, and the Personal Knowledge Graph.*
 *Any deviation from this plan must be recorded in `docs/DEVIATIONS.md` with a reason.*
