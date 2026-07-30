@@ -86,7 +86,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="toast-viewport" aria-label="Notifications">
+      {/* `aria-label` is prohibited on a generic div — the viewport needs a
+          role that accepts a name. `region` also lets screen-reader users jump
+          to the toast stack as a landmark. */}
+      <div className="toast-viewport" role="region" aria-label="Notifications" tabIndex={-1}>
         {toasts.map((t) => {
           const variant = t.variant ?? 'info'
           return (

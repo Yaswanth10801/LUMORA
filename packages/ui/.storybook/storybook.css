@@ -1,0 +1,12 @@
+.storybook-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.storybook-stack {
+  display: grid;
+  gap: 1rem;
+  max-width: 48rem;
+}
