@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+
+# Signed-in surfaces have nothing to index and should not appear in results.
+Disallow: /dashboard
+Disallow: /learn
+Disallow: /tutor
+Disallow: /workspace
+Disallow: /analytics
+Disallow: /settings
+Disallow: /onboarding
+Disallow: /auth/
+
+Sitemap: https://lumora.app/sitemap.xml

@@ -1,0 +1,12 @@
+.recovery-screen,
+.route-skeleton {
+  max-width: 42rem;
+  margin: 6rem auto;
+  padding: 2rem;
+}
+
+.recovery-screen {
+  display: grid;
+  gap: 1rem;
+  text-align: center;
+}

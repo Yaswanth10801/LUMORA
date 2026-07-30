@@ -1,0 +1,1094 @@
+/* ══════════════════════════════════════════════════════════════════
+   Lumora website foundation — planner.md Slice 2 (Steps 2.3, 2.6–2.9).
+   Layout only. Every colour is a semantic token (`pnpm ui:tokens`
+   scans this file); surfaces come from the glass-1..4 ladder.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── Skip link (Step 2.3, keyboard users) ───────────────────────── */
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -3rem;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: rgb(var(--bg-elevated));
+  color: rgb(var(--text-primary));
+  text-decoration: none;
+  transition: top 120ms ease;
+}
+
+.skip-link:focus-visible {
+  top: 12px;
+}
+
+/* ══ MarketingLayout ═════════════════════════════════════════════ */
+
+.marketing-layout {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+
+.marketing-nav,
+.marketing-footer {
+  width: min(72rem, 100% - 3rem);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0;
+}
+
+.marketing-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  color: rgb(var(--text-primary));
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.marketing-nav__links {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+/* `:not(.btn)` is load-bearing. A bare `.marketing-nav a` scores 0-1-1 and so
+   outranks `.btn--primary` at 0-1-0, which repaints a button-styled link in the
+   muted link colour — `--text-secondary` on `--bg-brand-primary` is 2.45:1,
+   well under AA. Excluding buttons lets them keep `--text-on-brand`. */
+.marketing-nav a:not(.btn),
+.marketing-footer a:not(.btn) {
+  color: rgb(var(--text-secondary));
+}
+
+.marketing-nav a,
+.marketing-footer a {
+  text-decoration: none;
+}
+
+.marketing-nav a:not(.btn):hover,
+.marketing-footer a:not(.btn):hover {
+  color: rgb(var(--text-primary));
+}
+
+.marketing-nav__controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+/* The hamburger only exists below the mobile breakpoint. */
+.marketing-nav__toggle {
+  display: none;
+}
+
+.marketing-footer {
+  border-top: 1px solid rgb(var(--border-subtle));
+  color: rgb(var(--text-secondary));
+  font-size: 0.9375rem;
+}
+
+.marketing-footer nav {
+  display: flex;
+  gap: 20px;
+}
+
+/* ══ Landing page (Step 2.7) ═════════════════════════════════════ */
+
+.landing {
+  display: flex;
+  flex-direction: column;
+  gap: 96px;
+  padding-bottom: 96px;
+}
+
+.landing-hero {
+  width: min(60rem, 100% - 3rem);
+  margin: 48px auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  text-align: center;
+}
+
+.landing-hero__title {
+  font-size: clamp(2.5rem, 7vw, 4.5rem);
+  line-height: 1.05;
+  margin: 0;
+}
+
+.landing-hero__lede {
+  max-width: 40rem;
+  margin: 0;
+  color: rgb(var(--text-secondary));
+  font-size: 1.1875rem;
+  line-height: 1.6;
+}
+
+.landing-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.landing-hero__note {
+  margin: 0;
+  color: rgb(var(--text-tertiary));
+  font-size: 0.9375rem;
+}
+
+.landing-hero__shot {
+  width: 100%;
+  margin-top: 24px;
+  padding: 14px;
+  border-radius: 20px;
+}
+
+/* Product screenshot stand-in — pure layout, no colour literals. */
+.landing-shot {
+  display: grid;
+  gap: 12px;
+  border-radius: 14px;
+  padding: 14px;
+  background: rgb(var(--bg-sunken));
+  text-align: left;
+}
+
+.landing-shot__bar {
+  display: flex;
+  gap: 6px;
+}
+
+.landing-shot__bar span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgb(var(--border-strong));
+}
+
+.landing-shot__body {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: 12px;
+}
+
+.landing-shot__side {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.landing-shot__nav {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgb(var(--bg-brand-subtle));
+  color: rgb(var(--text-secondary));
+  font-size: 0.8125rem;
+}
+
+.landing-shot__main {
+  display: grid;
+  gap: 12px;
+}
+
+.landing-shot__hero {
+  display: grid;
+  gap: 4px;
+  padding: 20px;
+  border-radius: 12px;
+  background: rgb(var(--bg-brand-subtle));
+}
+
+.landing-shot__hero strong {
+  font-size: 1.0625rem;
+}
+
+.landing-shot__hero span {
+  color: rgb(var(--text-secondary));
+  font-size: 0.8125rem;
+}
+
+.landing-shot__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.landing-shot__card {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgb(var(--bg-surface));
+  border: 1px solid rgb(var(--border-subtle));
+  font-size: 0.8125rem;
+}
+
+/* `--text-tertiary` only clears 3:1, which is fine for de-emphasis but not
+   for body copy at this size — WCAG AA wants 4.5:1. Use `--text-secondary`. */
+.landing-shot__card em {
+  color: rgb(var(--text-secondary));
+  font-style: normal;
+}
+
+.landing-features .card__body,
+.landing-problem__grid .card__body {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.landing-features h3,
+.landing-features p,
+.landing-problem__grid h3,
+.landing-problem__grid p {
+  margin: 0;
+}
+
+.landing-features p,
+.landing-problem__grid p {
+  color: rgb(var(--text-secondary));
+}
+
+.landing-persona {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.landing-section {
+  width: min(66rem, 100% - 3rem);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.landing-section > h2 {
+  margin: 0;
+  text-align: center;
+}
+
+.landing-section__lede {
+  max-width: 42rem;
+  margin: 0 auto;
+  color: rgb(var(--text-secondary));
+  text-align: center;
+}
+
+.landing-problem__grid,
+.landing-features,
+.landing-personas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 16px;
+}
+
+.landing-problem__grid > *,
+.landing-persona {
+  padding: 20px;
+  border-radius: 16px;
+  background: rgb(var(--bg-surface));
+  border: 1px solid rgb(var(--border-subtle));
+}
+
+.landing-problem__grid h3,
+.landing-persona h3 {
+  margin: 0 0 8px;
+}
+
+.landing-problem__grid p,
+.landing-persona p {
+  margin: 0;
+  color: rgb(var(--text-secondary));
+}
+
+.landing-loop {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 16px;
+  counter-reset: loop;
+}
+
+.landing-loop__step {
+  display: grid;
+  gap: 8px;
+  padding: 20px;
+  border-radius: 16px;
+  background: rgb(var(--bg-surface));
+  border: 1px solid rgb(var(--border-subtle));
+}
+
+.landing-loop__index {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgb(var(--bg-brand-primary));
+  color: rgb(var(--text-on-brand));
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.landing-loop__step h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.landing-loop__step p {
+  margin: 0;
+  color: rgb(var(--text-secondary));
+  font-size: 0.9375rem;
+}
+
+.landing-proof {
+  align-items: center;
+  text-align: center;
+}
+
+.landing-proof__quote {
+  max-width: 44rem;
+  margin: 0 auto;
+  font-size: 1.25rem;
+  line-height: 1.6;
+  color: rgb(var(--text-secondary));
+}
+
+.landing-cta {
+  width: min(48rem, 100% - 3rem);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 48px 24px;
+  border-radius: 24px;
+  text-align: center;
+  background: rgb(var(--bg-brand-subtle));
+}
+
+.landing-cta h2 {
+  margin: 0;
+}
+
+/* ══ Simple marketing pages ══════════════════════════════════════ */
+
+.simple-page {
+  width: min(48rem, 100% - 3rem);
+  margin: 0 auto;
+  padding: 64px 0;
+}
+
+.simple-page p {
+  color: rgb(var(--text-secondary));
+}
+
+/* ══ AuthLayout (Step 2.3) ═══════════════════════════════════════ */
+
+.auth-layout {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 0.75fr);
+}
+
+.auth-layout__card {
+  display: grid;
+  place-items: center;
+  padding: 32px 24px;
+}
+
+.auth-layout__brand {
+  display: grid;
+  place-items: center;
+  padding: 48px;
+  font-size: clamp(2rem, 5vw, 4rem);
+  font-weight: 700;
+  color: rgb(var(--text-inverse));
+  background: rgb(var(--bg-brand-primary));
+}
+
+.auth-page {
+  display: grid;
+  gap: 20px;
+  width: min(100%, 25rem);
+}
+
+.auth-page__head {
+  display: grid;
+  gap: 6px;
+}
+
+.auth-page__head h1 {
+  margin: 0;
+}
+
+.auth-page__subtitle,
+.auth-page__hint {
+  margin: 0;
+  color: rgb(var(--text-secondary));
+}
+
+.auth-page__hint {
+  font-size: 0.9375rem;
+}
+
+.auth-page__footer {
+  margin: 0;
+  color: rgb(var(--text-secondary));
+  text-align: center;
+}
+
+.auth-page__legal {
+  margin: 0;
+  color: rgb(var(--text-tertiary));
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.auth-page a {
+  color: rgb(var(--text-brand));
+}
+
+.auth-page__pending {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 32px 0;
+  color: rgb(var(--text-secondary));
+}
+
+/* Inline form feedback — plain language, never a code (Step 2.6). */
+.auth-page__alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgb(var(--border-default));
+  font-size: 0.9375rem;
+}
+
+.auth-page__alert--error {
+  border-color: rgb(var(--border-danger));
+  background: rgb(var(--bg-danger-subtle));
+  color: rgb(var(--text-danger));
+}
+
+.auth-page__alert--success {
+  border-color: rgb(var(--border-success));
+  background: rgb(var(--bg-success-subtle));
+  color: rgb(var(--text-success));
+}
+
+.auth-form {
+  display: grid;
+  gap: 16px;
+}
+
+.auth-form__link {
+  justify-self: end;
+  font-size: 0.875rem;
+}
+
+.auth-form__divider {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  color: rgb(var(--text-tertiary));
+  font-size: 0.875rem;
+}
+
+.auth-form__divider::before,
+.auth-form__divider::after {
+  content: '';
+  height: 1px;
+  background: rgb(var(--border-subtle));
+}
+
+.google-mark {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+/* ══ Onboarding wizard (Step 2.8) ════════════════════════════════ */
+
+.onboarding {
+  width: min(38rem, 100% - 3rem);
+  margin: 0 auto;
+  padding: 64px 0 96px;
+  display: grid;
+  gap: 32px;
+}
+
+.onboarding__head {
+  display: grid;
+  gap: 10px;
+}
+
+.onboarding__step {
+  margin: 0;
+  color: rgb(var(--text-tertiary));
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.onboarding__panel {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.onboarding__panel h1 {
+  margin: 0;
+}
+
+.onboarding__panel > p {
+  margin: 0;
+  color: rgb(var(--text-secondary));
+}
+
+.onboarding__panel input[type='text'],
+.onboarding__panel .input {
+  width: 100%;
+}
+
+.onboarding__suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.onboarding__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.onboarding__option {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgb(var(--border-default));
+  background: rgb(var(--bg-surface));
+  color: rgb(var(--text-primary));
+  text-align: left;
+  cursor: pointer;
+}
+
+.onboarding__option:hover {
+  border-color: rgb(var(--border-strong));
+}
+
+.onboarding__option.is-selected {
+  border-color: rgb(var(--bg-brand-primary));
+  background: rgb(var(--bg-brand-subtle));
+}
+
+.onboarding__option-label {
+  font-weight: 600;
+}
+
+.onboarding__option-description {
+  color: rgb(var(--text-secondary));
+  font-size: 0.875rem;
+}
+
+.onboarding__hours {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.onboarding__slider {
+  width: 100%;
+  accent-color: rgb(var(--bg-brand-primary));
+}
+
+.onboarding__error {
+  margin: 0;
+  color: rgb(var(--text-danger));
+  font-size: 0.9375rem;
+}
+
+/* ══ AppLayout (Step 2.3) ════════════════════════════════════════ */
+
+.app-layout {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  transition: grid-template-columns 160ms ease;
+}
+
+/* Collapsed = 64px icon rail; the choice is persisted (test 10). */
+.app-layout.is-collapsed {
+  grid-template-columns: 4rem minmax(0, 1fr);
+}
+
+.app-layout.is-collapsed .app-nav-link__label,
+.app-layout.is-collapsed .app-sidebar__brand span {
+  display: none;
+}
+
+.app-layout.is-collapsed .app-nav-link {
+  justify-content: center;
+}
+
+.app-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 12px;
+  background: rgb(var(--bg-surface));
+  border-right: 1px solid rgb(var(--border-subtle));
+  overflow: hidden;
+}
+
+.app-sidebar__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 16px;
+  color: rgb(var(--text-primary));
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* The logo ships on a near-black canvas; blend it into each theme so it
+   reads as part of the surface rather than a pasted rectangle. */
+.app-sidebar__logo {
+  flex: none;
+  border-radius: 8px;
+  mix-blend-mode: screen;
+}
+
+[data-theme='light'] .app-sidebar__logo {
+  filter: invert(0.92) hue-rotate(180deg) contrast(1.15);
+  mix-blend-mode: multiply;
+}
+
+.app-sidebar nav,
+.app-sidebar__bottom,
+.app-drawer-nav {
+  display: grid;
+  gap: 4px;
+}
+
+.app-sidebar__bottom {
+  margin-top: auto;
+}
+
+.app-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  color: rgb(var(--text-secondary));
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.app-nav-link:hover,
+.app-nav-link.is-active {
+  color: rgb(var(--text-primary));
+  background: rgb(var(--bg-brand-subtle));
+}
+
+.app-content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px;
+  background: rgb(var(--bg-canvas));
+  border-bottom: 1px solid rgb(var(--border-subtle));
+}
+
+/* The breadcrumb yields; the actions never shrink, or the avatar on the
+   far right gets clipped off the edge of a phone screen. */
+.app-topbar__left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.app-topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.app-topbar__left .breadcrumb {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.app-topbar__left .breadcrumb__list {
+  flex-wrap: nowrap;
+}
+
+/* The hamburger is mobile-only; the drawer replaces the sidebar there. */
+.app-topbar__menu {
+  display: none;
+}
+
+.app-topbar__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid rgb(var(--border-default));
+  background: rgb(var(--bg-surface));
+  color: rgb(var(--text-tertiary));
+  cursor: pointer;
+}
+
+.app-topbar__search:hover {
+  border-color: rgb(var(--border-strong));
+  color: rgb(var(--text-secondary));
+}
+
+.app-topbar__kbd {
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid rgb(var(--border-subtle));
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.app-topbar__avatar {
+  border-radius: 50%;
+}
+
+.app-main {
+  flex: 1;
+  padding: 24px;
+}
+
+/* Bottom tab bar — mobile only (Step 2.3). The bar is hidden on desktop,
+   but the tabs still need base styles: without them the icon and the
+   label stack on top of each other when the bar does appear. */
+.app-tabbar {
+  display: none;
+}
+
+.app-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  color: rgb(var(--text-tertiary));
+  text-decoration: none;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.app-tab.is-active {
+  color: rgb(var(--text-brand));
+}
+
+/* ══ FocusLayout ═════════════════════════════════════════════════ */
+
+.focus-layout {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.focus-layout__bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 16px 24px;
+}
+
+.focus-layout__content {
+  min-width: 0;
+}
+
+/* ══ Settings (Step 2.9) ═════════════════════════════════════════ */
+
+.settings {
+  width: min(52rem, 100%);
+  margin: 0 auto;
+  display: grid;
+  gap: 24px;
+}
+
+.settings__head {
+  display: grid;
+  gap: 6px;
+}
+
+.settings__head h1 {
+  margin: 0;
+}
+
+.settings__head p {
+  margin: 0;
+  color: rgb(var(--text-secondary));
+}
+
+.settings__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgb(var(--border-subtle));
+}
+
+.settings__tab {
+  padding: 9px 14px;
+  border-radius: 10px;
+  color: rgb(var(--text-secondary));
+  text-decoration: none;
+}
+
+.settings__tab:hover {
+  color: rgb(var(--text-primary));
+}
+
+.settings__tab.is-active {
+  color: rgb(var(--text-primary));
+  background: rgb(var(--bg-brand-subtle));
+}
+
+.settings__panels {
+  display: grid;
+  gap: 20px;
+}
+
+.settings__panels h2 {
+  margin: 0 0 4px;
+}
+
+.settings__panels .card__header {
+  display: grid;
+  gap: 4px;
+}
+
+.settings__panels .card__header p {
+  margin: 0;
+  color: rgb(var(--text-secondary));
+  font-size: 0.9375rem;
+}
+
+.settings__panels .card__body {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+
+.settings__avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.settings__choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.settings__toggles {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+}
+
+.settings__hint {
+  margin: 0;
+  color: rgb(var(--text-tertiary));
+  font-size: 0.875rem;
+}
+
+.settings__danger {
+  border-color: rgb(var(--border-danger));
+}
+
+.settings input,
+.settings textarea {
+  width: 100%;
+}
+
+.settings .form-field {
+  width: 100%;
+}
+
+/* ══ Loading and recovery states (Step 2.6) ══════════════════════ */
+
+.route-skeleton {
+  display: grid;
+  gap: 16px;
+  width: min(64rem, 100%);
+  margin: 32px auto;
+  padding: 0 24px;
+}
+
+.route-skeleton__row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* ══ Mobile ══════════════════════════════════════════════════════ */
+
+@media (max-width: 48rem) {
+  .marketing-nav,
+  .marketing-footer {
+    width: calc(100% - 2rem);
+  }
+
+  /* Links collapse into a sheet under the bar; the toggle reveals it. */
+  .marketing-nav {
+    flex-wrap: wrap;
+    position: relative;
+  }
+
+  .marketing-nav__links {
+    display: none;
+    order: 3;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 12px 0 4px;
+    border-top: 1px solid rgb(var(--border-subtle));
+  }
+
+  .marketing-nav__links.is-open {
+    display: flex;
+  }
+
+  .marketing-nav__links .btn {
+    justify-content: center;
+  }
+
+  .marketing-nav__toggle {
+    display: inline-flex;
+  }
+
+  .marketing-footer {
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+  }
+
+  .landing {
+    gap: 64px;
+  }
+
+  .landing-hero {
+    margin-top: 24px;
+  }
+
+  .landing-shot__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-shot__nav {
+    grid-auto-flow: column;
+  }
+
+  .landing-shot__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .auth-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-layout__brand {
+    display: none;
+  }
+
+  .app-layout,
+  .app-layout.is-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-sidebar {
+    display: none;
+  }
+
+  .app-topbar {
+    padding: 12px 16px;
+  }
+
+  .app-topbar__menu {
+    display: inline-flex;
+  }
+
+  .app-topbar__search-label,
+  .app-topbar__kbd,
+  .app-topbar__secondary {
+    display: none;
+  }
+
+  .app-main {
+    padding: 16px 16px 88px;
+  }
+
+  .app-tabbar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: rgb(var(--bg-surface));
+    border-top: 1px solid rgb(var(--border-subtle));
+  }
+
+  .app-tabbar .app-tab span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .route-skeleton__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

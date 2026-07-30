@@ -1,22 +1,24 @@
 import '@lumora/ui/styles.css'
 import './styles/dashboard.css'
+import './styles/app.css'
+import './styles/layouts.css'
 
-import { AmbientBackground, ThemeProvider, ToastProvider } from '@lumora/ui'
+import { AmbientBackground } from '@lumora/ui'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { RouterProvider } from 'react-router-dom'
 
-import { DashboardPage } from './pages/DashboardPage'
+import { AppProviders } from './app/providers'
+import { router } from './app/router'
 
 const rootEl = document.getElementById('root')
 if (!rootEl) throw new Error('#root not found')
 
 createRoot(rootEl).render(
   <StrictMode>
-    <ThemeProvider>
-      <ToastProvider>
-        <AmbientBackground />
-        <DashboardPage />
-      </ToastProvider>
-    </ThemeProvider>
+    <AppProviders>
+      <AmbientBackground />
+      <RouterProvider router={router} />
+    </AppProviders>
   </StrictMode>,
 )
