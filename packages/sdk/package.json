@@ -1,0 +1,26 @@
+{
+  "name": "@lumora/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src --max-warnings 0",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "clean": "rm -rf dist .turbo *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@lumora/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@lumora/config": "workspace:*",
+    "eslint": "9.39.1",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

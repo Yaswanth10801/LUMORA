@@ -1,0 +1,57 @@
+import type { ApiErrorCode } from '@lumora/types'
+
+/**
+ * The only error type the SDK throws. Callers switch on `code`, and can show
+ * `message` to a user verbatim — the API never puts internals in it.
+ */
+export class ApiError extends Error {
+  readonly code: ApiErrorCode
+  readonly status: number
+  readonly fields?: Record<string, string>
+
+  constructor(
+    code: ApiErrorCode,
+    message: string,
+    status: number,
+    fields?: Record<string, string>,
+  ) {
+    super(message)
+    this.name = 'ApiError'
+    this.code = code
+    this.status = status
+    if (fields !== undefined) this.fields = fields
+  }
+
+  /** True when retrying the same request could plausibly succeed. */
+  get isRetryable(): boolean {
+    return this.code === 'NETWORK' || this.code === 'TIMEOUT' || this.status >= 500
+  }
+}
+
+/** Maps an HTTP status to a code, for responses that are not a valid envelope. */
+export function codeForStatus(status: number): ApiErrorCode {
+  if (status === 401) return 'UNAUTHENTICATED'
+  if (status === 403) return 'FORBIDDEN'
+  if (status === 404) return 'NOT_FOUND'
+  if (status === 409) return 'CONFLICT'
+  if (status === 422) return 'VALIDATION_FAILED'
+  if (status === 429) return 'RATE_LIMITED'
+  return 'SERVER_ERROR'
+}
+
+/** Plain-language fallbacks. Never surface a status code to a learner. */
+const MESSAGES: Record<ApiErrorCode, string> = {
+  UNAUTHENTICATED: 'Your session has expired. Please sign in again.',
+  FORBIDDEN: "You don't have access to this.",
+  NOT_FOUND: "We couldn't find what you were looking for.",
+  VALIDATION_FAILED: 'Some of the details you entered need fixing.',
+  CONFLICT: 'That change conflicts with something that already exists.',
+  RATE_LIMITED: "You're going a little fast. Try again in a moment.",
+  TIMEOUT: 'That took too long to respond. Please try again.',
+  NETWORK: "We couldn't reach Lumora. Check your connection and try again.",
+  SERVER_ERROR: 'Something went wrong on our side. Please try again.',
+}
+
+export function messageForCode(code: ApiErrorCode): string {
+  return MESSAGES[code]
+}
