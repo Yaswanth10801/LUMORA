@@ -16,26 +16,31 @@
 
 ## CURRENT STATE
 
-**Last updated:** 2026-07-30 by Claude (Opus 5)
-**Current slice:** Slice 2 — Website Foundation. **All nine steps (2.1–2.9) built.** Gates 1–6
-green; gate 7 blocked by B-001.
-**Status:** ⚠️ DONE WITH KNOWN ISSUES — 11 of 14 acceptance tests pass, 1 partial, 2 deferred
-**Branch:** `slice/01-design-system` ⚠️ — Slice 2 was built on Slice 1's branch, not
-`slice/02-website-foundation`. There is no remote to push to (B-001), so no PR exists for either
-slice. Untangling this needs the owner's GitHub repo first.
-**Claimed by:** Claude (Opus 5) — continuing Codex's Steps 2.1–2.3
-**Build:** ✅ `pnpm check` green — 8/8 turbo tasks, **149 tests** (95 `@lumora/ui` · 18
-`@lumora/sdk` · 36 `@lumora/web`), `ui:tokens`, `ui:contrast` 42/42. Production build clean:
-entry chunk **431.87 kB / 132.89 kB gzip** across 20 route chunks, no size warning.
-**Acceptance:** ✅ 12/12 browser checks in real Chrome · Lighthouse **desktop 100/100/100/100**,
-**mobile perf 83** (a11y/BP/SEO 100)
-**Blockers:** 1 — B-001 (partially eased: Supabase project exists, MCP connected, project ref
-`ybimrervmmajsbclxbxy`, public schema still empty)
-**Owner decisions pending:** 3 — see 🛑 OWNER DECISIONS NEEDED (SMTP for #2, Google provider for
-#3, and whether to prerender `/` for mobile Lighthouse)
-**Next action:** Slice 3 — Backend Platform. It clears three things Slice 2 had to stub: the real
-account soft-delete (`User.deletedAt`, acceptance #13), moving refresh-token handling behind the
-API so an `httpOnly` cookie becomes possible, and the first real data for `@lumora/sdk`.
+**Last updated:** 2026-07-31 by Claude (Opus 5)
+**Current slice:** Slice 3 — Backend Platform. **Steps 3.1–3.5 done, 3.6–3.13 to go.** Slice 2 is
+closed (⚠️ done with known issues — 11/14 acceptance tests pass, 1 partial, 2 deferred).
+**Status:** 🔨 IN PROGRESS
+**Branch:** `slice/03-backend-platform` ⚠️ — everything from Steps 3.2, 3.3, 3.4 and 3.5 is
+**uncommitted**. Slice 2 was also built on Slice 1's branch rather than its own. There is still no
+remote to push to (B-001), so no PR exists for any slice; untangling that needs the owner's GitHub
+repo first.
+**Claimed by:** Claude (Opus 5)
+**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **256 tests** (107 `@lumora/api` · 95
+`@lumora/ui` · 18 `@lumora/sdk` · 36 `@lumora/web`), `ui:tokens`, `ui:contrast` 42/42.
+**Acceptance (Slice 3):** #3 passes (the API names a missing env var and refuses to start). #2 and
+#6 are written and proven against a throwaway local Postgres, but **not** against Supabase — see
+B-001. #13 and #14 (deleted account cannot sign back in; deletion clears PII) are proven at the unit
+level against doubles, not yet against a database. The rest need Steps 3.6+.
+**Blockers:** 1 — B-001. Now the only thing standing between the code and a working backend: seven
+secrets, and two commands to apply the waiting migration. Supabase project exists, MCP connected,
+project ref `ybimrervmmajsbclxbxy`, public schema still empty.
+**Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
+**Next action:** Step 3.6 — the shared-types layer. ⚠️ It has a hard prerequisite the Step 3.4 and
+3.5 reports both name: `@lumora/types` cannot be imported from `apps/api` at all (raw TypeScript in
+a `"type": "module"` package vs. CJS + `moduleResolution: Node16`). Two files carry marked
+transcriptions waiting to be replaced by imports — `src/infra/prisma/schema-contract.spec.ts` and
+`src/modules/auth/auth.contract.ts` — and the shared `User` is missing `bio` while `MeResponse`
+does not exist there at all.
 ⚠️ Slice 1's Storybook visual acceptance is still pending owner verification.
 
 ---
@@ -90,6 +95,56 @@ Needed by Slice 4: **OpenRouter**, **OpenAI**. Needed by Slice 6: **Google Cloud
 
 ⚠️ No agent can create these. Mark this resolved once `.env` is populated.
 
+**Update 2026-07-30 — this is now the live blocker.** Slice 2 got away with it: the browser only
+ever needed the two `VITE_SUPABASE_*` values, which exist. Slice 3 cannot boot without six more
+server-side variables. The exact list, and where each one is found, is in the Step 3.1 report in
+today's session log. Slice 3's code can be written without them; it cannot be **run** — no
+migration, no `/auth/me`, no rate limiting, and acceptance tests 1–15 all need a live API.
+
+**Update 2026-07-31 — the list is now exact and self-reporting.** Step 3.3 made the API validate
+its environment at boot, so it *names* what is missing instead of failing later. Running it today
+prints exactly this:
+
+```
+Refusing to start: 7 environment problems.
+  • DATABASE_URL is missing              Supabase → Settings → Database → pooled URI (port 6543)
+  • DIRECT_URL is missing                Supabase → Settings → Database → direct URI (port 5432)
+  • SUPABASE_SERVICE_ROLE_KEY is missing Supabase → Settings → API  ⚠️ server-only, bypasses RLS
+  • SUPABASE_JWT_SECRET is missing       Supabase → Settings → API → JWT Settings
+  • OPENROUTER_API_KEY is missing        openrouter.ai → Keys
+  • REDIS_URL is missing                 Upstash → your database → rediss:// URL
+  • RESEND_API_KEY is missing            resend.com → API Keys
+```
+
+Seven, not six: `OPENROUTER_API_KEY` is required now because this slice's acceptance test #3 is
+*"delete it and restart → the API refuses to start and names it"*.
+
+Four other variables the earlier count included have been resolved and need nothing from you:
+`WEB_URL` and `API_URL` were the localhost defaults from `.env.example`, and `SUPABASE_URL` /
+`SUPABASE_ANON_KEY` were already in your `.env` under their `VITE_` names. They were appended to
+`.env` under a dated comment block; every pre-existing line is byte-identical.
+
+⚠️ **Paste these into `.env` at the repository root, never into a `VITE_`-prefixed name.** The API
+now refuses to start if it finds a `VITE_` twin of any secret — that prefix means "compiled into
+the JavaScript every visitor downloads".
+
+**Update 2026-07-31 (later) — there is now a migration waiting to be applied.** Step 3.4 wrote the
+schema, the client, the seed, and `prisma/migrations/20260731000000_init/migration.sql`, and proved
+all of it against a throwaway local Postgres. What it could **not** do is point any of it at *your*
+Supabase project. The moment `DATABASE_URL` and `DIRECT_URL` are in `.env`, this is the whole
+remaining step, and it is two commands:
+
+```bash
+pnpm --filter @lumora/api exec prisma migrate deploy   # applies the init migration
+pnpm db:seed                                           # 1 admin, 2 learners, 4 feature flags
+```
+
+Then `pnpm db:studio` should show four tables and seven rows — that is acceptance test #6.
+
+⚠️ `prisma migrate deploy`, not `migrate dev`, for the first run: `migrate dev` may offer to reset
+the database, which on a project that already has Supabase Auth users is not an offer worth being
+one keystroke away from.
+
 ---
 
 ## 📊 SLICE PROGRESS
@@ -102,7 +157,7 @@ Needed by Slice 4: **OpenRouter**, **OpenAI**. Needed by Slice 6: **Google Cloud
 | 0 | Product Foundation | ✅ | 6/7¹ | 6/7 (1 deferred²) | Claude | 2026-07-26 |
 | 1 | Design System | 🔨 | 0/7 | All 3 tiers built (Storybook pending) | Claude | — |
 | 2 | Website Foundation | ⚠️ | 6/7⁴ | 11/14 (1 partial, 2 deferred⁵) | Codex + Claude | 2026-07-30 |
-| 3 | Backend Platform | ⬜ | 0/7 | 0/15 | — | — |
+| 3 | Backend Platform | 🔨 | 0/7 | 1/15⁶ | Claude | — |
 | 4 | AI Infrastructure | ⬜ | 0/7 | 0/12 | — | — |
 | 5 | Curriculum Engine ⭐ | ⬜ | 0/7 | 0/15 | — | — |
 | 6 | Content Intelligence | ⬜ | 0/7 | 0/14 | — | — |
@@ -128,6 +183,9 @@ should do on the foundation.html page.
 ⁴ Slice 2 gate 7 (PR merged, CI green) blocked by B-001 — no GitHub remote exists. Gates 1–6 all
 green; details in `docs/slices/slice-02.md`. ⁵ #13 partial (delete account is local-only until
 the Slice 3 API), #2 and #3 deferred on owner configuration. Logged in **Deferred Verification**.
+⁶ Slice 3 acceptance #3 passes. #2 and #6 are proven against a throwaway local Postgres but not
+against Supabase, and #13/#14 against doubles but not a database — all three wait on B-001, so they
+are counted as not passed.
 
 **V1 launch = Slices 0–10 complete.** Estimated ~60.5 agent-days.
 **Full plan = Slices 0–16.** Estimated ~88.5 agent-days.
@@ -191,8 +249,11 @@ It **cannot be reconstructed later**.
 | 2026-07-30 | 2 | `@supabase/auth-js` used directly instead of `@supabase/supabase-js` | `createClient` eagerly builds Postgrest/Realtime/Storage/Functions clients — ~235 kB the browser is *permanently* forbidden from using (`planner.md` Part 2). Upstream's `SupabaseAuthClient` is `class extends AuthClient {}`, so nothing is lost. Entry chunk 515.23 → 431.87 kB | Claude |
 | 2026-07-30 | 2 | Route-level code splitting (planner Step 15.5) pulled forward from Slice 15 | Needed for acceptance #14's Lighthouse target; Step 15.5 names it as the remedy. Entry chunk 569.81 → 515.23 kB across 20 route chunks | Claude |
 | 2026-07-30 | 2 | Image optimisation + `robots.txt`/`sitemap.xml` (Step 15.5 / SEO) pulled forward | A 981.8 kB logo was being served as a 32 px mark *and* the favicon, costing LCP 8.7 s. Master moved to `apps/web/brand/`; derived assets documented in `apps/web/brand/README.md` | Claude |
+| 2026-07-31 | 3 | No `@@index([email])` on `User`, despite Part 5.3 | `@unique` already creates that btree index — a second one on the same column serves no query and is written on every insert (D-003) | Claude |
+| 2026-07-31 | 3 | Connection URLs live in `prisma.config.ts`, not the `datasource` block | Prisma 7 deprecated `url`/`directUrl` in the schema and requires a driver adapter. Not a preference — the only shape that works on 7.x (D-004) | Claude |
+| 2026-07-31 | 3 | `jose` pinned to 5.10.0, not the latest major (6.2.5) | v6 is pure ESM with no `require` condition; `apps/api` is CommonJS because Nest DI needs `emitDecoratorMetadata`. v5 is dual-published, still maintained, and API-identical for what we use (D-005) | Claude |
 
-Full reasoning: `docs/DEVIATIONS.md` D-001, D-002.
+Full reasoning: `docs/DEVIATIONS.md` D-001 … D-005.
 
 ---
 
@@ -217,7 +278,7 @@ these cheaply — that is the point of logging them.*
 | 0 | 7 | Push a branch → GitHub Actions runs green | No GitHub remote exists (B-001). CI yaml written; secret-gate script verified locally in both pass AND fail directions | Owner creates the GitHub repo and adds the remote |
 | 2 | 2 | Sign up with email → verification mail arrives | Supabase's shared SMTP is rate-limited on the free tier. The flow and `VerifyEmailPage` are built and reachable; only real delivery is unverified | Owner configures a real SMTP provider in Supabase Auth |
 | 2 | 3 | Sign up with Google instead | Google provider is disabled in the Supabase project (`"google": false`). PKCE flow, `signInWithOAuth`, and `/auth/callback` handling are all built | Owner enables the Google provider and adds the redirect URLs |
-| 2 | 13 | Delete account → "cannot log back in" | ⚠️ **PARTIAL, not deferred.** The typed-confirmation gate and sign-out both verified. But Slice 2 has no API, so delete only signs out and clears local data — `auth.users` still holds the account and it can sign in again. Code says so explicitly in `AccountSettingsPage.deleteAccount()` | Slice 3 adds the real soft-delete (`User.deletedAt`) |
+| 2 | 13 | Delete account → "cannot log back in" | ⚠️ **PARTIAL, not deferred.** The typed-confirmation gate and sign-out both verified. But Slice 2 has no API, so delete only signs out and clears local data — `auth.users` still holds the account and it can sign in again. Code says so explicitly in `AccountSettingsPage.deleteAccount()` | ⚠️ Updated 2026-07-31: Slice 3 Step 3.5 **wrote** the real soft-delete — `DELETE /auth/me` sets `deletedAt`, clears the PII and tells Supabase to delete the identity, and the guard refuses a still-valid token for a deleted account. Proven against doubles, not a database. Verifiable end to end once B-001 clears and Step 3.6 wires the browser to it |
 | 2 | 14 | Lighthouse mobile performance ≥ 90 | Desktop scores 100/100/100/100 and mobile a11y/BP/SEO are 100, but mobile performance is 83. Observed unthrottled FCP is 170 ms — the gap is Lighthouse's simulated Slow 4G + 4× CPU against a client-rendered SPA. Both in-scope Step 15.5 remedies (code splitting, image optimisation) are done; the third, a CDN, cannot exist on localhost | Slice 15 Step 15.5 (CDN), or sooner if the owner approves build-time prerendering of `/` |
 
 ---
@@ -241,6 +302,539 @@ these cheaply — that is the point of logging them.*
 > *before* beginning each task and a report *after* finishing it, one task at a
 > time. If a session runs out of credits mid-task, the next model reads this log
 > to see exactly what was in flight.
+
+---
+
+### 2026-07-30 · Claude (Opus 5) · Slice 3 — backend platform
+
+#### ▶ STARTING — Commit Steps 3.2–3.5 before Step 3.6 touches `@lumora/types`
+**At:** 2026-07-31 · **Why:** four steps of work are uncommitted, and the first thing Step 3.6 has
+to do is change how `@lumora/types` is published — a package `apps/web`, `packages/sdk` and
+`apps/api` all depend on. That refactor either works everywhere or breaks everywhere, and there is
+currently no green commit to fall back to. This makes one.
+
+#### ▶ STARTING — Slice 3 Step 3.5: authentication (backend half)
+**At:** 2026-07-31 · **Why:** Step 3.4 gave the API a `User` table. Nothing yet decides *which*
+user a request belongs to, so every endpoint after this one would have to invent its own answer.
+
+**Scope** (planner Step 3.5):
+- `SupabaseAuthGuard` — verify the JWT against `SUPABASE_JWT_SECRET`, load the `User` row, attach
+  it to the request. Registered **globally**; endpoints opt *out* with `@Public()`.
+- `@CurrentUser()` decorator; `RolesGuard` + `@Roles('ADMIN')`.
+- First-request user sync — create the local `User` row from the token when it does not exist yet.
+- `GET /auth/me`, `PATCH /auth/me`, `POST /auth/logout`, `DELETE /auth/me`.
+
+**Known before starting:**
+- ⚠️ B-001 still applies. `SUPABASE_JWT_SECRET` is one of the seven outstanding secrets, so this
+  cannot be tested against real Supabase tokens. It *can* be tested end-to-end against
+  hand-minted tokens signed with a throwaway secret, and against the local Postgres — that is
+  what the spec files will do.
+- ⚠️ `@lumora/types` still cannot be imported from `apps/api` (see the Step 3.4 report). Any
+  shared shape needed here gets transcribed and marked, same as `schema-contract.spec.ts`.
+- The SDK reads `error.code` **verbatim from the response body** and retries a 401 only when that
+  code is exactly `UNAUTHENTICATED` (`packages/sdk/src/client.ts`). The filter currently derives
+  the code from the HTTP status phrase, which yields `UNAUTHORIZED`. Checking whether that
+  mismatch is real, and fixing it here if so, is part of this step — it is the first step that
+  emits a 401.
+
+#### ✅ REPORT — Slice 3 Step 3.5: authentication (backend half)
+
+**Done at:** 2026-07-31 · **Outcome:** the API now knows who is calling. Every route in every module
+is protected by default, four `/auth/*` endpoints exist, and the local `User` row is created on the
+owner's first authenticated request. **84 new tests, all passing.** Not boot-tested against real
+Supabase — B-001 — but the security behaviour is tested, and tested harder than a real token could
+test it. Read "What was NOT done" before treating this as finished.
+
+**The cross-package bug this step found and fixed**
+`packages/sdk/src/client.ts` refreshes an expired session and retries exactly once, and only when it
+reads `error.code === 'UNAUTHENTICATED'` — verbatim from the response body. `HttpExceptionFilter`
+derives that code from the HTTP status phrase, so a plain `UnauthorizedException` emits
+`UNAUTHORIZED`. Left alone: the silent refresh never fires, and **every signed-in user is thrown back
+to the sign-in page one hour after signing in** — a support ticket, not a stack trace, with nothing
+in any log to explain it. Fixed by `UnauthenticatedException` (which puts `{ code, message }` in the
+exception body) plus a `codeOf()` override in the filter that believes an explicit code on a 4xx and
+never lets a 5xx name its own. Two tests keep both halves honest: one proves the code is
+`UNAUTHENTICATED`, the other documents that Nest's own 401 still says `UNAUTHORIZED`, so nobody
+deletes the override as redundant.
+
+**Files — 17 new source files, 6 new spec files**
+- `src/modules/auth/` — `supabase-token.service.ts` (JWT verification), `supabase-auth.guard.ts`,
+  `roles.guard.ts`, `auth.service.ts`, `auth.controller.ts`, `auth.contract.ts`, `auth.module.ts`.
+- `src/common/decorators/` — `public.decorator.ts`, `roles.decorator.ts`, `current-user.decorator.ts`,
+  `access-token.decorator.ts`. Plus `src/common/authenticated-request.ts` and
+  `src/common/errors/unauthenticated.exception.ts`.
+- `src/infra/supabase/` — `supabase-admin.service.ts` (plain `fetch`, no `@supabase/supabase-js`) and
+  `supabase.module.ts`.
+- `src/modules/audit/` — `audit.service.ts` + `audit.module.ts`. `AuditLog` rows now actually get
+  written; Step 3.12 builds the reading half.
+- Changed: `src/common/filters/http-exception.filter.ts` (the `codeOf()` override), `app.module.ts`
+  (imports `AuthModule`), `package.json` (`jose`), `docs/VERSIONS.md`, `docs/DEVIATIONS.md` (D-005).
+
+**Verified — `pnpm check`: 9/9 tasks, 256 tests** (107 api + 95 ui + 18 sdk + 36 web), tokens and 42
+contrast pairings pass. The api count was 23 before this step. What the 84 new tests actually prove:
+1. **Token verification (13).** Every token is minted locally with `jose` against a throwaway secret,
+   so these need none of the owner's credentials — and prove more than a real token could, because a
+   real one can only demonstrate the happy path. The negative cases are each a published attack:
+   wrong signature, expired, **foreign issuer**, **`aud: 'anon'`** (the anon key is itself a valid
+   JWT signed with the same secret and published to every browser), **HS512 instead of HS256**
+   (algorithm confusion), **`alg: none`**, non-uuid `sub`, garbage. Plus: a trailing slash on
+   `SUPABASE_URL` — what copy-paste from the Supabase dashboard actually gives you — still verifies,
+   rather than building `…co//auth/v1` and failing every token in production while tests pass.
+2. **The guard (12).** Real `Reflector` reading a real `@Public()` on a real class, not a stubbed
+   lookup. A sibling route that did *not* opt out is refused — the assertion the whole
+   protected-by-default design rests on. Four rejected header shapes. A genuine, unexpired token for
+   a **deleted** account is refused with `request.user` still undefined (acceptance #13). An
+   `InvalidTokenError` becomes a 401; anything else escapes as itself, so an outage is not reported
+   to every user as "please sign in again". And all three rejection paths return an **identical**
+   message — distinguishing them is how account enumeration works.
+3. **Roles (6).** No `@Roles()` allows any authenticated user; named roles allow; others are refused;
+   and a `@Roles()` route reached with no user **fails closed**, so `@Public()` and `@Roles()` on the
+   same handler cannot produce an open admin endpoint.
+4. **The service (17).** Privilege escalation as a test: `PATCH /auth/me` with
+   `role: 'ADMIN', deletedAt: null, email: …` in the body writes exactly `{ bio, name, timezone }`.
+   `GET /auth/me` is asserted by **exact key list**, so a column added in a later slice is private
+   until someone decides otherwise. Deletion sets `deletedAt`, nulls name/bio/avatar and tombstones
+   the email (acceptance #14). Both Supabase-failure paths still succeed locally, and the deletion
+   one asserts the log line exists — that log is the entire follow-up mechanism until Step 3.10.
+5. **The contract (25).** Validation, plus a **drift check**: the transcribed interfaces are compared
+   against `packages/types/src/user.ts` read off disk as text, so the transcription cannot silently
+   diverge before Step 3.6 deletes it.
+6. **The error envelope (11).** The `UNAUTHENTICATED` fix above, and that a 5xx leaks neither its
+   message nor its code (`ECONNREFUSED 10.0.0.4:5432` does not reach the browser).
+
+**Design decisions**
+- **Protected by default, opt out with `@Public()`.** Registered as `APP_GUARD`, so it covers every
+  module. `/health` is the only public route in the application. The two guards' registration order
+  is load-bearing and commented as such.
+- **`jose`, pinned to 5.10.0** — one major behind, because v6 is pure ESM and `apps/api` is CJS.
+  D-005 records it. Verification pins the algorithm, issuer and audience, with 5 s clock tolerance.
+- **User sync on first request, not by webhook.** A webhook that fails to deliver leaves a signed-in
+  user with no account and no way to notice. The common path is one indexed primary-key read that
+  writes nothing; Step 3.8's cache removes it.
+- **Email is reconciled from the token; name and avatar are not.** Both are in the token, but the
+  user can edit them here — re-copying would silently undo their own edit on the next request.
+- **Account deletion purges locally first, then calls Supabase.** A Supabase outage can therefore
+  never leave an account that still looks alive to us. Both `logout` and `deleteAccount` report
+  success when Supabase fails, and log loudly.
+- **Plain `fetch` for the two admin calls**, not `@supabase/supabase-js` — a whole SDK, its realtime
+  client and its own auth state machine, to make two HTTP requests. Step 3.8 revisits when signed
+  URLs arrive.
+- **No route takes a user id.** "Which user" is decided by the token, so there is nothing to
+  enumerate and no id to tamper with.
+
+**⚠️ What was NOT done, and why**
+- **Never run against real Supabase.** `SUPABASE_JWT_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` and
+  `DATABASE_URL` are all outstanding under B-001, so nothing here has verified a token Supabase
+  actually issued, and acceptance test #6 (`db:studio` shows your row) still cannot pass.
+- **No HTTP-level test.** The controller's status codes and the `{ data }` envelope are read from the
+  code, not exercised through a running app. Prisma is a double, so the queries are proven to be
+  *asked for*, not to be valid SQL. Both need a live database.
+- **Per-session login auditing is deferred to Step 3.12.** A `LOGIN` row is written when the user row
+  is created — once, ever. Writing one per session needs a signal this design does not have: every
+  request carries a valid token, so "a new session started" is not observable here.
+- **Avatar deletion from storage** (no storage adapter until Step 3.8) and **subscription
+  cancellation** (no billing system until Slice 16) are not part of account deletion. Deliberately
+  not faked.
+- The `@lumora/types` import problem is untouched and now has **two** transcription sites plus a
+  third gap: shared `User` has no `bio` (so the browser can write a field it cannot read back) and
+  there is no shared `MeResponse`. Step 3.6 closes all of it.
+
+---
+
+#### ▶ STARTING — Slice 3 Step 3.4: Prisma and the first migration
+**At:** 2026-07-31 · **Why:** every step from 3.5 onward needs a database. The auth guard loads a
+`User` row, Step 3.12 writes `AuditLog` rows, and acceptance tests #6, #13 and #14 all read the
+database directly. Nothing can be built on top until the schema exists.
+**Scope of this task only:** `prisma/schema.prisma` with **only** the four Slice 3 models the
+planner names — `User`, `UserSettings`, `AuditLog`, `FeatureFlag`; the `init` migration SQL;
+`PrismaService` in `src/infra/prisma/` (connect on module init, disconnect on destroy, log queries
+slower than 200 ms in development); `prisma/seed.ts` (1 admin, 2 test learners, default feature
+flags); `db:migrate` / `db:seed` / `db:studio` scripts.
+⚠️ **`prisma migrate dev` will not be run in this task.** It needs `DIRECT_URL`, which is one of the
+seven secrets still outstanding under B-001. The migration SQL is written by hand from the schema so
+that it exists and can be reviewed; whoever has the credentials runs it. The report will say plainly
+what was and was not executed — this is not "done" in the sense that acceptance test #6 passes.
+⚠️ The planner specifies `User` in full (Part 5.3) but **not** `UserSettings`, `AuditLog` or
+`FeatureFlag` — they appear only in the 5.2 slice table. Those three are designed here against
+Part 5.4's data rules and against what Slice 2 already built: `settingsStore.ts` carries the note
+*"Slice 3 moves these to `UserSettings` on the server; the shapes here are already the
+`@lumora/types` ones so only the transport changes."* The shape must match `@lumora/types` or the
+frontend has to be rewritten. Design decisions go in the report.
+⚠️ Part 5.4 rule 5 — `Json` only for genuinely flexible data. The four notification booleans are a
+fixed, known set, so they become real columns, not a blob.
+⚠️ `AuditLog` is insert-only per Step 3.12 and must carry IP and timestamp per acceptance test #13.
+
+#### ✅ REPORT — Slice 3 Step 3.4: Prisma and the first migration
+
+**Done at:** 2026-07-31 · **Outcome:** four models, one migration, a seed, and a connected
+`PrismaService` — **applied and proven against a real Postgres**, just not against *your* Supabase
+project. Read the "What was NOT done" section below before treating this as finished.
+
+**Files**
+- `prisma/schema.prisma` — `User`, `UserSettings`, `AuditLog`, `FeatureFlag` and their four enums.
+  Nothing from a later slice.
+- `prisma/migrations/20260731000000_init/migration.sql` + `migration_lock.toml` — the `init`
+  migration, 116 lines.
+- `prisma/seed.ts` — 1 admin, 2 learners, 4 feature flags. Idempotent.
+- `prisma.config.ts` — Prisma 7 moved connection config out of the schema; this is where it went.
+- `src/infra/prisma/prisma.service.ts` + `prisma.module.ts` — connect on init, disconnect on
+  destroy, slow-query logging. `@Global`, imported once by `AppModule`.
+- `src/infra/prisma/schema-contract.spec.ts` — 4 new tests.
+- `package.json` — `db:generate` / `db:migrate` / `db:deploy` / `db:seed` / `db:studio`;
+  `build` and `typecheck` now run `prisma generate` first.
+- `docs/VERSIONS.md` (the whole `apps/api` dependency set, Steps 3.2–3.4), `docs/DEVIATIONS.md`
+  (D-003, D-004), `.gitignore`, `tsconfig.json`, `eslint.config.mjs`.
+
+**Verified by running it, against a throwaway Postgres 16 container — not against Supabase**
+1. `prisma validate` — schema valid. `prisma generate` — succeeds **with no credentials at all**,
+   which is the case that matters: `build` and `typecheck` depend on its output.
+2. `prisma migrate deploy` → *"All migrations have been successfully applied."*
+3. `prisma migrate diff --from-config-datasource --to-schema` → **"No difference detected"**, exit 0.
+   The database that the migration produces is exactly the database the schema describes — no drift.
+4. `pnpm db:seed` **twice**. After both runs: 3 users, 3 settings rows, 4 flags. Idempotent, as
+   claimed. 1 ADMIN + 2 LEARNER, all with `onboardedAt` set; all four flags `enabled = false`.
+5. Seed with `NODE_ENV=production` → `Refusing to seed: NODE_ENV is production.`, exit 1.
+6. Booted the built API against that database: `PrismaModule dependencies initialized` →
+   `[PrismaService] Connected to the database` → `/health` 200. DI, the driver adapter, and the
+   eager connect all work end to end.
+7. `SIGTERM` → clean exit, and `pg_stat_activity` showed **0** remaining connections, so
+   `onModuleDestroy` really does disconnect.
+8. Slow-query logging: a `findMany` (3 ms) logged nothing; a deliberate 1.5 s query logged
+   `WARN [PrismaService] Slow query — 1521ms · SELECT …`. The 200 ms threshold works in both
+   directions.
+9. Drift test: renamed one `Theme` member in the schema, regenerated → `schema-contract.spec.ts`
+   failed. Restored → passed, and the migration SQL still matched byte for byte.
+10. Root `pnpm check`: **9/9 tasks, 172 tests** (23 api + 95 ui + 18 sdk + 36 web), tokens and
+    42 contrast pairings pass.
+
+The container was removed afterwards. `docker ps -a` shows only the pre-existing `lumora-redis`.
+
+**⚠️ What was NOT done, and why**
+- **The migration has never touched your Supabase database.** `DATABASE_URL` and `DIRECT_URL` are
+  still outstanding (B-001). The SQL was generated by Prisma itself from this exact schema
+  (`migrate diff --from-empty --to-schema`), so `migrate deploy` will apply it and find nothing left
+  to diff — proven in check 3 above, on a different database. B-001 now carries the two commands.
+- **Acceptance test #6 (`pnpm db:studio` shows your user row) is therefore not passed.** It cannot
+  be: there is no Supabase connection and no real user yet — Step 3.5 creates that row.
+- `prisma migrate dev` was never run, per the standing instruction that Step 3.4+ may be *written*
+  but not boot-tested until the secrets exist. `migrate diff` produced the same SQL offline.
+
+**Design decisions (the planner specifies `User` in full; the other three models it only names)**
+- `UserSettings` mirrors `@lumora/types` **exactly**, including the lowercase `Theme` members. That
+  looks wrong next to `Role`'s uppercase until you see why: Slice 2 already ships a settings store
+  with those literals and a comment promising Slice 3 changes "only the transport". Matching them
+  removes a mapping layer and the bug where one direction of it is forgotten. A test now fails if
+  anyone "fixes" the casing.
+- The four notification booleans are **columns, not a `Json` blob** — Part 5.4 rule 5. It also makes
+  "who wants the weekly digest" an indexable query instead of a full scan.
+- `bio` sits on `User`, not `UserSettings`: it is profile data, and it is PII that acceptance test
+  #14 requires clearing on account deletion.
+- `AuditLog.userId` is nullable with `onDelete: SetNull`, so the trail outlives its subject. It has
+  no `updatedAt` and nothing in the API may update it — an audit trail that can be edited is not
+  evidence. It carries `ipAddress` and `createdAt` for acceptance test #13.
+- `FeatureFlag.rolloutPercentage` is validated in code, not by a SQL `CHECK`. A constraint Prisma
+  does not model reads as schema drift on every `migrate dev`.
+- Dropped `@@index([email])` from planner Part 5.3 — `@unique` already creates that index.
+  **D-003.**
+
+**⚠️ Two things the next agent will hit**
+1. **Prisma 7 is not Prisma 6.** A driver adapter is mandatory, connection URLs live in
+   `prisma.config.ts`, and the generated client is written to `src/generated/prisma` (gitignored)
+   rather than `node_modules`. Run `pnpm db:generate` after a fresh clone — or just `pnpm build`,
+   which does it. All three recorded as **D-004**.
+2. **Correction to what Step 3.2 recorded about `@lumora/types`.** That note said a *runtime*
+   `require()` would fail but `import type` was unaffected. The second half is wrong, and I hit it
+   writing this step's spec: `import type { Role } from '@lumora/types'` fails to compile too —
+   TS1541 on the import, plus TS2835 on that package's own extensionless relative imports, because
+   `apps/api` is CommonJS with `moduleResolution: Node16` and `@lumora/types` is raw TS in an ESM
+   package. **Nothing can be imported from `@lumora/types` in `apps/api` today, at any level.**
+   Step 3.6 needs it (shared Zod schemas), so fixing that package is now on Step 3.6's critical
+   path, not a nice-to-have. `schema-contract.spec.ts` transcribes the three unions instead, with a
+   marker to delete when the import works.
+
+#### ▶ STARTING — Slice 3 Step 3.3: typed configuration, validated at boot
+**At:** 2026-07-30 · **Why:** Step 3.2 reads `process.env.WEB_URL` and `process.env.API_PORT`
+directly with development fallbacks. That is exactly the failure mode the planner names: *"a backend
+that boots with a missing key and fails 4 hours later in production is far worse than one that
+refuses to start."* Every step after this one wants a typed, guaranteed-present config object.
+**Scope of this task only:** `src/config/env.config.ts` — a Zod schema covering the variables in
+`.env.example`, loaded and validated once at boot, with an error message that **names** the missing
+or malformed variables. `main.ts` switches to it. Tests for the failure paths.
+⚠️ **This task will make the API refuse to boot** until B-001 is resolved — that is the designed
+behaviour and acceptance test #3 demands it (`delete OPENROUTER_API_KEY` → refuses to start, names
+the variable). Verifying it *does* refuse, with the right message, is part of this task.
+⚠️ Tiering required vs optional rather than demanding all 25 variables: `.env.example` itself
+annotates `STRIPE_*` as *"Slice 16 — leave blank until then"*, so the file already establishes that
+not every variable is required today. The tier list goes in the report.
+⚠️ The API must never read a `VITE_`-prefixed variable — those are browser values. The schema will
+reject a service-role key that has been given a `VITE_` twin.
+
+#### ✅ REPORT — Slice 3 Step 3.3: typed configuration, validated at boot
+
+**Done at:** 2026-07-31 · **Outcome:** the API validates 21 environment variables before Nest is
+created, and refuses to start with a message naming every problem at once. Proven by running it
+through six scenarios, not by inspection.
+
+**Files:** `src/config/env.config.ts` (schema, loader, `EnvValidationError`),
+`src/config/env.config.spec.ts` (16 tests), `main.ts` switched from `process.env` to the validated
+object, `apps/api/package.json` gained `dotenv@17.4.2` (pinned exact, matching the repo).
+
+**Verified green:** `typecheck` · `lint` at `--max-warnings 0` · API tests 19/19 · root `pnpm check`
+**9/9 tasks, 168 tests** (was 152), tokens and 42 contrast pairings still pass.
+
+**Proven by running the built binary:**
+
+| Scenario | Result |
+| --- | --- |
+| Real repo `.env` | refuses, lists the 7 missing secrets, exit `1` |
+| Complete env minus `OPENROUTER_API_KEY` | *"1 environment problem · OPENROUTER_API_KEY is missing"*, exit `1` — **acceptance test #3 passes** |
+| `VITE_SUPABASE_SERVICE_ROLE_KEY` set | refuses: *"anything VITE_-prefixed is bundled into the browser"* |
+| `WEB_URL=localhost:5173` | refuses: *"must be a full http(s) URL"* |
+| Anon key pasted into the service-role slot | refuses and says they are different keys |
+| Complete env | boots, `GET /health` → `200`, `API_PORT=3005` honoured, CORS origin from config, `SIGTERM` → `143` |
+
+**Required vs optional.** Not all 25 variables are required — `.env.example` sets that precedent
+itself by annotating the Stripe keys *"Slice 16 — leave blank until then"*. Required: the four core
+values, both database URLs, all four Supabase values, `REDIS_URL`, `RESEND_API_KEY`, and
+`OPENROUTER_API_KEY`. Optional, each commented in the schema with the slice that will promote it:
+`OPENAI_API_KEY` (7), `YOUTUBE_API_KEY`/`GITHUB_TOKEN` (6), `SENTRY_DSN` (3.7), `POSTHOG_KEY` (13),
+`STRIPE_*` (16). `OPENROUTER_API_KEY` is required *now* despite belonging to Slice 5 because
+acceptance test #3 names it explicitly.
+
+**Decisions made during the task:**
+
+1. **`parseEnv(source)` is pure; `loadEnv()` does the I/O.** The tests exercise `parseEnv`, so they
+   pass identically on a machine with no credentials at all and never read the real `.env`.
+2. **Every problem is reported at once, not the first one.** Fixing a fresh checkout one variable
+   per restart is a guessing game.
+3. **`z.url()` was not enough.** Bare `z.url()` *accepts* `localhost:5173`, because `new URL()`
+   reads it as the scheme `localhost:` — so a typo'd `WEB_URL` would validate and then be handed to
+   `enableCors` as an origin no browser will ever send, breaking the frontend with no error
+   anywhere. Pinning `protocol: /^https?$/` fixes it and also rejects `javascript:` and `ftp:`.
+   Caught by a test, not by reading the docs.
+4. **The schema rejects a `VITE_` twin of any secret.** `VITE_`-prefixed values are compiled into
+   the bundle every visitor downloads; a service-role key there is a total database compromise and
+   nothing else in the toolchain warns. Ten secrets are checked.
+5. **A config error prints its message without a stack trace.** The message already names the
+   variables; a stack pointing into `env.config.ts` only buries it.
+6. **dotenv reads the repo-root `.env`, and never overwrites an already-set variable**, so an
+   injected production environment always beats a file left on disk.
+
+**⚠️ Bug found and fixed — latent since Step 3.2, would have hit every future build.**
+`nest-cli.json` sets `deleteOutDir: true` and the base tsconfig sets `incremental: true`. Together
+they corrupt every *re*build: `dist/` is deleted but the `.tsbuildinfo` beside it survives and still
+claims the unchanged files were emitted, so tsc writes only what changed. The second build produced
+**2 files instead of 10** and died at runtime with `Cannot find module './app.module'` — an error
+pointing nowhere near the cause. Step 3.2's build was clean only because it was the first one.
+Fixed with `"incremental": false` in `tsconfig.build.json`, commented in place; verified two
+consecutive builds now emit 10 files each.
+
+**⚠️ Security fix — `.gitignore` hardened.** While backing up `.env` I created
+`.env.bak-before-step33` and found **it was not ignored**: the env rules were a list of specific
+names (`.env.local`, `.env.production`, …) that missed exactly the accidents that happen —
+`.env.bak`, `.env.old`, `.env.save`, an editor's `.env~`. A file like that holding real credentials
+is one `git add .` from being public. Now `.env` + `.env.*` + `.env~` with `!.env.example` as the
+single exception; verified against seven variants. The backup was deleted, and it was never staged.
+
+**Your `.env` was edited — four non-secret values appended.** The refusal listed 11 variables, but
+only 7 are things only you can provide. `WEB_URL` and `API_URL` are the localhost defaults printed
+in `.env.example`; `SUPABASE_URL` and `SUPABASE_ANON_KEY` are the server-side names for values
+already in your `.env` as `VITE_` twins. I copied them under a dated comment block, left every
+existing line byte-identical (verified), and printed no values. **The outstanding list is now
+exactly the 7 secrets** — see B-001.
+
+**Not done, deliberately:** the config is not yet a Nest DI provider. Nothing needs to inject it —
+`main.ts` calls `loadEnv()` and modules read `getEnv()`. Step 3.4 introduces the first service that
+would benefit, and it can be wrapped then rather than guessing at the shape now.
+
+#### ▶ STARTING — Slice 3 Step 3.2: NestJS scaffold
+**At:** 2026-07-30 · **Why:** `apps/api` is 30 empty `.gitkeep` directories. Nothing else in Slice 3
+can be written until the app boots and `main.ts` has its middleware in the required order.
+**Scope of this task only:** `apps/api` as a real workspace package — `package.json`, `tsconfig`,
+eslint, Nest CLI config, `AppModule`, and `main.ts` with the nine items of Step 3.2 in the order
+the planner fixes them (helmet → CORS allowlist with credentials → compression → validation pipe →
+exception filter → logging interceptor → `api/v1` prefix → shutdown hooks → Swagger, dev-only).
+Plus a `/health` endpoint so "it boots" is provable, and wiring into Turbo's pipeline.
+⚠️ Not scaffolding with `nest new` — it wants its own repo root and would fight the workspace
+(its own lockfile, its own eslint/prettier, `src/app.controller.spec.ts` in Jest when this repo is
+standardised on Vitest). Writing the files directly instead.
+⚠️ The filter, pipe, and interceptor are Steps 3.6/3.7's deliverables — this task registers them
+with minimal implementations and those steps flesh them out. Boot will be proven with `pnpm build`
+and a real request to `/health`, not assumed.
+
+**⏸️ IN FLIGHT** *(resolved — superseded by the report immediately below; kept for the record)*
+**— written so far, nothing installed or run yet:**
+`apps/api/package.json`, `tsconfig.json`, `tsconfig.build.json`, `nest-cli.json`,
+`eslint.config.js`, `vitest.config.ts`.
+**Still to write:** `src/main.ts`, `src/app.module.ts`, `src/modules/health/` (module, controller,
+one spec), `src/common/filters/http-exception.filter.ts`,
+`src/common/interceptors/logging.interceptor.ts`, `src/common/pipes/zod-validation.pipe.ts`,
+`src/common/middleware/request-id.middleware.ts`.
+**Then:** `pnpm install`, `pnpm --filter @lumora/api build`, `pnpm --filter @lumora/api test`,
+and a real `curl` against `/health`.
+**Decisions already made, so a fresh model does not re-litigate them:** this app is **CommonJS**
+while the rest of the repo is ESM (Nest DI needs `emitDecoratorMetadata`, which needs CJS emit) —
+`module`/`moduleResolution` are `Node16` so `exports` maps still resolve; `@nestjs/cli` is used for
+`build`/`dev` rather than a bespoke tsc+watch setup; Vitest needs `unplugin-swc` because esbuild
+silently drops decorator metadata and every injected dependency would arrive `undefined`.
+
+#### ✅ REPORT — Slice 3 Step 3.2: NestJS scaffold
+
+**Done at:** 2026-07-30 · **Outcome:** the API boots, serves `/health`, and shuts down cleanly.
+Proven by running it, not by inspection.
+
+**Files written** (14 total — 6 config from the in-flight block above, 8 new source):
+
+| File | What it is |
+| --- | --- |
+| `src/main.ts` | The nine Step 3.2 items, in the planner's order |
+| `src/app.module.ts` | Root module; imports `HealthModule` |
+| `src/modules/health/health.{module,controller,service}.ts` | `GET /health` |
+| `src/modules/health/health.controller.spec.ts` | 3 tests — also the toolchain canary (below) |
+| `src/common/middleware/request-id.middleware.ts` | `X-Request-Id` generation and pass-through |
+| `src/common/filters/http-exception.filter.ts` | The Part 4.2 error envelope |
+| `src/common/interceptors/logging.interceptor.ts` | One log line per request |
+| `src/common/pipes/zod-validation.pipe.ts` | Global validation wiring |
+
+**Verified green:** `typecheck` clean · `lint` clean at `--max-warnings 0` · `build` emits 9 CJS
+files to `dist/` (specs excluded) · `test` 3/3 · root `pnpm check` **9/9 tasks, 152 tests**
+(was 149), 42 contrast pairings · `turbo run dev --dry` lists `@lumora/api#dev`, so acceptance
+test #1 (`pnpm dev` starts both) is wired · `apps/api/dist` already covered by `.gitignore:6`.
+
+**Proven by running `node dist/main.js` and curling it:**
+
+| Check | Result |
+| --- | --- |
+| `GET /health` | `200` `{"data":{"status":"ok","uptimeSeconds":1}}` |
+| `GET /api/docs` | `200` — Swagger loads (acceptance test #2) |
+| `GET /api/v1/nope` | `404` `{"error":{"code":"NOT_FOUND","message":…,"requestId":…}}`, no stack trace |
+| Helmet | CSP, HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` all present |
+| CORS, allowed origin | `Access-Control-Allow-Origin: http://localhost:5173` + `-Credentials: true` |
+| CORS, `https://evil.example` | **no** `Allow-Origin` header — the browser blocks it |
+| `X-Request-Id` supplied | echoed through (`trace-abc-123`) and appears in the log line |
+| `X-Request-Id` hostile | `../../etc/passwd <script>` **replaced** with a fresh UUID |
+| `SIGTERM` | exit `143` (128+15) — shutdown hooks ran, no hang |
+
+**Decisions made during the task:**
+
+1. **`/health` is at the root, not under `api/v1`.** `setGlobalPrefix('api/v1', { exclude: [...] })`.
+   Step 3.11's table specifies the unversioned path, and a load balancer is configured once and
+   must not have to follow API versioning. Consequence, so nobody reports it as a bug:
+   `/api/v1/health` correctly returns `404`. Nest's boot log prints
+   `RoutesResolver HealthController {/api/v1/health}` and then `Mapped {/health, GET}` — the
+   first line is printed before exclusions apply; the second is the truth.
+2. **The request-id middleware is a plain Express function, registered with `app.use()`**, not a
+   Nest `@Injectable()` middleware. It needs no DI, and `app.use()` guarantees it runs before the
+   global filter — which needs the id to already exist to format a response. It also sidesteps
+   Nest 11's `forRoutes('*')` path-pattern breakage under Express 5 / path-to-regexp v8.
+3. **A supplied `X-Request-Id` is honoured only if it matches `/^[\w.:-]{1,128}$/`.** An arbitrary
+   unbounded caller-controlled string gets copied into every log line for that request — log
+   injection and log bloat. Verified above with a hostile value.
+4. **`pnpm-workspace.yaml`: `@scarf/scarf` and `@swc/core` postinstalls declined.** pnpm 11 wrote
+   `set this to true or false` placeholders into `allowBuilds`, which made **every** `pnpm` command
+   exit 1 until decided. `@scarf/scarf` is a telemetry beacon. `@swc/core`'s script only probes
+   whether the native binary loads and network-installs `@swc/wasm` if not — so I verified the
+   probe had nothing to fix instead of trusting it: `swc 1.15.47` loads and its output contains
+   `design:paramtypes`.
+5. **`eslint.config.js` → `eslint.config.mjs`.** This package is CommonJS, so an ESM `.js` config
+   made Node re-parse the file and warn on every lint run.
+6. **`HealthController` takes its service by constructor injection on purpose.** A controller with
+   no dependencies would have made the spec pass even if `emitDecoratorMetadata` were silently
+   lost — which is the exact failure `unplugin-swc` exists to prevent. Now, if the swc plugin ever
+   stops being applied, `.compile()` fails loudly in CI instead of every injected dependency
+   arriving `undefined` in production. Confirmed both ends: `design:paramtypes` appears twice in
+   `dist/modules/health/health.controller.js`.
+7. **The filter builds its response from an allowlist, never from the exception.** 4xx forwards our
+   own message; 5xx is replaced with a generic one. Codes come from Node's `STATUS_CODES`
+   (`404 → NOT_FOUND`), so there is no hand-maintained map to drift.
+
+**⚠️ Flagged, not fixed — a landmine for Step 3.6:** `@lumora/types` is declared as a dependency
+but **cannot be imported at runtime from `apps/api`**. Verified: `require.resolve('@lumora/types')`
+returns `packages/types/src/index.ts` — raw TypeScript inside a `"type": "module"` package — and
+`nest build` emits unbundled CJS, so a runtime `require()` of it would throw at boot. `import type`
+is unaffected (erased at compile time), and nothing imports it yet, so Step 3.2 is unaffected.
+But Step 3.6 wants *runtime* Zod schemas shared between frontend and backend. Whoever does 3.6
+must first either give `packages/types` a dual CJS+ESM build with `exports` conditions, or keep the
+shared schemas in a package that emits CJS. I did not reshape `packages/types` here because it is
+consumed by Slice 1/2 code and that is not this step's scope.
+
+**Also noted:** root `pnpm db:migrate`, `db:seed`, and `db:studio` point at `@lumora/api` scripts
+that do not exist yet — Step 3.4 adds them. Acceptance test #6 (`pnpm db:studio`) fails until then,
+as expected.
+
+**Not done, deliberately:** `/health/ready` and `/health/deep` (Step 3.11 — they need the database,
+Redis, and queue depth; a readiness probe that reports "ready" without checking anything is worse
+than none, because a load balancer would believe it). No Prisma, no auth guard, no rate limiting.
+
+#### ▶ STARTING — Slice 3 Step 3.1: Supabase platform setup + the exact key list
+**At:** 2026-07-30 · **Why:** Step 3.1 opens with 🛑 **STOP AND ASK** — the owner must paste keys
+before the API can boot. Rather than stop with nothing done, this task does every part of 3.1 that
+needs no new secret (I already have Supabase MCP access to the project), and turns the vague ask
+"paste the keys" into an exact, named list of what is missing and where each one is found.
+**Scope of this task only:**
+1. Branch onto `slice/03-backend-platform` — the planner's name for this slice, and a chance to
+   stop compounding the Slice 2 branch drift.
+2. `CREATE EXTENSION` for `vector` (Slice 7 needs it) and `pg_trgm` (text search).
+3. Create the `avatars` (public) and `uploads` (private) storage buckets.
+4. Report which 3.1 items need the dashboard (auth providers, JWT expiry) and the precise env var
+   list Slice 3 cannot boot without.
+⚠️ Read-and-create only against the owner's live project — no destructive SQL, nothing touched
+outside the two extensions and two buckets. No API code in this task; scaffolding is next.
+
+#### ✅ REPORT — Step 3.1 done as far as it can go without owner keys
+**Finished:** 2026-07-30 · **Verdict:** ⚠️ partial by design — 3 of 5 items done, 2 need the dashboard
+
+| 3.1 item | Result |
+|---|---|
+| `vector` extension | ✅ installed, 0.8.2, schema `extensions` |
+| `pg_trgm` extension | ✅ installed, 1.6, schema `extensions` |
+| Storage buckets | ✅ `avatars` (public, 2 MB, 3 image MIME types) and `uploads` (private, 25 MB, 9 types) |
+| Auth providers + redirect URLs | ⛔ dashboard-only — see O-002 |
+| JWT expiry 1 h / refresh 30 d | ⛔ dashboard-only, and not readable over the API to even confirm |
+
+Both extensions went into `extensions`, not `public`, matching where Supabase already keeps
+`pgcrypto` and `uuid-ossp` — that keeps them out of Prisma's introspection surface, so
+`prisma migrate` in Step 3.4 will not try to manage them.
+
+Bucket size and MIME allowlists are set **on the bucket**, deliberately. Step 3.8 has the browser
+uploading straight to Supabase with a signed URL the API issues, so no upload passes through our
+process where it could be inspected — the bucket definition is the only enforcement point left.
+I added **no** `storage.objects` RLS policies: RLS is on with zero policies, which denies anon and
+`authenticated` outright and leaves only service-role and signed operations working. That is the
+Step 3.8 design, so the safe default is also the correct one; policies would only be needed if the
+browser ever talked to storage without a signed URL, which it must not.
+
+**Verified live auth state** (`GET /auth/v1/settings`): `email: true`, **`google: false`**,
+`mailer_autoconfirm: false`. That last one explains O-004 — email confirmation is required, so a
+signup with no confirmable inbox lands exactly as `monishreddy43@gmail.com` did.
+
+**🛑 What Slice 3 cannot boot without.** `.env.example` already names every variable; the live
+`.env` currently holds only `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Missing
+and required, with where each is found:
+
+| Variable | Where | Needed by |
+|---|---|---|
+| `DATABASE_URL`, `DIRECT_URL` | Supabase → **Connect** (needs the DB password; pooled 6543 and direct 5432) | Step 3.4 — no migration, no seed, no `/auth/me` without it |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Settings → API Keys. ⚠️ Service-role bypasses RLS — server-only, never `VITE_` | Step 3.8 admin client, storage signing |
+| `SUPABASE_JWT_SECRET` | Settings → API Keys → JWT Secret | Step 3.5 — the guard cannot verify a token without it |
+| `REDIS_URL` | Upstash → database → TCP/`rediss://` URL (not the REST URL — BullMQ speaks the wire protocol) | Steps 3.8–3.10 rate limiting, cache, queues |
+| `RESEND_API_KEY` | Resend → API Keys | Step 3.8 email; also closes O-001 (verification mail) |
+| `OPENROUTER_API_KEY` | OpenRouter → Keys | acceptance #3 *deletes* it to prove the app refuses to boot — so it has to be present first |
+
+`SENTRY_DSN` and `POSTHOG_KEY` stay optional; Step 3.3's schema will mark them so and the app will
+boot without them.
+
+**Also branched:** now on `slice/03-backend-platform` (from `6258705`), which is the name the
+planner gives this slice. Slices 1 and 2 both sit on `slice/01-design-system`; that drift stops here
+rather than growing a third time.
+
+**One unrelated advisory surfaced** while checking for security regressions after the DDL:
+`auth_leaked_password_protection` is disabled — Supabase can check new passwords against
+HaveIBeenPwned. One toggle, external-facing, worth turning on. Not caused by this change and not
+mine to flip.
+
+**Next task:** Step 3.2 — scaffold NestJS in `apps/api`. That needs no secrets: it is code, and
+`apps/api` is currently 30 empty `.gitkeep` directories.
 
 ---
 
