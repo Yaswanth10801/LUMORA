@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src",
+    /* Nothing imports this app as a library, so type declarations are dead
+       weight in the build. */
+    "declaration": false,
+    "declarationMap": false,
+    /* ⚠️ Must stay off, and the reason is not obvious. The base config turns
+       `incremental` on, and `nest-cli.json` sets `deleteOutDir: true`. Together
+       they corrupt every rebuild: `dist/` is deleted, but the `.tsbuildinfo`
+       beside it survives and still claims every unchanged file was already
+       emitted — so tsc writes out only what changed and the build ends up
+       missing most of the app. It fails at runtime with `Cannot find module
+       './app.module'`, which points nowhere near the cause. */
+    "incremental": false
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.spec.ts", "test"]
+}

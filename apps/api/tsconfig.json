@@ -1,0 +1,30 @@
+{
+  "extends": "@lumora/config/tsconfig.base.json",
+  "compilerOptions": {
+    /* ⚠️ The rest of the repo is ESM. This app is not, and cannot easily be.
+       Nest's dependency injection reads constructor parameter *types* at
+       runtime, which only exists because `emitDecoratorMetadata` has tsc write
+       them into the output — and that metadata is emitted for CommonJS. An ESM
+       Nest app additionally needs every relative import suffixed `.js`, which
+       fights `moduleResolution: bundler` used everywhere else.
+
+       `Node16` rather than the legacy `node`: emit follows package.json (no
+       `"type": "module"` here, so CommonJS) while resolution still understands
+       the `exports` maps that modern packages ship. */
+    "module": "Node16",
+    "moduleResolution": "Node16",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "noEmit": true,
+    "types": ["node"],
+    /* Nest injects into properties it declares but does not assign in the
+       constructor; tsc cannot see that and would demand initialisers. */
+    "strictPropertyInitialization": false
+  },
+  /* `prisma/` and `prisma.config.ts` are hand-written code that only ever runs
+     through the Prisma CLI, so nothing else would ever typecheck them — and a
+     seed script that does not compile is discovered at the worst possible
+     moment. They are outside `tsconfig.build.json`'s `include`, so they are
+     checked without being compiled into `dist`. */
+  "include": ["src", "test", "prisma", "prisma.config.ts"]
+}
