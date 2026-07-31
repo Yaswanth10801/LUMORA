@@ -3,8 +3,25 @@ packages:
   - "packages/*"
 
 # Postinstall scripts allowed to run. pnpm blocks all others.
+# ⚠️ Every entry here was read before being allowed. An install script runs with
+# your shell's privileges, so "it was in the lockfile" is not a reason.
 allowBuilds:
+  # Places the schema-engine binary that `prisma migrate` and `prisma db` shell
+  # out to. Without it the CLI has nothing to run migrations with.
+  '@prisma/engines': true
+  # Pure telemetry beacon (`node ./report.js`). Nothing depends on it running.
+  '@scarf/scarf': false
+  # Its postinstall only probes whether the native binary loads and, if it does
+  # not, network-installs `@swc/wasm` as a fallback. The darwin-arm64 and
+  # linux-x64 binaries ship as optional deps and resolve normally, so the probe
+  # has nothing to fix — and a build step that can reach the network on install
+  # is worth not having.
+  '@swc/core': false
   esbuild: true
+  # A *preinstall* that does one thing: exits with a readable message if the Node
+  # version is too old for the CLI. Cheap, and a better failure than the obscure
+  # syntax error you would otherwise get.
+  prisma: true
 
 minimumReleaseAgeExclude:
   - lucide-react@1.27.0
