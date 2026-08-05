@@ -21,6 +21,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { UnauthenticatedException } from '../errors/unauthenticated.exception'
+import { ValidationFailedException } from '../errors/validation-failed.exception'
 import { REQUEST_ID_HEADER } from '../middleware/request-id.middleware'
 
 import { HttpExceptionFilter } from './http-exception.filter'
@@ -31,7 +32,15 @@ const REQUEST_ID = 'req-abc-123'
 
 interface Captured {
   status: number
-  body: { error: { code: string; message: string; details?: unknown; requestId: string } }
+  body: {
+    error: {
+      code: string
+      message: string
+      fields?: Record<string, string>
+      details?: unknown
+      requestId: string
+    }
+  }
   headers: Record<string, string>
 }
 
@@ -106,6 +115,59 @@ describe('HttpExceptionFilter', () => {
     expect(
       envelopeFor(new BadRequestException({ message: 'Invalid.', details })).body.error.details,
     ).toEqual(details)
+  })
+
+  /**
+   * ⚠️ `fields`, and only `fields`. `packages/sdk/src/client.ts` reads
+   * `payload.error.fields` to populate `ApiError.fields`, which is what puts a
+   * message under the right input — so a map published under any other key is
+   * indistinguishable, from the browser, from no map at all. The failure is
+   * silent on both sides: the request 400s correctly, the log looks right, and
+   * the form simply never shows the user what to fix.
+   */
+  describe('the field map on a validation failure', () => {
+    it('is published under `fields`, where the SDK reads it', () => {
+      const { status, body } = envelopeFor(new ValidationFailedException({ name: 'must be text' }))
+
+      expect(status).toBe(HttpStatus.BAD_REQUEST)
+      expect(body.error).toEqual({
+        code: 'VALIDATION_FAILED',
+        message: 'Some of the details you entered need fixing.',
+        fields: { name: 'must be text' },
+        requestId: REQUEST_ID,
+      })
+    })
+
+    it('is absent when the thrower supplied none', () => {
+      expect(envelopeFor(new NotFoundException('Gone.')).body.error).not.toHaveProperty('fields')
+    })
+
+    /* An exception is not a place where types are enforced — `getResponse()`
+       returns `unknown`. A map whose values are not strings renders as
+       `[object Object]` under the input, which is worse than nothing. */
+    it.each([
+      ['not an object', { fields: 'name is wrong' }],
+      ['an array', { fields: ['name is wrong'] }],
+      ['values that are not strings', { fields: { name: { message: 'wrong' } } }],
+      ['empty', { fields: {} }],
+    ])('is dropped when it is %s', (_case, payload) => {
+      const exception = new BadRequestException({ message: 'Invalid.', ...payload })
+
+      expect(envelopeFor(exception).body.error).not.toHaveProperty('fields')
+    })
+
+    /* ⚠️ A 5xx forwards nothing it was handed, for the same reason it forwards
+       neither its message nor its code: whatever attached it was describing our
+       internals to us, not to the caller. */
+    it('is not forwarded from a 5xx', () => {
+      const exception = new HttpException(
+        { message: 'Pool exhausted.', fields: { host: 'db.internal:5432' } },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      )
+
+      expect(envelopeFor(exception).body.error).not.toHaveProperty('fields')
+      expect(JSON.stringify(envelopeFor(exception).body)).not.toContain('db.internal')
+    })
   })
 
   describe('the code an exception is given', () => {

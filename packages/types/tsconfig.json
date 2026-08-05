@@ -2,7 +2,16 @@
   "extends": "@lumora/config/tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "lib": ["ES2022"]
+    "lib": ["ES2022"],
+
+    /* ⚠️ Deliberately stricter than the base config's `bundler` resolution, and
+       the only package that overrides it. The ESM half of this package's build
+       output is loaded by Node directly, and Node will not guess a missing file
+       extension. Under `bundler`, `export * from './api'` typechecks cleanly and
+       then fails at runtime in whichever app imports it first. Under `NodeNext`
+       it is a compile error here, where it costs nothing. */
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext"
   },
   "include": ["src"]
 }

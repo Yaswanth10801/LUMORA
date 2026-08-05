@@ -15,8 +15,14 @@ export default [
   {
     /* A Nest module is an empty class whose entire job is to carry a decorator,
        which is exactly the shape `no-extraneous-class` exists to flag. The rule
-       is right in general and wrong here. */
-    files: ['src/**/*.module.ts'],
+       is right in general and wrong here.
+
+       Spec files are included for the same reason twice over: they declare
+       throwaway `@Module` classes to boot a testing app, and DTO fixtures whose
+       only member is the `static zodSchema` that `ZodValidationPipe` reads off
+       the metatype. Giving either one an instance member to appease the rule
+       would make the fixture less like the thing it stands in for. */
+    files: ['src/**/*.module.ts', 'src/**/*.spec.ts'],
     rules: { '@typescript-eslint/no-extraneous-class': 'off' },
   },
 

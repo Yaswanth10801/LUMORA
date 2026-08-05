@@ -9,6 +9,11 @@
       "outputs": ["dist/**", "build/**", ".next/**", "!.next/cache/**"]
     },
     "dev": {
+      // ⚠️ `^build` is not optional here. @lumora/types publishes built output
+      // rather than raw .ts, so on a fresh clone `pnpm dev` resolves it to a
+      // dist/ that does not exist yet and the web app fails to start with an
+      // unresolved-import error that names the package, not the cause.
+      "dependsOn": ["^build"],
       "cache": false,
       "persistent": true
     },

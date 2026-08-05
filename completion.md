@@ -16,31 +16,36 @@
 
 ## CURRENT STATE
 
-**Last updated:** 2026-07-31 by Claude (Opus 5)
-**Current slice:** Slice 3 — Backend Platform. **Steps 3.1–3.5 done, 3.6–3.13 to go.** Slice 2 is
+**Last updated:** 2026-08-05 by Claude (Opus 5)
+**Current slice:** Slice 3 — Backend Platform. **Steps 3.1–3.6 done, 3.7–3.13 to go.** Slice 2 is
 closed (⚠️ done with known issues — 11/14 acceptance tests pass, 1 partial, 2 deferred).
 **Status:** 🔨 IN PROGRESS
-**Branch:** `slice/03-backend-platform` ⚠️ — everything from Steps 3.2, 3.3, 3.4 and 3.5 is
-**uncommitted**. Slice 2 was also built on Slice 1's branch rather than its own. There is still no
+**Branch:** `slice/03-backend-platform` — Steps 3.2–3.5 are committed (4 commits). ⚠️ **Step 3.6 is
+uncommitted.** The working tree also carries unrelated `apps/web` styling changes (`LandingPage.tsx`,
+`app.css`, `dashboard.css`, `layouts.css`) that are **not** from Step 3.6 — check whose they are
+before committing. Slice 2 was built on Slice 1's branch rather than its own. There is still no
 remote to push to (B-001), so no PR exists for any slice; untangling that needs the owner's GitHub
 repo first.
 **Claimed by:** Claude (Opus 5)
-**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **256 tests** (107 `@lumora/api` · 95
-`@lumora/ui` · 18 `@lumora/sdk` · 36 `@lumora/web`), `ui:tokens`, `ui:contrast` 42/42.
-**Acceptance (Slice 3):** #3 passes (the API names a missing env var and refuses to start). #2 and
-#6 are written and proven against a throwaway local Postgres, but **not** against Supabase — see
-B-001. #13 and #14 (deleted account cannot sign back in; deletion clears PII) are proven at the unit
-level against doubles, not yet against a database. The rest need Steps 3.6+.
+**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **287 tests** (118 `@lumora/api` · 95
+`@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens`,
+`ui:contrast` 42/42.
+**Acceptance (Slice 3):** #3 passes (the API names a missing env var and refuses to start). **#8
+passes** — a bad field value returns 400 naming the exact field, proven over real HTTP against the
+real pipe and filter. #2 and #6 are written and proven against a throwaway local Postgres, but
+**not** against Supabase — see B-001. #13 and #14 (deleted account cannot sign back in; deletion
+clears PII) are proven at the unit level against doubles, not yet against a database. The rest need
+Steps 3.7+.
 **Blockers:** 1 — B-001. Now the only thing standing between the code and a working backend: seven
 secrets, and two commands to apply the waiting migration. Supabase project exists, MCP connected,
 project ref `ybimrervmmajsbclxbxy`, public schema still empty.
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** Step 3.6 — the shared-types layer. ⚠️ It has a hard prerequisite the Step 3.4 and
-3.5 reports both name: `@lumora/types` cannot be imported from `apps/api` at all (raw TypeScript in
-a `"type": "module"` package vs. CJS + `moduleResolution: Node16`). Two files carry marked
-transcriptions waiting to be replaced by imports — `src/infra/prisma/schema-contract.spec.ts` and
-`src/modules/auth/auth.contract.ts` — and the shared `User` is missing `bio` while `MeResponse`
-does not exist there at all.
+**Next action:** commit Step 3.6, then Step 3.7 — the `AppError` hierarchy. D-007 closes with the
+concrete ask: make `fields` a typed constructor argument so the key cannot be hand-typed at a call
+site.
+⚠️ `@lumora/types` is now a **built** package (D-006): relative imports inside it need a `.js`
+extension, it must be built before it can be imported, and anything exported from it can reach the
+browser bundle — adding a dependency there is no longer free.
 ⚠️ Slice 1's Storybook visual acceptance is still pending owner verification.
 
 ---
@@ -306,6 +311,123 @@ these cheaply — that is the point of logging them.*
 ---
 
 ### 2026-07-30 · Claude (Opus 5) · Slice 3 — backend platform
+
+#### ✅ REPORT — Slice 3 Step 3.6: validation
+
+**Done at:** 2026-08-05 · **Outcome:** ✅ complete. **Acceptance test #8 passes over real HTTP** —
+`PATCH /api/v1/auth/me` with `{ name: 12345 }` returns `400` and
+`error.fields = { name: 'must be text' }`. `pnpm check` green: 9/9 turbo tasks, **287 tests**
+(118 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`),
+`ui:tokens`, 42/42 contrast pairings.
+
+**The blocker named in the STARTING note was real, and unblocking it was most of the work.**
+`@lumora/types` now ships a dual build — `dist/esm` + `dist/cjs` behind an `exports` map — so
+`apps/api` (CJS, `moduleResolution: Node16`) and `apps/web` (ESM) can both import it. That is
+**D-006**, and it has two standing consequences: relative imports inside `packages/types/src` must
+carry a `.js` extension, and the package must be built before it can be imported (`turbo.json` now
+makes every task, `dev` included, depend on `^build`).
+
+**Built**
+
+| File | What |
+|---|---|
+| `common/errors/validation-failed.exception.ts` | new — carries `VALIDATION_FAILED` + the field map |
+| `common/pipes/zod-validation.pipe.ts` | rewritten — `safeParse`, issues → field map, `400` |
+| `common/filters/http-exception.filter.ts` | emits `fields`; a `5xx` forwards neither `fields` nor `details` |
+| `platform-globals.ts` | new — the env-free wiring, extracted from `main.ts` so tests mount the **real** pipe and filter rather than a copy |
+| `packages/types/src/user.schema.ts` | new — `updateProfileSchema`, `timezoneSchema`, `UpdateProfileInput` |
+| `packages/types/scripts/write-dist-markers.mjs` | new — nine lines, no bundler |
+
+`schema-contract.spec.ts` and `auth.contract.ts` no longer transcribe the shared types; both import
+them. Shared `User` gained `bio`, and `MeResponse` now exists there.
+
+**The third mismatch the STARTING note flagged was confirmed and fixed.** The filter emitted the
+field map under `details`; `packages/sdk/src/client.ts` reads `payload.error.fields` and nothing
+else. Shipping under `details` would have 400'd correctly, logged correctly, and left **every form
+in the product blank** — the same silent shape as the `UNAUTHENTICATED` bug Step 3.5 found. The map
+is now published as `fields`, and the planner's `VALIDATION_ERROR` was corrected to
+`VALIDATION_FAILED` (the former is not in the `ApiErrorCode` union either side switches on). That is
+**D-007**; `docs/API.md` documents both keys and the difference.
+
+**Deliberate call worth knowing about:** the pipe uses `safeParse`, not `parse` in a `try`. A catch
+would republish a crash inside *our own* schema as "your input is invalid" — a 400 blaming the caller
+for our bug, invisible to every error tracker. There is a test that holds this in place.
+
+**Problems hit**
+- `no-extraneous-class` failed the two new spec files: they declare throwaway `@Module` classes and
+  DTO fixtures whose only member is the `static zodSchema` the pipe reads off the metatype. The
+  existing `*.module.ts` exemption in `apps/api/eslint.config.mjs` now covers `*.spec.ts` for the
+  same reason. Giving the fixtures an instance member to appease the rule would have made them less
+  like the thing they stand in for.
+- B-001 still blocks a real Supabase boot, so acceptance #8 was proven against a Nest testing app
+  that mounts `applyPlatformGlobals` with the guards stubbed — real HTTP, real pipe, real filter.
+
+**Next agent should**
+1. Commit this. The working tree also carries **unrelated, unexplained** `apps/web` changes
+   (`LandingPage.tsx`, `app.css`, `dashboard.css`, `layouts.css`) that are **not** from Step 3.6 —
+   do not fold them into the Step 3.6 commit without checking whose they are.
+2. Step 3.7 — the `AppError` hierarchy. D-007 closes with the concrete ask: make `fields` a typed
+   constructor argument so the key cannot be hand-typed at a call site.
+3. ⚠️ Anything exported from `packages/types` can now reach the browser bundle. It is no longer
+   free to add a dependency there.
+
+#### ▶ STARTING — Slice 3 Step 3.6: validation
+
+**At:** 2026-07-31 · **Why:** `ZodValidationPipe` currently calls `schema.parse()` and catches
+nothing, so the first bad request to reach `PATCH /auth/me` becomes an uncaught `ZodError` — a
+**500** with the generic "something went wrong" message. The one endpoint that accepts a body
+cannot tell a user which field they got wrong.
+
+**Scope** (planner Step 3.6):
+
+- The pipe catches the parse failure and returns **400** with a field → message map.
+- Schemas move into `@lumora/types` so the frontend and backend validate identically.
+
+**Known before starting — the second item is blocked, and unblocking it is most of the work:**
+
+- ⚠️ `@lumora/types` cannot be imported from `apps/api` at all, not even `import type`.
+  `packages/types` is `"type": "module"` with `exports` pointing straight at raw `./src/index.ts`;
+  `apps/api` is CommonJS with `moduleResolution: Node16`, which enforces the declared module type
+  strictly. TS1541 on the import, TS2835 on the package's own extensionless relatives.
+- ⚠️ The package is **not** "pure types", despite its own header saying so — `isApiFailure()`,
+  `ONBOARDING_STEP_COUNT` and `SUGGESTED_GOALS` are already runtime values, and a Zod schema is
+  runtime code with a runtime dependency. So "point `exports` at the existing build output" is not
+  enough on its own: `apps/api` needs **CommonJS** output, and `apps/web` needs ESM.
+- ⚠️ Two files carry transcriptions marked *workaround, not a preference*, waiting on this:
+  `src/infra/prisma/schema-contract.spec.ts` and `src/modules/auth/auth.contract.ts`. Shared `User`
+  is also missing `bio`, and `MeResponse` does not exist there at all.
+- ⚠️ **A third mismatch to check while in here.** `ApiFailure.error` declares
+  `fields?: Record<string, string>` and `packages/sdk/src/client.ts` reads `payload.error.fields`
+  to populate `ApiError.fields` — but the filter's envelope emits `details?: unknown`. If validation
+  errors ship under `details`, the SDK's field-level error handling never fires and no form ever
+  shows an inline message. Same shape of failure as the `UNAUTHENTICATED` bug Step 3.5 found:
+  silent, and invisible in every log.
+- ⚠️ B-001 unchanged. Nothing may be booted against real Supabase. Acceptance test #8 has to be
+  proven some other way.
+
+**Acceptance test this step must pass:** #8 — "Send a bad value to any endpoint (e.g. `name = 12345`)
+→ 400 naming the exact field." `PATCH /auth/me` is the only body-accepting endpoint that exists.
+
+#### ✅ REPORT — Steps 3.2–3.5 committed (4 commits)
+
+**Done at:** 2026-07-31 · **Outcome:** `slice/03-backend-platform` now has the whole backend
+platform in history instead of in the working tree. `pnpm check` green after: 9/9 turbo tasks,
+**256 tests** (107 `@lumora/api` · 95 `@lumora/ui` · 18 `@lumora/sdk` · 36 `@lumora/web`), tokens
+and 42 contrast pairings passing.
+
+| Commit | What |
+|---|---|
+| `d3b2b96` | `chore(repo)` — deny-by-default `.env` ignore, audited `allowBuilds` |
+| `2c19538` | `feat(api)` — scaffold, typed config, Prisma (Steps 3.2–3.4) |
+| `702111c` | `feat(api)` — authentication and audit trail (Step 3.5) |
+| `254f868` | `docs` — the log, `VERSIONS.md`, `DEVIATIONS.md` D-003/D-004/D-005 |
+
+⚠️ `lint-staged` ran `prettier --write` over every staged file and folded the reformatting into
+each commit — so the committed source differs cosmetically from what the Step 3.2–3.5 sessions
+wrote. `pnpm check` was re-run afterwards and is green, so the reformatting is cosmetic only.
+
+Left untracked deliberately: `.workbuddy-ai/`, `codex.md`, and three `.png` files in the repo root.
+None of them are Lumora source and none were created by this work.
 
 #### ▶ STARTING — Commit Steps 3.2–3.5 before Step 3.6 touches `@lumora/types`
 **At:** 2026-07-31 · **Why:** four steps of work are uncommitted, and the first thing Step 3.6 has

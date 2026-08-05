@@ -1,11 +1,15 @@
 /**
  * API entry point — planner.md Slice 3, Step 3.2.
  *
- * The nine numbered items below are configured in the order the planner fixes,
- * and the order is not cosmetic: security headers before anything can respond,
- * CORS before a cross-origin request is answered, compression before a body is
+ * The numbered items below are configured in the order the planner fixes, and
+ * the order is not cosmetic: security headers before anything can respond, CORS
+ * before a cross-origin request is answered, compression before a body is
  * written, and the request-id middleware before all of them so that every log
  * line and every error response can quote the same id.
+ *
+ * Item 0 — everything that needs no environment configuration — lives in
+ * `platform-globals.ts`, so the acceptance tests can mount the real wiring
+ * without the real environment. See the note there.
  */
 
 import 'reflect-metadata'
@@ -17,15 +21,9 @@ import compression from 'compression'
 import helmet from 'helmet'
 
 import { AppModule } from './app.module'
-import { HttpExceptionFilter } from './common/filters/http-exception.filter'
-import { LoggingInterceptor } from './common/interceptors/logging.interceptor'
-import { REQUEST_ID_HEADER, requestId } from './common/middleware/request-id.middleware'
-import { ZodValidationPipe } from './common/pipes/zod-validation.pipe'
+import { REQUEST_ID_HEADER } from './common/middleware/request-id.middleware'
 import { EnvValidationError, loadEnv } from './config/env.config'
-
-/* Step 3.11 specifies these at the root, unversioned, so a load balancer's
-   health check survives API versioning. */
-const UNVERSIONED_ROUTES = ['health', 'health/ready', 'health/deep']
+import { applyPlatformGlobals } from './platform-globals'
 
 async function bootstrap(): Promise<void> {
   /* First, before anything can partially start: every variable is present and
@@ -38,8 +36,13 @@ async function bootstrap(): Promise<void> {
   const webUrl = env.WEB_URL
   const port = env.API_PORT
 
-  /* 0. Request correlation. First, so every layer after it has an id. */
-  app.use(requestId)
+  /* 0. The platform globals, in one call: request correlation (first, so every
+        layer after it has an id), validation, the error envelope, request
+        logging, and the version prefix. They live in `platform-globals.ts`
+        because the acceptance tests have to exercise this exact wiring, and
+        nothing in a test can call `bootstrap()` — it exits the process when a
+        secret is missing. */
+  applyPlatformGlobals(app)
 
   /* 1. Security headers. */
   app.use(helmet())
@@ -62,24 +65,12 @@ async function bootstrap(): Promise<void> {
   /* 3. Compression. */
   app.use(compression())
 
-  /* 4. Validation. */
-  app.useGlobalPipes(new ZodValidationPipe())
-
-  /* 5. The Part 4.2 error envelope. */
-  app.useGlobalFilters(new HttpExceptionFilter())
-
-  /* 6. One log line per request. */
-  app.useGlobalInterceptors(new LoggingInterceptor())
-
-  /* 7. Version prefix. */
-  app.setGlobalPrefix('api/v1', { exclude: UNVERSIONED_ROUTES })
-
-  /* 8. Graceful shutdown — lets `onModuleDestroy` hooks close the database pool,
+  /* 4. Graceful shutdown — lets `onModuleDestroy` hooks close the database pool,
         Redis connection, and queue workers instead of the process vanishing
         mid-request. */
   app.enableShutdownHooks()
 
-  /* 9. Swagger.
+  /* 5. Swagger.
         ⚠️ Development only. In production it would publish a complete map of
         every endpoint and payload shape to anyone who asks. `setup` is not given
         `useGlobalPrefix`, so the docs stay at `/api/docs` rather than moving

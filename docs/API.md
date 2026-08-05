@@ -26,9 +26,9 @@ Every endpoint returns exactly one of these two shapes. No exceptions.
 ```json
 {
   "error": {
-    "code": "ROADMAP_NOT_FOUND",
-    "message": "That roadmap doesn't exist.",
-    "details": { "field": "goalId" },
+    "code": "VALIDATION_FAILED",
+    "message": "Some of the details you entered need fixing.",
+    "fields": { "name": "cannot be empty", "settings.theme": "must be light or dark" },
     "requestId": "req_01H..."
   }
 }
@@ -38,10 +38,21 @@ Every endpoint returns exactly one of these two shapes. No exceptions.
 |---|---|
 | `code` | Stable, machine-readable. Frontend switches on this |
 | `message` | Safe to show a user directly. Plain language, no jargon |
-| `details` | Optional. Field-level errors for forms |
+| `fields` | Optional. Field → message, for inline form errors |
+| `details` | Optional. Anything else the failure carries. Not read by the form layer |
 | `requestId` | Correlates to server logs and Sentry. Include it in bug reports |
 
-⚠️ Never returns a stack trace, SQL error, file path, or third-party error message.
+⚠️ **`fields`, not `details`, is what a form reads.** `packages/sdk` populates `ApiError.fields`
+from `error.fields` and from nothing else, so a field map published under any other key leaves
+every form blank while the response still looks correct in a log. The planner's Step 3.6 says
+`details`; the SDK it has to interoperate with says `fields` — see **D-007** in `DEVIATIONS.md`.
+
+Keys are the field's path, in the notation an input's `name` attribute uses: `settings.theme`,
+`tags[0]`. A body that is not an object at all is reported under `_root`. One message per field —
+the first thing wrong with it.
+
+⚠️ Never returns a stack trace, SQL error, file path, or third-party error message. A `5xx` forwards
+neither `fields` nor `details`, even when the exception carried them.
 
 ---
 
@@ -84,7 +95,7 @@ The SDK refreshes the token once on a `401` and retries the original request bef
 | `200` | Success |
 | `201` | Created |
 | `204` | Success, no body (deletes) |
-| `400` | Validation failed — `details` names the fields |
+| `400` | Validation failed — `fields` names the fields |
 | `401` | Not authenticated |
 | `403` | Not authorised |
 | `404` | Not found, **or another user's row** |
@@ -134,12 +145,22 @@ A failure returns `400` with:
 ```json
 {
   "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Some fields need attention.",
-    "details": { "title": "Title must be at least 3 characters" }
+    "code": "VALIDATION_FAILED",
+    "message": "Some of the details you entered need fixing.",
+    "fields": { "title": "cannot be shorter than 3 characters" },
+    "requestId": "req_01H..."
   }
 }
 ```
+
+The handler never runs — validation happens during argument resolution, so an invalid body is
+rejected before anything reaches the database. A field with several problems reports one message,
+the first: a single input shows a single line of text.
+
+⚠️ A schema that has not been attached to an endpoint validates nothing, silently — the global pipe
+passes an argument through when its type carries no schema, because the alternative is that every
+endpoint without a schema returns 500. Attaching one is a per-endpoint act, and forgetting is not
+an error anything can raise.
 
 ---
 

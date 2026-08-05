@@ -20,8 +20,21 @@ export interface ApiFailure {
   error: {
     code: ApiErrorCode
     message: string
-    /** Field-level validation problems, keyed by field name. */
+    /**
+     * Field-level validation problems, keyed by field name.
+     *
+     * ⚠️ The name of this key is load-bearing on both sides. `packages/sdk`
+     * reads `error.fields` and nothing else to populate `ApiError.fields`, which
+     * is what puts a message under the right input; the API's exception filter
+     * writes it under this name only for `VALIDATION_FAILED`. A field map that
+     * ships under any other key is not a smaller bug — it is the same bug as no
+     * field map at all, except that it looks like it works.
+     */
     fields?: Record<string, string>
+    /** Anything else the failure carries. Not read by the form layer. */
+    details?: unknown
+    /** Echoes the `x-request-id` header, so a user can quote it in a report. */
+    requestId?: string
   }
 }
 

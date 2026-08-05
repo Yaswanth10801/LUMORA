@@ -1,0 +1,27 @@
+{
+  /* The CommonJS half of the dual build — what `apps/api` gets.
+     `apps/api` is CJS because Nest's DI relies on `emitDecoratorMetadata`, which
+     TypeScript only emits for CommonJS (see docs/DEVIATIONS.md). Publishing raw
+     `.ts` from a `"type": "module"` package made this package literally
+     unimportable there: TS1541 on the import, TS2835 on this package's own
+     extensionless relative imports. This config is the fix. */
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist/cjs",
+    "rootDir": "src",
+
+    /* ⚠️ Both, together. `moduleResolution: NodeNext` is inherited and is not a
+       legal pairing with `module: CommonJS`, so overriding one without the other
+       is an error rather than a subtly wrong build. `Node10` also ignores the
+       `"type": "module"` in package.json — which is what lets a single set of
+       `.ts` sources emit a genuinely CommonJS tree. */
+    "module": "CommonJS",
+    "moduleResolution": "Node10",
+
+    /* Distinct from the ESM build's, or the second `tsc` run reuses the first
+       run's state and emits nothing. */
+    "tsBuildInfoFile": "./tsconfig.build.cjs.tsbuildinfo"
+  },
+  "exclude": ["src/**/*.spec.ts"]
+}

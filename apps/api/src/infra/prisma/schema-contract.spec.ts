@@ -7,42 +7,40 @@
  * Step 3.12 lists. Both are the kind of claim that quietly stops being true —
  * and the schema is the side being edited, so this is where to catch it.
  *
- * ⚠️ The expected values below are transcribed from `packages/types/src/user.ts`
- * rather than imported from it, and that is a workaround, not a preference.
- * `@lumora/types` cannot be imported here at all — not even with `import type`.
- * It resolves to raw TypeScript inside a `"type": "module"` package, and this
- * app is CommonJS with `moduleResolution: Node16`, which rejects it twice over
- * (TS1541 on the import, TS2835 on the package's own extensionless relatives).
- * Step 3.6 has to fix that package before anything here can import from it; the
- * transcription is marked so it is found and deleted when that happens.
+ * ⚠️ Step 3.6 update: the expected values below used to be *transcribed* from
+ * `packages/types/src/user.ts`, because `@lumora/types` could not be imported
+ * here at all — not even with `import type`. They are imported now. Two things
+ * had to change for that: the shared package became a real dual ESM/CJS build
+ * (so a CommonJS app can resolve it), and `Role`, `ThemePreference` and
+ * `Density` became `as const` tuples rather than bare string unions — a union
+ * exists only at compile time, so there was previously nothing on the wire side
+ * for a runtime assertion to compare against. A test that transcribes the thing
+ * it is checking mostly tests the transcriber.
  *
  * ⚠️ These need no database — enums are compile-time output, not table data —
  * but `pnpm db:generate` must have run. `build` and `typecheck` both run it.
  */
 
+import { DENSITIES, ROLES, THEME_PREFERENCES } from '@lumora/types'
 import { describe, expect, it } from 'vitest'
 
 import { AuditAction, Density, Role, Theme } from '../../generated/prisma/enums'
 
 describe('the generated enums match the shared wire types', () => {
-  /* `packages/types/src/user.ts`: `type Role = 'LEARNER' | 'MENTOR' | 'ADMIN'` */
   it('Role is the same set of values as the wire Role', () => {
-    expect(Object.values(Role)).toEqual(['LEARNER', 'MENTOR', 'ADMIN'])
+    expect(Object.values(Role)).toEqual([...ROLES])
   })
 
-  /* `packages/types/src/user.ts`:
-     `type ThemePreference = 'light' | 'dark' | 'system'`
-     ⚠️ Lowercase members, deliberately — see the comment above `enum Theme` in
+  /* ⚠️ Lowercase members, deliberately — see the comment above `enum Theme` in
      `schema.prisma`. If someone "fixes" the casing to match SQL convention this
      fails, rather than silently forcing a mapping layer onto every read and
      write of the settings row. */
   it('Theme is the same set of values as ThemePreference', () => {
-    expect(Object.values(Theme)).toEqual(['light', 'dark', 'system'])
+    expect(Object.values(Theme)).toEqual([...THEME_PREFERENCES])
   })
 
-  /* `packages/types/src/user.ts`: `type Density = 'comfortable' | 'compact'` */
   it('Density is the same set of values as the wire Density', () => {
-    expect(Object.values(Density)).toEqual(['comfortable', 'compact'])
+    expect(Object.values(Density)).toEqual([...DENSITIES])
   })
 })
 

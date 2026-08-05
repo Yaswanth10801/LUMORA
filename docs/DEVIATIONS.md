@@ -129,4 +129,85 @@ for ESM output, or on Nest no longer needing it — neither is scheduled.
 
 ---
 
+## D-006 · `@lumora/types` holds runtime code, and is built rather than consumed as source
+
+**Date:** 2026-08-02 · **Slice:** 3 · **Agent:** Claude Opus 5
+**Plan says:** Part 4.1 describes `packages/types` as the shared *types* package, and its own file
+header promised "types only. No runtime logic, no dependencies." Step 3.6 then requires that the
+schemas live there so "the frontend and backend validate identically".
+
+**What we did instead:** the package now contains runtime values and depends on `zod`, and it ships
+a real dual build — `dist/esm` and `dist/cjs`, with an `exports` map — instead of pointing at raw
+`./src/*.ts`.
+
+**Why:** the two halves of the plan cannot both be honoured. A Zod schema *is* runtime code, so
+"one schema, both sides" and "types only" are mutually exclusive, and the plan asks for the first
+one explicitly. The "types only" promise was also already untrue before this step — `isApiFailure()`,
+`ONBOARDING_STEP_COUNT` and `SUGGESTED_GOALS` are all runtime values that existed before Slice 3.
+
+The build is the other half. `apps/api` is CommonJS (see D-005: Nest's DI needs
+`emitDecoratorMetadata`, which TypeScript emits only for CJS) with `moduleResolution: Node16`,
+which enforces a dependency's declared module type strictly — so importing a `"type": "module"`
+package that resolves to raw `.ts` failed with TS1541, and its own extensionless relative imports
+failed with TS2835. Not `import type` either: the resolution failure happens before the import kind
+matters. `apps/web` needs ESM, `apps/api` needs CJS, so one output format could not serve both.
+
+**Consequence:**
+- Relative imports inside `packages/types/src` **must** carry a `.js` extension. `tsconfig.json`
+  uses `moduleResolution: NodeNext`, so a missing one is a compile error here rather than an
+  `ERR_MODULE_NOT_FOUND` in production.
+- The package must be **built before it can be imported**. `turbo.json` makes every task — `dev`
+  included — depend on `^build`.
+- Anything exported from here can reach the browser bundle. It is no longer free to add a
+  dependency to this package.
+
+**Alternatives rejected:** duplicating the schemas in `apps/api` (this is the exact thing Step 3.6
+exists to prevent, and the previous transcription-plus-drift-detection arrangement had already
+produced one real bug); making `apps/api` ESM (blocked on decorator metadata — D-005); a bundler
+(`tsup`/`unbuild`) for the dual build (two `tsc` invocations and a nine-line marker script do the
+same job with no new dependency).
+
+**Revisit:** when `apps/api` can be ESM, the CJS half of the build can be deleted. Same trigger as
+D-005.
+
+---
+
+## D-007 · The validation field map is published as `fields`, not `details`
+
+**Date:** 2026-08-02 · **Slice:** 3 · **Agent:** Claude Opus 5
+**Plan says:** Step 3.6 — "a validation failure returns `400` with a **`details`** object mapping
+field → message". `docs/API.md` said the same, and used the code `VALIDATION_ERROR`.
+
+**What we did instead:** the map is published as `error.fields`, and the code is `VALIDATION_FAILED`.
+`error.details` still exists and still carries anything else a thrower attaches; it is simply not
+where the field map goes.
+
+**Why:** the plan contradicts itself across two parts, and only one of the two readings works.
+`packages/sdk/src/client.ts` (Step 2.5, already built and shipped) reads `payload.error.fields` and
+nothing else to populate `ApiError.fields` — the value a form uses to put a message under the right
+input — and `ApiFailure` in `packages/types/src/api.ts` declares `fields?: Record<string, string>`.
+Publishing the map under `details` would have satisfied the sentence in Step 3.6 while leaving every
+form in the product blank: the request 400s correctly, the log looks right, and the user is told
+that "some of the details you entered need fixing" without ever being told which. Same class of
+silent mismatch as the `UNAUTHENTICATED` bug in Step 3.5, and invisible in exactly the same way.
+
+`VALIDATION_ERROR` was a straightforward error in `docs/API.md`: it is not a member of the
+`ApiErrorCode` union that both the SDK and the browser switch on. Corrected there rather than added
+to the union — one more code no one handles is not a fix.
+
+**Consequence:** none for the plan's intent, which is field-level messages a form can display. The
+key name changes and the doc now matches the code that has to read it. `docs/API.md` §"Error
+envelope" documents both keys and the difference between them.
+
+**Alternatives rejected:** emitting the map under *both* keys (two sources of truth for one fact,
+and the next reader has to discover which one is authoritative); changing the SDK to read `details`
+(it would mean rewriting shipped, tested client code to match a doc sentence rather than the type
+declaration next to it, and `details` is `unknown` — a form would have to validate its shape at
+every call site).
+
+**Revisit:** no. If anything, Step 3.7's `AppError` hierarchy should make `fields` a typed
+constructor argument so the key cannot be typed by hand at all.
+
+---
+
 *Add new entries above this line, newest first.*
