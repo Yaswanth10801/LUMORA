@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 
+import { RateLimitModule } from './common/guards/rate-limit.module'
 import { PrismaModule } from './infra/prisma/prisma.module'
 import { QueueModule } from './infra/queue/queue.module'
 import { RedisModule } from './infra/redis/redis.module'
@@ -22,13 +23,20 @@ import { HealthModule } from './modules/health/health.module'
  * (`QUEUE.EMAIL`), and importing it here would put a third-party HTTP call one
  * injection away from a request handler.
  *
- * ⚠️ `AuthModule` registers two `APP_GUARD` providers, so importing it protects
- * every route in every module listed here — including modules added later, and
- * including routes whose authors never think about authentication. Removing it
- * from this list silently opens the entire API; there is no test that could tell
- * you, because every request would simply start succeeding.
+ * ⚠️ `RateLimitModule` is imported after `AuthModule` intentionally. Nest runs
+ * `APP_GUARD` providers in registration order; `SupabaseAuthGuard` must populate
+ * `request.user` before `RateLimitGuard` selects a tier, otherwise every
+ * authenticated request falls back to the anonymous IP-based limit.
  */
 @Module({
-  imports: [PrismaModule, RedisModule, QueueModule, StorageModule, AuthModule, HealthModule],
+  imports: [
+    PrismaModule,
+    RedisModule,
+    QueueModule,
+    StorageModule,
+    AuthModule,
+    RateLimitModule,
+    HealthModule,
+  ],
 })
 export class AppModule {}

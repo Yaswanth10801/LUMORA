@@ -275,6 +275,32 @@ observable state. `undefined` is checked at one site and cannot be mistaken for 
 
 ---
 
+## D-011 · Rate limiting uses fixed windows, not sliding windows
+
+**Date:** 2026-08-06 · **Slice:** 3 · **Agent:** Claude Opus 5
+**Plan says:** Step 3.9 — "Redis-backed sliding window."
+
+**What we did instead:** fixed windows via `RedisClient.increment()` — a single atomic
+`INCR + EXPIRE NX` transaction that sets the window on the first request and counts against it.
+
+**Why:** `RedisClient` was designed and documented in Step 3.8 with the comment "The primitive
+Step 3.9's fixed windows are built from." A true sliding window requires sorted-set operations
+(`ZADD`, `ZREMRANGEBYSCORE`, `ZCARD`) which are not in the port. Adding them would widen
+`RedisClient` to serve a single caller (this step), increase the test surface, and add complexity
+to `RedisService` — for a difference that is imperceptible at these limits.
+
+**Practical consequence:** at a window boundary, a fixed window allows a worst-case burst of 2×
+the configured limit — a caller who exhausted the previous window then makes `limit` more requests
+in the first instant of the new one. At 30 req/min (anonymous) that is 60 requests in a sub-second
+burst, not sustained throughput. For the tiers defined (30–120 per minute, 5 per 15 minutes), this
+is acceptable. The auth-endpoint tier (5 per 15 min) is the most security-sensitive; even a 2×
+burst of 10 in 15 minutes is well within brute-force protection norms.
+
+**Revisit:** if Slice 4+ introduces a metered AI tier where burst matters, extend `RedisClient`
+with sorted-set primitives and migrate just that tier to a sliding window.
+
+---
+
 ## D-010 · Email colours live in `apps/api/src/infra/email/templates/palette.ts`, not `palette.css`
 
 **Date:** 2026-08-06 · **Slice:** 3 · **Agent:** Claude Opus 5

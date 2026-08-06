@@ -462,6 +462,13 @@ because `var(--token)` is not supported in email clients (Outlook uses Word; Gma
 
 ---
 
+#### ▶ STARTING — Slice 3 Step 3.9: rate limiting
+**At:** 2026-08-06 · **Why:** acceptance tests #9 and #10 require 429 responses with `Retry-After`.
+Five tiers: anon 30/min per IP; authenticated 120/min per user; AI 20/min per user; auth endpoints
+5/15 min per IP; uploads 20/hour per user.
+
+---
+
 #### ▶ STARTING — Slice 3 Step 3.8: infrastructure adapters
 **At:** 2026-08-06 · **Why:** Step 3.5 noted that user sync on first request costs one DB read per
 request. The fix needs a cache layer. The queue layer is needed by every feature slice (email,
