@@ -50,6 +50,16 @@ export type ApiErrorCode =
   | 'VALIDATION_FAILED'
   | 'CONFLICT'
   | 'RATE_LIMITED'
+  /**
+   * The caller's AI allowance for the period is spent.
+   *
+   * ⚠️ Deliberately not `RATE_LIMITED`, even though both are 429s. A rate limit
+   * clears in seconds and the remedy is to retry; an exhausted allowance clears
+   * when the period resets and the remedy is to upgrade or wait. Behind one code
+   * the browser could only tell them apart by parsing the message, which is what
+   * this union exists to stop.
+   */
+  | 'AI_BUDGET_EXCEEDED'
   | 'TIMEOUT'
   | 'NETWORK'
   | 'SERVER_ERROR'

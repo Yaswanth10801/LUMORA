@@ -28,7 +28,15 @@ export class ApiError extends Error {
   }
 }
 
-/** Maps an HTTP status to a code, for responses that are not a valid envelope. */
+/**
+ * Maps an HTTP status to a code, for responses that are not a valid envelope.
+ *
+ * ⚠️ A 429 becomes `RATE_LIMITED` and never `AI_BUDGET_EXCEEDED`. Both are 429s,
+ * and this function runs precisely when there is no body to tell them apart —
+ * so it returns the one whose advice ("try again in a moment") is harmless if
+ * wrong. Guessing the budget code would tell a user their allowance is gone on
+ * the strength of a malformed response.
+ */
 export function codeForStatus(status: number): ApiErrorCode {
   if (status === 401) return 'UNAUTHENTICATED'
   if (status === 403) return 'FORBIDDEN'
@@ -47,6 +55,11 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   VALIDATION_FAILED: 'Some of the details you entered need fixing.',
   CONFLICT: 'That change conflicts with something that already exists.',
   RATE_LIMITED: "You're going a little fast. Try again in a moment.",
+  /* ⚠️ Says nothing about *when* the allowance returns. This is the fallback
+     used when no response body arrived to carry the API's own message, and the
+     reset cadence is the AI slice's to define — a fallback that guessed
+     "next month" would be a promise made by the wrong layer. */
+  AI_BUDGET_EXCEEDED: "You've used all of your AI allowance for this period.",
   TIMEOUT: 'That took too long to respond. Please try again.',
   NETWORK: "We couldn't reach Lumora. Check your connection and try again.",
   SERVER_ERROR: 'Something went wrong on our side. Please try again.',

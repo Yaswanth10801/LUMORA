@@ -20,7 +20,7 @@
 
 import { type ArgumentMetadata, Injectable, type PipeTransform } from '@nestjs/common'
 
-import { ValidationFailedException } from '../errors/validation-failed.exception'
+import { ValidationError } from '../errors/app-error'
 
 /* ⚠️ `core.$ZodIssue`, not the `ZodIssue` alias also exported from `zod` — that
    alias is marked `@deprecated` in Zod 4 and typed-linting fails the build on
@@ -95,6 +95,6 @@ export class ZodValidationPipe implements PipeTransform {
 
     if (result.success) return result.data
 
-    throw new ValidationFailedException(fieldsFromIssues(result.error.issues))
+    throw new ValidationError(fieldsFromIssues(result.error.issues))
   }
 }

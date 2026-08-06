@@ -210,4 +210,69 @@ constructor argument so the key cannot be typed by hand at all.
 
 ---
 
+## D-008 · `AppError.code` is the `ApiErrorCode` union, not `string`
+
+**Date:** 2026-08-05 · **Slice:** 3 · **Agent:** Claude Opus 5
+**Plan says:** Step 3.7 — `readonly code: string, // 'ROADMAP_NOT_FOUND'`.
+
+**What we did instead:** `code: ApiErrorCode`, imported from `@lumora/types`. `'ROADMAP_NOT_FOUND'`
+is not a legal value and will not compile. A tenth member, `AI_BUDGET_EXCEEDED`, was added to that
+union so the planner's own `AiBudgetExceededError` had a code to carry. A `UnauthenticatedError`
+subclass was added, which the planner's list omits.
+
+**Why:** the plan asks for two things that turn out to be the same thing, and typing `code` as
+`string` breaks the second. Part 4.2 defines `ApiErrorCode` as the stable set the browser switches
+on; Step 3.7 then invents a free-form code space next to it. Free-form loses, twice over, and both
+losses had already happened in this repo before this step:
+
+- Step 3.5 shipped a filter that derived the code from the HTTP status phrase, producing
+  `UNAUTHORIZED` for a `401`. `packages/sdk/src/client.ts` refreshes an expired session only when
+  it reads `UNAUTHENTICATED`, so the refresh never fired. Found by reading the SDK; nothing failed.
+- Step 3.6 shipped a hand-typed code inside an exception body, where a typo would have been a
+  runtime mystery rather than a compile error.
+
+Both are the same bug with different spellings, and typing the field is what removes the class of
+them rather than the two instances. `AI_BUDGET_EXCEEDED` is not `RATE_LIMITED` for the reason in
+`docs/API.md`: same status, opposite advice.
+
+**Consequence:** a new error code is now a two-file change — the union, then a message in
+`packages/sdk/src/error.ts`, whose `Record<ApiErrorCode, string>` fails to compile until it has
+one. That is friction on purpose. A code the browser does not handle is not a feature.
+
+The filter changed with it: it no longer lets an exception name its own code in a response body,
+and it maps unmapped statuses into the union (`413`/`415`/`422`/`499` → `VALIDATION_FAILED`, every
+`5xx` → `SERVER_ERROR`) rather than emitting a status phrase.
+
+**Revisit:** no.
+
+---
+
+## D-009 · 5xx are reported through an `ErrorReporter` port; Sentry is not installed
+
+**Date:** 2026-08-05 · **Slice:** 3 · **Agent:** Claude Opus 5
+**Plan says:** Step 3.7 — the global filter "reports 5xx to Sentry".
+
+**What we did instead:** `apps/api/src/common/errors/error-reporter.ts` declares a two-member
+interface, and `HttpExceptionFilter` takes one optionally. No `@sentry/node` dependency, no DSN, no
+`Sentry.init`. Today nothing is passed, so 5xx go to the log alone.
+
+**Why:** B-001 — the owner has not created the Supabase project, and there is likewise no Sentry
+account or DSN. Installing the SDK now would mean shipping an integration that has never once been
+observed to deliver an event, wired into the one code path that must not fail. Sentry's Nest
+integration also installs global handlers and patches the HTTP layer, which is a large change to
+make blind.
+
+**Consequence:** the filter is unit-testable against a `vi.fn()` rather than against a network, and
+turning Sentry on later is one adapter class plus one constructor argument in `platform-globals.ts`
+— no change to the filter. Until then, the only record of a 5xx is the structured log line, which
+carries the same request id.
+
+⚠️ There is deliberately **no no-op default implementation**. A no-op object would make "reporting
+is not configured" and "reporting is configured and silently dropping everything" the same
+observable state. `undefined` is checked at one site and cannot be mistaken for a working reporter.
+
+**Revisit:** Slice 15, Step 15.4 (Monitoring and alerting), or whenever the owner supplies a DSN.
+
+---
+
 *Add new entries above this line, newest first.*

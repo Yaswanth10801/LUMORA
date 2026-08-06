@@ -1,5 +1,5 @@
 /**
- * Error envelope tests — planner.md Slice 3, Steps 3.2 and 3.5.
+ * Error envelope tests — planner.md Slice 3, Steps 3.2, 3.5, 3.6 and 3.7.
  *
  * ⚠️ The `UNAUTHENTICATED` case is the reason this file was written during Step
  * 3.5 rather than 3.2. `packages/sdk/src/client.ts` refreshes an expired session
@@ -8,6 +8,13 @@
  * `UNAUTHORIZED`, the refresh never fires, and every signed-in user is thrown
  * back to the sign-in page an hour after signing in. Nothing else in the system
  * notices; the failure is a support ticket, not a stack trace.
+ *
+ * ⚠️ Step 3.7 generalised that fix into a rule, and several expectations in this
+ * file changed with it: **every** code the filter emits is now a member of the
+ * `ApiErrorCode` union. It used to emit `INTERNAL_SERVER_ERROR`, `UNAUTHORIZED`
+ * and `HTTP_499`, none of which are in that union — while `client.ts` casts the
+ * body straight into it and reads the code without validating. Those strings
+ * reached the browser wearing a type they did not satisfy.
  */
 
 import {
@@ -20,12 +27,18 @@ import {
 } from '@nestjs/common'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { UnauthenticatedException } from '../errors/unauthenticated.exception'
-import { ValidationFailedException } from '../errors/validation-failed.exception'
+import {
+  AppError,
+  ExternalServiceError,
+  NotFoundError,
+  UnauthenticatedError,
+  ValidationError,
+} from '../errors/app-error'
 import { REQUEST_ID_HEADER } from '../middleware/request-id.middleware'
 
-import { HttpExceptionFilter } from './http-exception.filter'
+import { HttpExceptionFilter, apiCodeForStatus } from './http-exception.filter'
 
+import type { ErrorReporter } from '../errors/error-reporter'
 import type { ArgumentsHost } from '@nestjs/common'
 
 const REQUEST_ID = 'req-abc-123'
@@ -77,15 +90,15 @@ function makeHost(requestId: string | null = REQUEST_ID): {
   }
 }
 
-function envelopeFor(exception: unknown): Captured {
+function envelopeFor(exception: unknown, reporter?: ErrorReporter): Captured {
   const { host, captured } = makeHost()
-  new HttpExceptionFilter().catch(exception, host)
+  new HttpExceptionFilter(reporter).catch(exception, host)
   return captured
 }
 
 /* The filter logs every failure it formats, which is right in production and
    pure noise here — several of these tests throw on purpose. Captured rather
-   than silenced, because one test below is about what gets logged. */
+   than silenced, because some tests below are about what gets logged. */
 const logged = { error: vi.fn(), warn: vi.fn() }
 
 beforeEach(() => {
@@ -117,6 +130,50 @@ describe('HttpExceptionFilter', () => {
     ).toEqual(details)
   })
 
+  describe('an AppError', () => {
+    it('keeps the code it declared, rather than one derived from its status', () => {
+      const { status, body } = envelopeFor(new AppError('CONFLICT', 409, 'Already taken.'))
+
+      expect(status).toBe(HttpStatus.CONFLICT)
+      expect(body.error).toEqual({
+        code: 'CONFLICT',
+        message: 'Already taken.',
+        requestId: REQUEST_ID,
+      })
+    })
+
+    it('publishes its user message verbatim for a 4xx', () => {
+      expect(envelopeFor(new NotFoundError('roadmap')).body.error.message).toBe(
+        "We couldn't find that roadmap.",
+      )
+    })
+
+    it('forwards its details for a 4xx', () => {
+      const error = new AppError('CONFLICT', 409, 'Already taken.', { existingId: 'deck-1' })
+
+      expect(envelopeFor(error).body.error.details).toEqual({ existingId: 'deck-1' })
+    })
+
+    /* ⚠️ `ExternalServiceError` is the case worth keeping: it is the only 5xx in
+       the hierarchy, it carries the vendor's own error in `details`, and its
+       status is 502 rather than 500. An earlier version of this filter derived a
+       5xx code from the status phrase, which for 502 produced `BAD_GATEWAY` — not
+       a member of the union the browser switches on. */
+    it('is stripped to a generic 5xx when its status is a server error', () => {
+      const cause = new Error('invalid api key sk-abc123')
+      const { status, body } = envelopeFor(new ExternalServiceError('OpenAI', cause))
+
+      expect(status).toBe(HttpStatus.BAD_GATEWAY)
+      expect(body.error).toEqual({
+        code: 'SERVER_ERROR',
+        message: 'Something went wrong on our side. Please try again.',
+        requestId: REQUEST_ID,
+      })
+      expect(JSON.stringify(body)).not.toContain('sk-abc123')
+      expect(JSON.stringify(body)).not.toContain('OpenAI')
+    })
+  })
+
   /**
    * ⚠️ `fields`, and only `fields`. `packages/sdk/src/client.ts` reads
    * `payload.error.fields` to populate `ApiError.fields`, which is what puts a
@@ -127,7 +184,7 @@ describe('HttpExceptionFilter', () => {
    */
   describe('the field map on a validation failure', () => {
     it('is published under `fields`, where the SDK reads it', () => {
-      const { status, body } = envelopeFor(new ValidationFailedException({ name: 'must be text' }))
+      const { status, body } = envelopeFor(new ValidationError({ name: 'must be text' }))
 
       expect(status).toBe(HttpStatus.BAD_REQUEST)
       expect(body.error).toEqual({
@@ -142,9 +199,10 @@ describe('HttpExceptionFilter', () => {
       expect(envelopeFor(new NotFoundException('Gone.')).body.error).not.toHaveProperty('fields')
     })
 
-    /* An exception is not a place where types are enforced — `getResponse()`
-       returns `unknown`. A map whose values are not strings renders as
-       `[object Object]` under the input, which is worse than nothing. */
+    /* An exception thrown by a layer we do not own is not a place where types
+       are enforced — `getResponse()` returns `unknown`. A map whose values are
+       not strings renders as `[object Object]` under the input, which is worse
+       than nothing. */
     it.each([
       ['not an object', { fields: 'name is wrong' }],
       ['an array', { fields: ['name is wrong'] }],
@@ -171,23 +229,31 @@ describe('HttpExceptionFilter', () => {
   })
 
   describe('the code an exception is given', () => {
-    /* ⚠️ The bug this filter's `codeOf()` exists to prevent. Keep both of the
-       next two tests: the first proves the fix works, the second documents what
-       it is protecting against, so nobody deletes the override as redundant. */
-    it('is UNAUTHENTICATED for the exception the guards throw', () => {
-      const { status, body } = envelopeFor(new UnauthenticatedException())
+    it('is UNAUTHENTICATED for the error the guards throw', () => {
+      const { status, body } = envelopeFor(new UnauthenticatedError())
 
       expect(status).toBe(HttpStatus.UNAUTHORIZED)
       expect(body.error.code).toBe('UNAUTHENTICATED')
       expect(body.error.message).toBe('Your session has expired. Please sign in again.')
     })
 
-    it("is UNAUTHORIZED — the code the SDK ignores — for Nest's own 401", () => {
-      expect(envelopeFor(new UnauthorizedException()).body.error.code).toBe('UNAUTHORIZED')
+    /* ⚠️ Changed in Step 3.7, and the change is the point. This used to assert
+       `UNAUTHORIZED` — the status phrase, and a code the SDK ignores — which is
+       why `UnauthenticatedException` had to exist to override it. Now any 401
+       from any layer, including Nest's own, gets the code that triggers the
+       silent session refresh. The class of bug is gone rather than patched. */
+    it("is UNAUTHENTICATED even for Nest's own 401", () => {
+      expect(envelopeFor(new UnauthorizedException()).body.error.code).toBe('UNAUTHENTICATED')
     })
 
-    it('falls back to the status number when the status has no standard phrase', () => {
-      expect(envelopeFor(new HttpException('Closed.', 499)).body.error.code).toBe('HTTP_499')
+    /* ⚠️ Never a status phrase, and never `HTTP_499`. Anything the browser
+       receives has to be a member of `ApiErrorCode`, and for a 4xx with no
+       dedicated code the true statement is "something about the request needs
+       fixing" — not "we broke". */
+    it('collapses an unmapped 4xx onto VALIDATION_FAILED', () => {
+      expect(envelopeFor(new HttpException('Closed.', 499)).body.error.code).toBe(
+        'VALIDATION_FAILED',
+      )
     })
   })
 
@@ -197,7 +263,7 @@ describe('HttpExceptionFilter', () => {
 
       expect(status).toBe(HttpStatus.INTERNAL_SERVER_ERROR)
       expect(body.error).toEqual({
-        code: 'INTERNAL_SERVER_ERROR',
+        code: 'SERVER_ERROR',
         message: 'Something went wrong on our side. Please try again.',
         requestId: REQUEST_ID,
       })
@@ -207,12 +273,13 @@ describe('HttpExceptionFilter', () => {
     /* ⚠️ A 5xx never names its own code, even when it carries one. The code is
        public; an internal one describes our internals. */
     it('ignores a code the exception tried to name for itself', () => {
-      const exception = new HttpException(
-        { code: 'PRISMA_P2024_POOL_TIMEOUT', message: 'Timed out fetching a connection' },
+      const exception = new AppError(
+        'CONFLICT',
         HttpStatus.INTERNAL_SERVER_ERROR,
+        'Timed out fetching a connection',
       )
 
-      expect(envelopeFor(exception).body.error.code).toBe('INTERNAL_SERVER_ERROR')
+      expect(envelopeFor(exception).body.error.code).toBe('SERVER_ERROR')
     })
 
     it('logs the stack rather than returning it', () => {
@@ -220,7 +287,7 @@ describe('HttpExceptionFilter', () => {
       const { body } = envelopeFor(error)
 
       expect(logged.error).toHaveBeenCalledWith(
-        expect.stringContaining('500 INTERNAL_SERVER_ERROR'),
+        expect.stringContaining('500 SERVER_ERROR'),
         error.stack,
       )
       expect(JSON.stringify(body)).not.toContain('on fire')
@@ -234,6 +301,69 @@ describe('HttpExceptionFilter', () => {
     })
   })
 
+  describe('reporting to the error reporter', () => {
+    it('reports a 5xx, with the request id the response carries', () => {
+      const reporter = { report: vi.fn() }
+      const error = new Error('the database is on fire')
+
+      envelopeFor(error, reporter)
+
+      expect(reporter.report).toHaveBeenCalledWith(error, {
+        requestId: REQUEST_ID,
+        method: 'GET',
+        url: 'GET /api/v1/auth/me',
+        status: HttpStatus.INTERNAL_SERVER_ERROR,
+        code: 'SERVER_ERROR',
+      })
+    })
+
+    /* ⚠️ A 4xx is the caller being told they got something wrong. Reporting it
+       would fill the tracker with other people's typos and bury the 5xx that
+       matter — the signal this seam exists to carry. */
+    it('does not report a 4xx', () => {
+      const reporter = { report: vi.fn() }
+
+      envelopeFor(new NotFoundError('roadmap'), reporter)
+
+      expect(reporter.report).not.toHaveBeenCalled()
+    })
+
+    it('reports the original exception, not the sanitised envelope', () => {
+      const reporter = { report: vi.fn() }
+      const cause = new Error('invalid api key sk-abc123')
+      const error = new ExternalServiceError('OpenAI', cause)
+
+      envelopeFor(error, reporter)
+
+      expect(reporter.report).toHaveBeenCalledWith(error, expect.anything())
+    })
+
+    /* ⚠️ The filter is the handler of last resort. An exception raised in here
+       escapes to Express's default handler, which answers with an HTML error
+       page — so a reporting outage would break the API contract for every 5xx at
+       once. The report is optional; the response is not. */
+    it('still returns the envelope when the reporter throws', () => {
+      const reporter = {
+        report: () => {
+          throw new Error('sentry is down')
+        },
+      }
+
+      const { status, body } = envelopeFor(new Error('the database is on fire'), reporter)
+
+      expect(status).toBe(HttpStatus.INTERNAL_SERVER_ERROR)
+      expect(body.error.code).toBe('SERVER_ERROR')
+      expect(logged.error).toHaveBeenCalledWith(
+        expect.stringContaining('error reporter failed'),
+        expect.stringContaining('sentry is down'),
+      )
+    })
+
+    it('formats a 5xx normally when no reporter was given', () => {
+      expect(envelopeFor(new Error('boom')).body.error.code).toBe('SERVER_ERROR')
+    })
+  })
+
   /* `requestId` middleware runs before everything, so this should be impossible
      — but the filter also catches failures from layers that ran before it, and a
      crash inside the error handler is the worst place to have one. */
@@ -243,5 +373,43 @@ describe('HttpExceptionFilter', () => {
     new HttpExceptionFilter().catch(new NotFoundException('Gone.'), host)
 
     expect(captured.body.error.requestId).toBe('unknown')
+  })
+})
+
+/**
+ * ⚠️ Every value this returns must be a member of `ApiErrorCode`, and it mirrors
+ * `codeForStatus()` in `packages/sdk/src/error.ts` — the fallback the browser uses
+ * when a response has no readable envelope. The two disagreeing would mean the
+ * same 404 is `NOT_FOUND` when the body parses and something else when it does not.
+ */
+describe('apiCodeForStatus', () => {
+  it.each([
+    [HttpStatus.UNAUTHORIZED, 'UNAUTHENTICATED'],
+    [HttpStatus.FORBIDDEN, 'FORBIDDEN'],
+    [HttpStatus.NOT_FOUND, 'NOT_FOUND'],
+    [HttpStatus.REQUEST_TIMEOUT, 'TIMEOUT'],
+    [HttpStatus.CONFLICT, 'CONFLICT'],
+    [HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED'],
+  ])('%d → %s', (status, code) => {
+    expect(apiCodeForStatus(status)).toBe(code)
+  })
+
+  it.each([
+    [HttpStatus.BAD_REQUEST],
+    [HttpStatus.PAYLOAD_TOO_LARGE],
+    [HttpStatus.UNSUPPORTED_MEDIA_TYPE],
+    [HttpStatus.UNPROCESSABLE_ENTITY],
+    [499],
+  ])('%d → VALIDATION_FAILED, because the fault is in the request', (status) => {
+    expect(apiCodeForStatus(status)).toBe('VALIDATION_FAILED')
+  })
+
+  it.each([
+    [HttpStatus.INTERNAL_SERVER_ERROR],
+    [HttpStatus.BAD_GATEWAY],
+    [HttpStatus.SERVICE_UNAVAILABLE],
+    [HttpStatus.GATEWAY_TIMEOUT],
+  ])('%d → SERVER_ERROR, never the status phrase', (status) => {
+    expect(apiCodeForStatus(status)).toBe('SERVER_ERROR')
   })
 })

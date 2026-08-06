@@ -13,7 +13,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator'
-import { UnauthenticatedException } from '../../common/errors/unauthenticated.exception'
+import { UnauthenticatedError } from '../../common/errors/app-error'
 import { AuditService } from '../audit/audit.service'
 
 import { AuthService } from './auth.service'
@@ -56,7 +56,7 @@ export class SupabaseAuthGuard implements CanActivate {
        like; logging each one buries the rejections that mean something and hands
        anyone with a `curl` loop a way to flood the log. `LoggingInterceptor`
        still records the request and its 401. */
-    if (token === null) throw new UnauthenticatedException()
+    if (token === null) throw new UnauthenticatedError()
 
     let identity
     try {
@@ -68,7 +68,7 @@ export class SupabaseAuthGuard implements CanActivate {
          the channel. */
       if (cause instanceof InvalidTokenError) {
         this.logger.warn(`Rejected ${request.method} ${request.originalUrl} — ${cause.message}`)
-        throw new UnauthenticatedException()
+        throw new UnauthenticatedError()
       }
       throw cause
     }
@@ -80,7 +80,7 @@ export class SupabaseAuthGuard implements CanActivate {
          rejection. The account is gone; saying "this account was deleted" to
          whoever holds the token tells them the account existed. */
       this.logger.warn(`Rejected a token for deleted account ${identity.id}`)
-      throw new UnauthenticatedException()
+      throw new UnauthenticatedError()
     }
 
     request.user = result.user

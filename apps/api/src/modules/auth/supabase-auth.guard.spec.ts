@@ -16,7 +16,7 @@ import { Reflector } from '@nestjs/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Public } from '../../common/decorators/public.decorator'
-import { UnauthenticatedException } from '../../common/errors/unauthenticated.exception'
+import { UnauthenticatedError } from '../../common/errors/app-error'
 
 import { SupabaseAuthGuard } from './supabase-auth.guard'
 import { InvalidTokenError } from './supabase-token.service'
@@ -123,7 +123,7 @@ describe('SupabaseAuthGuard', () => {
       const { guard } = makeGuard()
       const context = makeContext(route.guarded, makeRequest())
 
-      await expect(guard.canActivate(context)).rejects.toBeInstanceOf(UnauthenticatedException)
+      await expect(guard.canActivate(context)).rejects.toBeInstanceOf(UnauthenticatedError)
     })
   })
 
@@ -137,7 +137,7 @@ describe('SupabaseAuthGuard', () => {
       const { guard, verify } = makeGuard()
       const context = makeContext(route.guarded, makeRequest(header))
 
-      await expect(guard.canActivate(context)).rejects.toBeInstanceOf(UnauthenticatedException)
+      await expect(guard.canActivate(context)).rejects.toBeInstanceOf(UnauthenticatedError)
       expect(verify).not.toHaveBeenCalled()
     })
 
@@ -167,7 +167,7 @@ describe('SupabaseAuthGuard', () => {
       })
       const context = makeContext(route.guarded, makeRequest(`Bearer ${TOKEN}`))
 
-      await expect(guard.canActivate(context)).rejects.toBeInstanceOf(UnauthenticatedException)
+      await expect(guard.canActivate(context)).rejects.toBeInstanceOf(UnauthenticatedError)
     })
 
     /* ⚠️ Anything that is not an `InvalidTokenError` is a fault in *our* code —
@@ -193,7 +193,7 @@ describe('SupabaseAuthGuard', () => {
     const request = makeRequest(`Bearer ${TOKEN}`)
 
     await expect(guard.canActivate(makeContext(route.guarded, request))).rejects.toBeInstanceOf(
-      UnauthenticatedException,
+      UnauthenticatedError,
     )
     expect(request.user).toBeUndefined()
   })

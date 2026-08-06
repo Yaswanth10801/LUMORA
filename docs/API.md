@@ -56,6 +56,41 @@ neither `fields` nor `details`, even when the exception carried them.
 
 ---
 
+## Error codes
+
+This table is the whole list. `error.code` is **always** one of these ten values — it is the
+`ApiErrorCode` union in `packages/types/src/api.ts`, and both the API's exception filter and the
+SDK's fallback are typed against it. There is no `HTTP_499`, no `INTERNAL_SERVER_ERROR`, and no
+status phrase; a status with no dedicated code below is mapped onto one of these.
+
+| Code | Status | What happened | What the browser should do |
+|---|---|---|---|
+| `UNAUTHENTICATED` | `401` | No session, or it expired | Refresh the token once, retry, then sign in |
+| `FORBIDDEN` | `403` | Signed in, but not allowed | Show the message; do not retry |
+| `NOT_FOUND` | `404` | No such thing, or none you may see | Show an empty state |
+| `VALIDATION_FAILED` | `400` | The request was wrong | Read `fields`, put each message under its input |
+| `CONFLICT` | `409` | Collides with something that exists | Show the message; the user must change something |
+| `RATE_LIMITED` | `429` | Too many requests, too fast | Toast, and retry after `Retry-After` |
+| `AI_BUDGET_EXCEEDED` | `429` | The period's AI allowance is spent | Offer an upgrade. **Do not retry** |
+| `TIMEOUT` | `408` | Took too long | Offer a retry |
+| `NETWORK` | — | The request never reached us | Client-only; the API never emits this |
+| `SERVER_ERROR` | `5xx` | Our bug | Generic apology + `requestId`. Reported to Sentry |
+
+⚠️ `RATE_LIMITED` and `AI_BUDGET_EXCEEDED` are both `429` and are deliberately **not** the same
+code. One clears in seconds and the remedy is to wait; the other clears when the billing period
+resets and the remedy is to upgrade. Behind a single code the browser could only tell them apart by
+parsing the message, which is the exact thing this union exists to prevent.
+
+⚠️ Every `5xx` reports `SERVER_ERROR`, whatever the status. A `502` from a failing vendor does not
+report `BAD_GATEWAY` — that would be a code no client handles, and it names a dependency of ours to
+someone who has no business knowing our topology.
+
+The API raises these by throwing an `AppError` subclass (`apps/api/src/common/errors/app-error.ts`),
+where `code` is union-typed. A code that is not in the table above is a compile error at the throw
+site, not a surprise in the browser.
+
+---
+
 ## Authentication
 
 Every endpoint requires a valid JWT unless explicitly marked `@Public()`.

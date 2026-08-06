@@ -16,18 +16,18 @@
 
 ## CURRENT STATE
 
-**Last updated:** 2026-08-05 by Claude (Opus 5)
-**Current slice:** Slice 3 — Backend Platform. **Steps 3.1–3.6 done, 3.7–3.13 to go.** Slice 2 is
+**Last updated:** 2026-08-06 by Claude (Opus 5)
+**Current slice:** Slice 3 — Backend Platform. **Steps 3.1–3.7 done, 3.8–3.13 to go.** Slice 2 is
 closed (⚠️ done with known issues — 11/14 acceptance tests pass, 1 partial, 2 deferred).
 **Status:** 🔨 IN PROGRESS
-**Branch:** `slice/03-backend-platform` — Steps 3.2–3.5 are committed (4 commits). ⚠️ **Step 3.6 is
-uncommitted.** The working tree also carries unrelated `apps/web` styling changes (`LandingPage.tsx`,
-`app.css`, `dashboard.css`, `layouts.css`) that are **not** from Step 3.6 — check whose they are
-before committing. Slice 2 was built on Slice 1's branch rather than its own. There is still no
-remote to push to (B-001), so no PR exists for any slice; untangling that needs the owner's GitHub
-repo first.
+**Branch:** `slice/03-backend-platform` — Steps 3.2–3.7 are committed (6 commits). ⚠️ The working
+tree carries unrelated `apps/web` changes (`main.tsx`, `LandingPage.tsx`, three CSS files, an
+untracked `ScrollVideoBackground.tsx` and an `.mp4`) that belong to **no** committed step — they
+have been deliberately left out of two commits now. Check whose they are before committing. Slice 2
+was built on Slice 1's branch rather than its own. There is still no remote to push to (B-001), so
+no PR exists for any slice; untangling that needs the owner's GitHub repo first.
 **Claimed by:** Claude (Opus 5)
-**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **287 tests** (118 `@lumora/api` · 95
+**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **333 tests** (164 `@lumora/api` · 95
 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens`,
 `ui:contrast` 42/42.
 **Acceptance (Slice 3):** #3 passes (the API names a missing env var and refuses to start). **#8
@@ -40,9 +40,11 @@ Steps 3.7+.
 secrets, and two commands to apply the waiting migration. Supabase project exists, MCP connected,
 project ref `ybimrervmmajsbclxbxy`, public schema still empty.
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** commit Step 3.6, then Step 3.7 — the `AppError` hierarchy. D-007 closes with the
-concrete ask: make `fields` a typed constructor argument so the key cannot be hand-typed at a call
-site.
+**Next action:** Step 3.8 — infrastructure adapters (`redis/` + typed `CacheService`, `storage/`
+with signed URLs, `queue/` BullMQ registry, `email/` Resend wrapper). ⚠️ Each of these wraps a
+service the owner has not provisioned (B-001), so expect the same shape as D-009: build the port
+and the adapter, test against a double, and do not claim an integration that has never been
+observed to work.
 ⚠️ `@lumora/types` is now a **built** package (D-006): relative imports inside it need a `.js`
 extension, it must be built before it can be imported, and anything exported from it can reach the
 browser bundle — adding a dependency there is no longer free.
@@ -311,6 +313,115 @@ these cheaply — that is the point of logging them.*
 ---
 
 ### 2026-07-30 · Claude (Opus 5) · Slice 3 — backend platform
+
+#### ✅ REPORT — Slice 3 Step 3.7: error handling
+
+**Finished:** 2026-08-06 · **Commit:** see `feat(api): typed error hierarchy` · **Tests:** API
+118 → **164** (+46); monorepo **333** green.
+
+**What was built**
+
+| File | What it is |
+|---|---|
+| `common/errors/app-error.ts` | `AppError` + 8 subclasses. `code` is `ApiErrorCode`, not `string` |
+| `common/errors/app-error.spec.ts` | 22 tests, mostly holding *class → code → status* triples together |
+| `common/errors/error-reporter.ts` | The Sentry seam: a 2-member interface, no SDK, no DSN |
+| `common/filters/http-exception.filter.ts` | Rewritten — recognises `AppError`, maps statuses into the union, reports 5xx |
+| `common/filters/http-exception.filter.spec.ts` | 42 tests (was 24) |
+| `packages/types/src/api.ts` | `AI_BUDGET_EXCEEDED` added to `ApiErrorCode` |
+| `packages/sdk/src/error.ts` | Its message, plus why `codeForStatus` cannot return it |
+
+Deleted: `unauthenticated.exception.ts` and `validation-failed.exception.ts`. Both file headers
+said Step 3.7 would replace them, and it did — the pipe and the auth guard now throw
+`ValidationError` / `UnauthenticatedError`.
+
+**The finding that made this step worth more than a refactor.** The filter was emitting
+`INTERNAL_SERVER_ERROR`, `UNAUTHORIZED` and `HTTP_499`. None of those is a member of `ApiErrorCode`
+— while `packages/sdk/src/client.ts` reads `payload.error.code` **verbatim** into a field typed
+`ApiErrorCode`, with no validation. So those strings were arriving in the browser wearing a type
+they did not satisfy, and any exhaustive `switch` on them matched nothing at all. Nothing failed;
+nothing could. It was found by reading the SDK, which is now the third time in this slice that a
+cross-package contract broke silently and was caught only by reading the far side (see Steps 3.5
+and 3.6). The fix is the type, not the three strings: `apiCodeForStatus()` cannot return a
+non-member, and an exception can no longer name its own code in a response body.
+
+⚠️ A consequence worth knowing: **Nest's own `UnauthorizedException` now triggers the SDK's silent
+session refresh**, because any 401 from any layer maps to `UNAUTHENTICATED`. That was previously
+only true for the one exception class we wrote.
+
+**A leak caught before it shipped.** `UnauthenticatedError` was first written taking a `details`
+argument, like its siblings. The filter forwards `details` to the caller on any 4xx — that is its
+documented job — so the rejection reason ("no such user", "bad signature", "deleted account")
+would have travelled straight to whoever was probing, undoing the single-shared-message design that
+exists to stop account enumeration. The parameter is gone entirely rather than documented as
+dangerous; `UnauthenticatedError.length === 0` is asserted so it cannot come back. The guard logs
+the reason instead.
+
+**Problems hit**
+
+1. `@typescript-eslint/no-unsafe-enum-comparison` rejected the `switch (status)` over `HttpStatus`
+   cases — correctly, since the input is an arbitrary `number` and `499` is not an enum member at
+   all. Replaced with a `Map<number, ApiErrorCode>` keyed by `HttpStatus` members, so the values
+   stay named. Two widened constants (`CLIENT_ERROR_FLOOR`, `SERVER_ERROR_FLOOR`) cover the range
+   comparisons.
+2. Migrating the pipe's tests broke them with `rejection.getStatus is not a function` —
+   `ValidationError` is a plain `Error`, not an `HttpException`. That is the point of the step, so
+   the tests now read the typed `httpStatus` / `code` / `fields` fields instead of unpacking a
+   response body. Strictly better assertions.
+3. Lint failed on four spec-file `@Module`/DTO fixtures via `no-extraneous-class`. Exempted
+   `src/**/*.spec.ts` alongside the existing `*.module.ts` exemption rather than adding filler
+   instance members that would make each fixture less like the thing it stands in for.
+
+**Deviations logged:** **D-008** (`code` is the union, not `string` — the planner's
+`'ROADMAP_NOT_FOUND'` example will not compile; `UnauthenticatedError` added, which the planner's
+subclass list omits) and **D-009** (5xx go through an `ErrorReporter` port; `@sentry/node` is not
+installed, because B-001 means there is no DSN and shipping an unobserved integration into the one
+path that must not fail is worse than shipping the seam). `docs/API.md` gained a complete
+error-code table — all ten codes, their statuses, and what the browser should do with each.
+
+**Next agent should** know that Step 3.7 leaves one thing deliberately undone: nothing is passed to
+`new HttpExceptionFilter()` in `platform-globals.ts`, so 5xx reach the log and nowhere else. That is
+D-009, not an oversight. Also: the stray `apps/web` styling changes in the working tree are still
+uncommitted and still not mine — `main.tsx`, `LandingPage.tsx`, three CSS files, a new
+`ScrollVideoBackground.tsx` and an `.mp4`. They have survived two commits now by being deliberately
+left out of both.
+
+---
+
+#### ▶ STARTING — Slice 3 Step 3.7: error handling
+
+**At:** 2026-08-05 · **Why:** every error code in the API is currently either derived from an HTTP
+status phrase or hand-typed into an exception's response body. Two of those hand-typed strings
+(`UNAUTHENTICATED`, `VALIDATION_FAILED`) exist *only* because the derived version was wrong, and both
+were found by reading the SDK rather than by anything failing. There is no type connecting a thrown
+error to the `ApiErrorCode` union the browser switches on, so the next mismatch is silent too.
+
+**Scope** (planner Step 3.7): the `AppError` base class — `code`, `httpStatus`, `userMessage`,
+`details` — plus `NotFoundError`, `ForbiddenError`, `ValidationError`, `ConflictError`,
+`RateLimitError`, `ExternalServiceError`, `AiBudgetExceededError`. The filter logs the full error
+server-side with the request id, returns only the safe shape, and reports 5xx to Sentry.
+
+**Two decisions taken with the owner before starting:**
+
+1. **`AI_BUDGET_EXCEEDED` is added to the `ApiErrorCode` union.** `AiBudgetExceededError` had no code
+   to map onto. Reusing `RATE_LIMITED` would have left the browser unable to tell "slow down, retry
+   shortly" from "you are out of allowance until the month resets" — two different remedies behind
+   one code, distinguishable only by parsing the message, which is the exact thing the union exists
+   to prevent.
+2. **Sentry gets a seam, not the SDK.** The filter will call a small `ErrorReporter` port for every
+   5xx, defaulting to a no-op. B-001 means there is no DSN to prove a real client against, and a
+   port is fully unit-testable now — a test can assert that a 5xx was reported and a 4xx was not.
+   Slice 15 swaps in the real Sentry client behind the same interface.
+
+**Also in scope, because Step 3.7 is where they were always going to land:** `UnauthenticatedError`
+(the planner's list omits a 401, but the union has `UNAUTHENTICATED` and the interim
+`UnauthenticatedException` exists precisely to supply it), and `fields` as a **typed** constructor
+argument on `ValidationError` — the close-out D-007 asks for, so the key cannot be hand-typed at a
+call site. Both interim exceptions get deleted; their own file headers say Step 3.7 replaces them.
+
+**Acceptance:** no Slice 3 acceptance test targets this step directly. The regression bar is that
+#8 still passes and the 401-refresh path still works, both now through the hierarchy rather than
+around it.
 
 #### ✅ REPORT — Slice 3 Step 3.6: validation
 

@@ -13,7 +13,7 @@ import { HttpStatus } from '@nestjs/common'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
-import { ValidationFailedException } from '../errors/validation-failed.exception'
+import { ValidationError } from '../errors/app-error'
 
 import { ROOT_FIELD, ZodValidationPipe, fieldPathOf, fieldsFromIssues } from './zod-validation.pipe'
 
@@ -44,11 +44,11 @@ function valid(): Record<string, unknown> {
 }
 
 /** The exception the pipe throws, narrowed — `expect().toThrow` cannot read it. */
-function rejectionFor(value: unknown): ValidationFailedException {
+function rejectionFor(value: unknown): ValidationError {
   try {
     pipe.transform(value, bodyOf(BodyDto))
   } catch (error) {
-    if (error instanceof ValidationFailedException) return error
+    if (error instanceof ValidationError) return error
     throw error
   }
 
@@ -92,11 +92,15 @@ describe('ZodValidationPipe', () => {
   })
 
   describe('when the value does not parse', () => {
+    /* ⚠️ Read off typed properties rather than out of a response body. Step 3.7
+       moved this onto `AppError`, so the status and the code are declared fields
+       the compiler checks against `ApiErrorCode` — not strings assembled into an
+       `HttpException` payload where a typo was a runtime mystery. */
     it('throws a 400 whose code is the one the browser switches on', () => {
       const rejection = rejectionFor({ ...valid(), name: 12345 })
 
-      expect(rejection.getStatus()).toBe(HttpStatus.BAD_REQUEST)
-      expect(rejection.getResponse()).toMatchObject({ code: 'VALIDATION_FAILED' })
+      expect(rejection.httpStatus).toBe(HttpStatus.BAD_REQUEST)
+      expect(rejection.code).toBe('VALIDATION_FAILED')
     })
 
     it('names the exact field that was wrong', () => {
