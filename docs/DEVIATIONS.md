@@ -275,4 +275,32 @@ observable state. `undefined` is checked at one site and cannot be mistaken for 
 
 ---
 
+## D-010 · Email colours live in `apps/api/src/infra/email/templates/palette.ts`, not `palette.css`
+
+**Date:** 2026-08-06 · **Slice:** 3 · **Agent:** Claude Opus 5
+**Plan says:** Part 12.3 Rule A — colour literals live only in `packages/ui/src/tokens/palette.css`.
+`check-tokens.mjs` explicitly lists `apps/api/src` in its scan scope on the stated assumption that
+"emails and PDFs will carry brand colours eventually, and they must come from tokens too."
+
+**What we did instead:** the five email palette colours live in
+`apps/api/src/infra/email/templates/palette.ts`. The `ALLOWED_FILES` set in `check-tokens.mjs` was
+extended to include that file, so the build still fails the moment a colour appears anywhere else in
+the API package.
+
+**Why:** `var(--text-primary)` does not survive an email client. Outlook renders through Microsoft
+Word, which does not implement CSS custom properties at all. Gmail strips `<style>` blocks in several
+contexts, so a `var()` reference silently degrades to no colour — not a fallback value. Email HTML
+requires every colour to be a literal value inlined on every element. The rule's intent (one file,
+changed once) is preserved in the form the medium actually supports.
+
+**Consequence:** a palette swap is two files instead of one — `palette.css` and
+`apps/api/src/infra/email/templates/palette.ts`. The comment in the second file names both and
+explains the relationship. Keeping them in sync is manual; nothing enforces it, because there is no
+build step that can (the app values are CSS custom properties resolved in a browser; the email values
+are strings already serialised into an HTML document that was sent).
+
+**Revisit:** no. The constraint is the email client ecosystem, not a tooling choice.
+
+---
+
 *Add new entries above this line, newest first.*

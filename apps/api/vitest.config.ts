@@ -16,8 +16,15 @@ export default defineConfig({
     swc.vite({
       module: { type: 'es6' },
       jsc: {
-        parser: { syntax: 'typescript', decorators: true },
-        transform: { legacyDecorator: true, decoratorMetadata: true },
+        /* `tsx` is on because the email templates are `.tsx`. Left off, swc
+           parses `<Html>` as a type assertion and the failure surfaces as a
+           syntax error pointing at the wrong token. */
+        parser: { syntax: 'typescript', tsx: true, decorators: true },
+        transform: {
+          legacyDecorator: true,
+          decoratorMetadata: true,
+          react: { runtime: 'automatic' },
+        },
       },
     }),
   ],

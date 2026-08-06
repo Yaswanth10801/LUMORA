@@ -18,6 +18,17 @@ allowBuilds:
   # is worth not having.
   '@swc/core': false
   esbuild: true
+  # Arrives transitively under BullMQ (Step 3.8). Its `install` script runs
+  # `node-gyp-build-optional-packages`, which either links a prebuilt binary from
+  # an optional platform package or falls back to compiling with node-gyp — so
+  # allowing it means a C++ toolchain is on the critical path of every install
+  # and every CI run, on every platform.
+  #
+  # It buys nothing we need. `msgpackr` uses this addon only to speed up string
+  # extraction while unpacking, and degrades to pure JS without it. What we pack
+  # through it are BullMQ job payloads: small JSON objects, a handful per second,
+  # not a hot loop.
+  msgpackr-extract: false
   # A *preinstall* that does one thing: exits with a readable message if the Node
   # version is too old for the CLI. Cheap, and a better failure than the obscure
   # syntax error you would otherwise get.

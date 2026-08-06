@@ -34,7 +34,10 @@ const SCAN_DIRS = [
   'apps/api/src',
 ]
 
-const ALLOWED_FILES = new Set(['packages/ui/src/tokens/palette.css'])
+const ALLOWED_FILES = new Set([
+  'packages/ui/src/tokens/palette.css',
+  'apps/api/src/infra/email/templates/palette.ts',
+])
 
 const EXTENSIONS = new Set(['.ts', '.tsx', '.css', '.scss', '.html', '.svg'])
 

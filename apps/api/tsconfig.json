@@ -15,6 +15,19 @@
     "moduleResolution": "Node16",
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
+    /* ⚠️ There is React in this server, and it renders no pages. It exists only
+       for the email templates under `src/infra/email/templates/`, which are
+       rendered to an HTML string at send time and never mounted. Email HTML has
+       to survive Outlook's Word rendering engine — nested tables, inline styles,
+       no flexbox — and React Email's primitives encode those rules so we do not
+       rediscover them one broken client at a time.
+
+       `react-jsx` rather than `react`, so the templates need no `import React`
+       and tsc emits `require("react/jsx-runtime")`, which resolves under
+       CommonJS. `lib` gains DOM because React's types reference DOM elements;
+       nothing here touches a real DOM, and there is none at runtime. */
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM"],
     "noEmit": true,
     "types": ["node"],
     /* Nest injects into properties it declares but does not assign in the

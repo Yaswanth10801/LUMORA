@@ -17,17 +17,17 @@
 ## CURRENT STATE
 
 **Last updated:** 2026-08-06 by Claude (Opus 5)
-**Current slice:** Slice 3 — Backend Platform. **Steps 3.1–3.7 done, 3.8–3.13 to go.** Slice 2 is
+**Current slice:** Slice 3 — Backend Platform. **Steps 3.1–3.8 done, 3.9–3.13 to go.** Slice 2 is
 closed (⚠️ done with known issues — 11/14 acceptance tests pass, 1 partial, 2 deferred).
 **Status:** 🔨 IN PROGRESS
-**Branch:** `slice/03-backend-platform` — Steps 3.2–3.7 are committed (6 commits). ⚠️ The working
+**Branch:** `slice/03-backend-platform` — Steps 3.2–3.8 are committed (7 commits). ⚠️ The working
 tree carries unrelated `apps/web` changes (`main.tsx`, `LandingPage.tsx`, three CSS files, an
 untracked `ScrollVideoBackground.tsx` and an `.mp4`) that belong to **no** committed step — they
-have been deliberately left out of two commits now. Check whose they are before committing. Slice 2
+have been deliberately left out of three commits now. Check whose they are before committing. Slice 2
 was built on Slice 1's branch rather than its own. There is still no remote to push to (B-001), so
 no PR exists for any slice; untangling that needs the owner's GitHub repo first.
 **Claimed by:** Claude (Opus 5)
-**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **333 tests** (164 `@lumora/api` · 95
+**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **425 tests** (256 `@lumora/api` · 95
 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens`,
 `ui:contrast` 42/42.
 **Acceptance (Slice 3):** #3 passes (the API names a missing env var and refuses to start). **#8
@@ -35,20 +35,14 @@ passes** — a bad field value returns 400 naming the exact field, proven over r
 real pipe and filter. #2 and #6 are written and proven against a throwaway local Postgres, but
 **not** against Supabase — see B-001. #13 and #14 (deleted account cannot sign back in; deletion
 clears PII) are proven at the unit level against doubles, not yet against a database. The rest need
-Steps 3.7+.
+Steps 3.9+.
 **Blockers:** 1 — B-001. Now the only thing standing between the code and a working backend: seven
 secrets, and two commands to apply the waiting migration. Supabase project exists, MCP connected,
 project ref `ybimrervmmajsbclxbxy`, public schema still empty.
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** Step 3.8 — infrastructure adapters (`redis/` + typed `CacheService`, `storage/`
-with signed URLs, `queue/` BullMQ registry, `email/` Resend wrapper). ⚠️ Each of these wraps a
-service the owner has not provisioned (B-001), so expect the same shape as D-009: build the port
-and the adapter, test against a double, and do not claim an integration that has never been
-observed to work.
-⚠️ `@lumora/types` is now a **built** package (D-006): relative imports inside it need a `.js`
-extension, it must be built before it can be imported, and anything exported from it can reach the
-browser bundle — adding a dependency there is no longer free.
-⚠️ Slice 1's Storybook visual acceptance is still pending owner verification.
+**Next action:** Step 3.9 — Redis-backed sliding-window rate limiting: five tiers (anon 30/min per
+IP; authenticated 120/min per user; AI 20/min per user; auth endpoints 5 per 15 min per IP; uploads
+20/hour per user), `429` with `Retry-After`, tested against `CacheService` double.
 
 ---
 
@@ -388,7 +382,96 @@ left out of both.
 
 ---
 
-#### ▶ STARTING — Slice 3 Step 3.7: error handling
+#### ✅ REPORT — Slice 3 Step 3.8: infrastructure adapters
+
+**Done at:** 2026-08-06 · **Outcome:** four infrastructure subsystems built, tested, and wired into
+`AppModule`. **92 new tests** (18 cache · 26 storage · 19 queue · 29 email), all passing. Zero
+integration tests — nothing here has been observed talking to a real Redis, Supabase Storage, BullMQ
+broker, or Resend account; that changes when B-001 is resolved.
+
+**Files added**
+| Path | What |
+|---|---|
+| `src/infra/redis/redis.client.ts` | `RedisClient` port + `REDIS_CLIENT` symbol |
+| `src/infra/redis/redis.service.ts` | ioredis 6 adapter with lazy connect, namespace, `increment()` transaction |
+| `src/infra/redis/cache.service.ts` | `CacheService` with stampede guard + `wrap()` |
+| `src/infra/redis/redis.module.ts` | `@Global`, `useExisting` so one ioredis connection |
+| `src/infra/redis/cache.service.spec.ts` | 18 tests, `FakeRedis` double |
+| `src/infra/storage/storage.service.ts` | Supabase Storage via plain `fetch`; signed upload/download URLs |
+| `src/infra/storage/storage.module.ts` | Not `@Global` — a grep question |
+| `src/infra/storage/storage.service.spec.ts` | 26 tests, `vi.stubGlobal('fetch', …)` |
+| `src/infra/queue/job-registry.ts` | Zod schemas, `JOB_DEFAULTS`, `parseJobPayload` |
+| `src/infra/queue/queue.service.ts` | BullMQ `Queue` wrapper — loud on failure, quiet on `depth()` |
+| `src/infra/queue/queue.module.ts` | `@Global` — cross-cutting like cache |
+| `src/infra/queue/queue.service.spec.ts` | 19 tests, `vi.mock('bullmq', …)` |
+| `src/infra/email/email.sender.ts` | `EmailSender` port + `EMAIL_SENDER` symbol |
+| `src/infra/email/email.service.ts` | Resend adapter — lazy client, body-error detection, no-recipient-in-log |
+| `src/infra/email/email.module.ts` | Not `@Global` — "who can send email?" is a grep question |
+| `src/infra/email/templates/palette.ts` | Email colour palette — the one home for email literals (D-010) |
+| `src/infra/email/templates/layout.tsx` | Shared email shell — preview, brand, footer, conditional unsubscribe |
+| `src/infra/email/templates/index.tsx` | Four templates: welcome, verify-email, reset-password, weekly-report |
+| `src/infra/email/email.service.spec.ts` | 29 tests — templates rendered for real, Resend mocked |
+
+**Files changed**
+- `src/app.module.ts` — added `RedisModule`, `QueueModule`, `StorageModule`
+- `apps/api/package.json` — added `ioredis 6.0.0`, `bullmq 6.0.8`, `resend 6.18.1`, `react 19.2.4`,
+  `react-dom 19.2.4`, `@react-email/components 1.0.12`, `@react-email/render 2.1.0`; dev: `@types/react 19.2.4`, `@types/react-dom 19.2.4`
+- `apps/api/tsconfig.json` — added `"jsx": "react-jsx"`, `"lib": ["ES2022", "DOM"]`
+- `apps/api/vitest.config.ts` — swc parser to `tsx`, `react: { runtime: 'automatic' }`
+- `scripts/check-tokens.mjs` — email palette file added to `ALLOWED_FILES`
+- `pnpm-workspace.yaml` — `msgpackr-extract: false` (C++ native not needed; degrades to pure JS)
+
+**Key design decisions**
+- **`QueueService` is loud, `CacheService` is quiet.** A cache miss costs a query; a dropped enqueue
+  costs the work itself — an email never sent, a document never embedded — with no other record it
+  was ever requested. The asymmetry is deliberate and commented.
+- **`RedisService` keyed with `lumora:${nodeEnv}:` by hand, not ioredis `keyPrefix`.** `keyPrefix`
+  does not rewrite a `SCAN MATCH` pattern, but returned keys carry the prefix — so scanning then
+  deleting through the same client would double-prefix and delete nothing.
+- **`StorageRequest` narrower than `RequestInit`.** `RequestInit['headers']` allows `Headers` and
+  `string[][]`; both spread to nothing useful, so spreading them to merge the service-role key would
+  silently produce a 401. The narrower interface makes the only working form the only compilable one.
+- **Original filename discarded, not sanitised.** `objectPathFor` replaces it with `userId/uuid.ext`.
+  A sanitiser has to enumerate every traversal variant; a UUID cannot express any of them.
+- **React in the API, for email only.** `@react-email/components` ships a CJS `require` export so
+  the ESM blocker I expected was not real. React lives in `src/infra/email/templates/` and never
+  mounts.
+- **`pnpm-workspace.yaml` msgpackr-extract.** BullMQ's transport layer pulls in msgpackr, whose
+  `install` script runs `node-gyp-build-optional-packages` (a C++ toolchain on the critical-path of
+  every install). msgpackr degrades to pure JS without it; BullMQ payloads are small JSON objects,
+  not a hot loop. Rejected.
+
+**Problems hit**
+1. `storage.service.spec.ts` used a dynamic `import()` to stub `getEnv`, which doesn't resolve under
+   `moduleResolution: Node16`. Replaced with the same `process.env + loadEnv()` pattern every other
+   spec uses.
+2. `@types/react` was missing, causing tsc to complain about implicit `any` on `react` and
+   `react/jsx-runtime`. Fixed by adding `@types/react@19.2.4` and `@types/react-dom@19.2.4`.
+3. Token-guard caught email palette literals. Fixed by extracting them to
+   `templates/palette.ts` — email's own single home — and extending `ALLOWED_FILES` in
+   `check-tokens.mjs`. Recorded as D-010.
+4. `@typescript-eslint/no-misused-spread` on `...init.headers` in `storage.service.ts`. Fixed with
+   the `StorageRequest` interface (see above).
+5. One email test assertion (`toContain('token=abc')` for the welcome email) was wrong — the welcome
+   URL has no token. Fixed by asserting `href="${url}"` appears in the HTML and the full URL in text.
+
+**Deviations logged:** **D-010** — email colours in `templates/palette.ts` rather than `palette.css`
+because `var(--token)` is not supported in email clients (Outlook uses Word; Gmail strips `<style>`).
+
+**Build:** ✅ `pnpm check` — 9/9 turbo tasks, **425 tests** (256 api · 95 ui · 36 web · 20 types · 18 sdk), `ui:tokens` and `ui:contrast` 42/42 passing.
+
+---
+
+#### ▶ STARTING — Slice 3 Step 3.8: infrastructure adapters
+**At:** 2026-08-06 · **Why:** Step 3.5 noted that user sync on first request costs one DB read per
+request. The fix needs a cache layer. The queue layer is needed by every feature slice (email,
+embeddings, analytics, reports) and its registry must exist before any consumer can enqueue work.
+Supabase Storage signed URLs are needed by Step 3.5's `deleteAccount` (avatar removal) and the
+future Slice 5 upload flow.
+
+---
+
+
 
 **At:** 2026-08-05 · **Why:** every error code in the API is currently either derived from an HTTP
 status phrase or hand-typed into an exception's response body. Two of those hand-typed strings
