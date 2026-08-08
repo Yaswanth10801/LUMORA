@@ -1,8 +1,8 @@
 # API Conventions
 
 **Base URL:** `/api/v1`
-Endpoints are documented interactively at `/api/docs` (development only) from Slice 3 onward.
-This file covers the conventions that apply to *every* endpoint.
+
+Interactive documentation auto-generated from decorators and Zod schemas is served at `/api/docs` in development (Step 3.13). This file covers the conventions that apply to *every* endpoint.
 
 ---
 
