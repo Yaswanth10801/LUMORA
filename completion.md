@@ -17,32 +17,29 @@
 ## CURRENT STATE
 
 **Last updated:** 2026-08-06 by Claude (Opus 5)
-**Current slice:** Slice 3 — Backend Platform. **Steps 3.1–3.8 done, 3.9–3.13 to go.** Slice 2 is
+**Current slice:** Slice 3 — Backend Platform. **Steps 3.1–3.10 done, 3.11–3.13 to go.** Slice 2 is
 closed (⚠️ done with known issues — 11/14 acceptance tests pass, 1 partial, 2 deferred).
 **Status:** 🔨 IN PROGRESS
-**Branch:** `slice/03-backend-platform` — Steps 3.2–3.8 are committed (7 commits). ⚠️ The working
+**Branch:** `slice/03-backend-platform` — Steps 3.2–3.10 are committed (8 commits). ⚠️ The working
 tree carries unrelated `apps/web` changes (`main.tsx`, `LandingPage.tsx`, three CSS files, an
 untracked `ScrollVideoBackground.tsx` and an `.mp4`) that belong to **no** committed step — they
-have been deliberately left out of three commits now. Check whose they are before committing. Slice 2
-was built on Slice 1's branch rather than its own. There is still no remote to push to (B-001), so
-no PR exists for any slice; untangling that needs the owner's GitHub repo first.
+have been deliberately left out of every commit. Check whose they are before committing. There is
+still no remote to push to (B-001), so no PR exists for any slice.
 **Claimed by:** Claude (Opus 5)
-**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **425 tests** (256 `@lumora/api` · 95
+**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **470 tests** (301 `@lumora/api` · 95
 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens`,
 `ui:contrast` 42/42.
 **Acceptance (Slice 3):** #3 passes (the API names a missing env var and refuses to start). **#8
-passes** — a bad field value returns 400 naming the exact field, proven over real HTTP against the
-real pipe and filter. #2 and #6 are written and proven against a throwaway local Postgres, but
-**not** against Supabase — see B-001. #13 and #14 (deleted account cannot sign back in; deletion
-clears PII) are proven at the unit level against doubles, not yet against a database. The rest need
-Steps 3.9+.
-**Blockers:** 1 — B-001. Now the only thing standing between the code and a working backend: seven
-secrets, and two commands to apply the waiting migration. Supabase project exists, MCP connected,
-project ref `ybimrervmmajsbclxbxy`, public schema still empty.
+passes** — a bad field value returns 400 naming the exact field. #2 and #6 are proven against a
+throwaway local Postgres but **not** against Supabase — see B-001. #13 and #14 are proven at the
+unit level against doubles, not yet against a database. The rest need Steps 3.11+.
+**Blockers:** 1 — B-001. Supabase project exists, MCP connected, project ref `ybimrervmmajsbclxbxy`,
+public schema still empty.
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** Step 3.9 — Redis-backed sliding-window rate limiting: five tiers (anon 30/min per
-IP; authenticated 120/min per user; AI 20/min per user; auth endpoints 5 per 15 min per IP; uploads
-20/hour per user), `429` with `Retry-After`, tested against `CacheService` double.
+**Next action:** Step 3.11 — `GET /health`, `/health/ready`, `/health/deep` (admin only) + Pino
+structured JSON logging (`requestId`, `userId`, `method`, `path`, `status`, `durationMs`). Never
+log passwords, tokens, PII bodies, or AI prompt contents at info level. Every request gets an
+`X-Request-Id` that appears in logs, error responses, and Sentry.
 
 ---
 
@@ -459,6 +456,89 @@ broker, or Resend account; that changes when B-001 is resolved.
 because `var(--token)` is not supported in email clients (Outlook uses Word; Gmail strips `<style>`).
 
 **Build:** ✅ `pnpm check` — 9/9 turbo tasks, **425 tests** (256 api · 95 ui · 36 web · 20 types · 18 sdk), `ui:tokens` and `ui:contrast` 42/42 passing.
+
+---
+
+#### ▶ STARTING — Slice 3 Step 3.10: background jobs
+**At:** 2026-08-06 · **Why:** Jobs run in a separate process from the API (`pnpm dev:worker`); a
+slow embedding job must never block a user's request. Five queues already named in Step 3.8's
+job-registry: transcript, embedding, analytics, email, report. Standards per planner: idempotent,
+max 3 attempts, exponential backoff, failures land on dead-letter, every job logs start/finish/duration.
+
+---
+
+#### ✅ REPORT — Slice 3 Step 3.10: background jobs ·
+**Tests:** API 288 → **301** (+13); monorepo **470** green.
+
+**What was built**
+
+| File | What |
+|---|---|
+| `workers/worker-runner.ts` | `WorkerRunner` class — spawns one `Worker` per queue, attaches error listener, exposes `start()`/`stop()` |
+| `workers/worker.ts` | Standalone process entry point — loads env, boots runner, handles SIGTERM/SIGINT drain |
+| `workers/worker-runner.spec.ts` | 13 tests — spawning, connection factory, error listener, processor logging, stop/close |
+| `apps/api/package.json` | `"dev:worker": "tsx watch src/workers/worker.ts"` added |
+
+**Design decisions**
+
+- **Separate process, not a NestJS module.** `worker.ts` does NOT call `NestFactory.create`; it
+  constructs `WorkerRunner` directly. A Worker that dies cannot take the API with it, and the
+  process can be scaled independently.
+- **`ConnectionFactory` per-worker.** BullMQ Workers use blocking Redis commands and must not share
+  a connection instance. Each `Worker` construction calls the factory for its own connection options.
+- **Stub processors now, real handlers per slice.** Each queue's processor logs start/attempt/finish
+  and returns. The todo comment names the target slice so it is easy to grep for later.
+- **`process.once` not `process.on` for signals.** The first signal drains; a second kill (user
+  losing patience) sends the process down immediately.
+
+---
+
+#### ▶ STARTING — Slice 3 Step 3.9: rate limiting
+
+**Done at:** 2026-08-06 · **Commit:** `feat(api): Redis-backed rate limiting with five tiers` ·
+**Tests:** API 256 → **288** (+32); monorepo **457** green.
+
+**What was built**
+
+| File | What |
+|---|---|
+| `common/guards/rate-limit.decorator.ts` | `@RateLimit('none'|'ai'|'auth'|'upload')` via `SetMetadata` |
+| `common/guards/rate-limit.service.ts` | Counting logic: `increment()` + fail-open on null; `TIER_CONFIG` |
+| `common/guards/rate-limit.guard.ts` | `APP_GUARD`; tier selection; `Retry-After` header before throw |
+| `common/guards/rate-limit.module.ts` | Wiring; imported after `AuthModule` so `request.user` is set |
+| `common/guards/rate-limit.service.spec.ts` | 18 tests, `FakeRedisClient` double |
+| `common/guards/rate-limit.guard.spec.ts` | 14 tests; real `Reflector` + real decorator metadata |
+
+**Tier table (as built)**
+
+| Tier | Limit | Window | Identifier |
+|---|---|---|---|
+| `anonymous` | 30 req | 60 s | client IP |
+| `authenticated` | 120 req | 60 s | user id |
+| `ai` | 20 req | 60 s | user id (IP fallback) |
+| `auth` | 5 req | 900 s (15 min) | client IP |
+| `upload` | 20 req | 3600 s (1 h) | user id (IP fallback) |
+
+**Design decisions**
+
+- **Fail-open on Redis outage.** When `increment()` returns `null` the guard allows the request and
+  logs a warning. The alternative (fail closed) turns a Redis incident into a total API outage —
+  the same reasoning behind `CacheService`.
+- **Guard order is load-bearing.** `RateLimitModule` is imported after `AuthModule` in `AppModule`
+  so `SupabaseAuthGuard` populates `request.user` first; otherwise every authenticated request
+  falls back to the anonymous IP limit.
+- **`Retry-After` is set before throwing.** Express preserves headers set before `res.status().json()`
+  is called in the filter; `main.ts` already exposed the header in the CORS config.
+
+**Deviation recorded:** **D-011** — fixed windows, not sliding windows. `RedisClient` was built for
+fixed windows (`increment()` docs said "fixed-window counting"); a true sliding window would need
+sorted-set ops not in the port. Worst-case burst is 2× at a window boundary, acceptable at these
+limits. If a metered AI tier in Slice 4+ needs sliding semantics, extend the port then.
+
+**Problem hit**
+`it.each<[RateLimitTier]>([['anonymous'], ...])('...', async ([tier]) => ...)` — destructuring the
+first argument as an array made `tier = 'a'` (first char of the string), so
+`TIER_CONFIG[tier]` was `undefined`. Fixed by changing `([tier])` to `(tier)`.
 
 ---
 
@@ -1768,3 +1848,8 @@ touched.
 ---
 
 *End of log. Newest entries go directly beneath the `## 📝 SESSION LOG` heading above.*
+
+#### ▶ STARTING — Slice 3 Step 3.11: health endpoints + structured logging
+**At:** 2026-08-06 · **Why:** load balancers need `/health/ready` before routing traffic; operators
+need structured JSON logs (requestId, userId, method, path, status, durationMs) to query in a log
+pipeline. `/health/deep` (admin-only) adds queue depths for on-call inspection.

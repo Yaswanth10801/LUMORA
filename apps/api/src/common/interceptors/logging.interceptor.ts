@@ -1,14 +1,17 @@
 /**
- * One log line per request — planner.md Slice 3, Step 3.2 item 6.
+ * One structured JSON log line per request — planner.md Slice 3, Step 3.11.
  *
- * ⚠️ Minimal by design. Step 3.11 replaces Nest's logger with Pino and emits
- * structured JSON (`requestId`, `userId`, `method`, `path`, `status`,
- * `durationMs`) instead of the human-readable line below. `userId` is absent
- * until Step 3.5 attaches the authenticated user to the request — it is left out
- * rather than logged as a placeholder, so nothing here has to be un-learned.
+ * Fields: `level`, `ts` (epoch ms), `requestId`, `userId` (omitted when absent),
+ * `method`, `path`, `status`, `durationMs`.
  *
- * ⚠️ Never widen this to log request bodies. They carry passwords, tokens, and
- * PII, and this interceptor sees every request.
+ * ⚠️ Never widen this to log request bodies, query strings, or response payloads.
+ * They carry passwords, tokens, and PII, and this interceptor sees every request.
+ * `path` is used instead of `originalUrl` precisely because `originalUrl` carries
+ * the query string, which may contain tokens or PII.
+ *
+ * ⚠️ Written directly to `process.stdout` as newline-delimited JSON, not through
+ * Nest's `Logger`, because Nest prepends a timestamp+context prefix that turns
+ * the value into a non-parseable string for any JSON log pipeline.
  */
 
 import {
@@ -17,21 +20,19 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
-  Logger,
   type NestInterceptor,
 } from '@nestjs/common'
 import { type Observable, tap } from 'rxjs'
 
 import { currentRequestId } from '../middleware/request-id.middleware'
 
+import type { AuthenticatedRequest } from '../authenticated-request'
 import type { Request, Response } from 'express'
 
 const NANOSECONDS_PER_MILLISECOND = 1e6
 
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {
-  private readonly logger = new Logger('HTTP')
-
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     /* Queue jobs (Step 3.10) pass through interceptors too and have no request
        to describe. */
@@ -44,11 +45,27 @@ export class LoggingInterceptor implements NestInterceptor {
 
     const write = (status: number): void => {
       const elapsedNs = Number(process.hrtime.bigint() - startedAt)
-      const durationMs = (elapsedNs / NANOSECONDS_PER_MILLISECOND).toFixed(1)
+      const durationMs = parseFloat((elapsedNs / NANOSECONDS_PER_MILLISECOND).toFixed(1))
 
-      this.logger.log(
-        `${currentRequestId(request)} ${request.method} ${request.originalUrl} ${String(status)} ${durationMs}ms`,
-      )
+      const userId = (request as AuthenticatedRequest).user?.id
+
+      /* Build the record without undefined fields: a JSON serialiser that
+         includes `"userId":undefined` (as `null`) would log nulls on every
+         unauthenticated request, making absence and absence-with-logged-null
+         indistinguishable in a query. */
+      const record: Record<string, unknown> = {
+        level: 'info',
+        ts: Date.now(),
+        requestId: currentRequestId(request),
+        method: request.method,
+        path: request.path,
+        status,
+        durationMs,
+      }
+
+      if (userId !== undefined) record.userId = userId
+
+      process.stdout.write(JSON.stringify(record) + '\n')
     }
 
     return next.handle().pipe(
