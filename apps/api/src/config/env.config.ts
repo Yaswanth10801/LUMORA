@@ -81,7 +81,15 @@ export const envSchema = z
        names the missing variable". */
     OPENROUTER_API_KEY: required('OPENROUTER_API_KEY'),
     AI_MONTHLY_BUDGET_USD: z.coerce.number().positive().default(100),
-    OPENAI_API_KEY: z.string().optional(), // Slice 7 — embeddings
+    AI_PROVIDER: z.enum(['mock', 'openai', 'anthropic']).default('mock'),
+    AI_FALLBACK_PROVIDER: z.enum(['mock', 'openai', 'anthropic']).optional(),
+    AI_DEFAULT_CHAT_MODEL: z.string().min(1).default('gpt-4o-mini'),
+    AI_DEFAULT_EMBEDDING_MODEL: z.string().min(1).default('text-embedding-3-small'),
+    AI_CACHE_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+    AI_DEBUG_LOG_BODIES: z.coerce.boolean().default(false),
+    AI_MONTHLY_TOKEN_QUOTA: z.coerce.number().int().positive().default(250_000),
+    OPENAI_API_KEY: z.string().optional(),
+    ANTHROPIC_API_KEY: z.string().optional(),
 
     /* ── Redis ── */
     REDIS_URL: required('REDIS_URL').startsWith(
