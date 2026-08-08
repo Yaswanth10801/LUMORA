@@ -12,7 +12,9 @@ export function SimplePage({ title }: { title: string }) {
   )
 }
 
-const shellPages = {
+import type { LucideIcon } from 'lucide-react'
+
+const shellPages: Record<string, { title: string; description: string; icon: LucideIcon }> = {
   '/learn': {
     title: 'Your learning paths',
     description: 'Your personalised roadmaps will appear here.',
@@ -38,6 +40,9 @@ const shellPages = {
 /** A route that exists and explains itself — never a broken page (Step 2.2). */
 export function ShellPage({ path }: { path: keyof typeof shellPages }) {
   const page = shellPages[path]
+  if (page === undefined) {
+    return <SimplePage title="Page not found" />
+  }
   return (
     <EmptyState
       icon={page.icon}

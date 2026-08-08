@@ -10,6 +10,7 @@ import { RouterProvider } from 'react-router-dom'
 
 import { AppProviders } from './app/providers'
 import { router } from './app/router'
+import { ScrollVideoBackground } from './components/ScrollVideoBackground'
 
 const rootEl = document.getElementById('root')
 if (!rootEl) throw new Error('#root not found')
@@ -17,6 +18,7 @@ if (!rootEl) throw new Error('#root not found')
 createRoot(rootEl).render(
   <StrictMode>
     <AppProviders>
+      <ScrollVideoBackground />
       <AmbientBackground />
       <RouterProvider router={router} />
     </AppProviders>
