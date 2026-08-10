@@ -31,6 +31,9 @@
   object-fit: cover;
   opacity: 0.58;
   filter: saturate(1.12) contrast(1.08);
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  will-change: transform;
 }
 
 .scroll-video-bg__wash {
