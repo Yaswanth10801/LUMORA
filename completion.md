@@ -17,14 +17,15 @@
 ## CURRENT STATE
 
 **Last updated:** 2026-08-10 by Antigravity
-**Current slice:** Slice 4 — AI Infrastructure. **Slice 4 fully verified & completed.** Slices 0, 1, 2, 3 & Part 12 complete.
-**Status:** ✅ SLICE 4 COMPLETE
-**Branch:** `slice/04-ai-infrastructure`
+**Current slice:** Slice 5 — Curriculum Engine ⭐ (🔨 in progress). Slices 0, 1, 2, 3, 4 & Part 12 complete.
+**Status:** 🔨 SLICE 5 IN PROGRESS
+**Branch:** `slice/05-curriculum-engine`
+**Claimed by:** Antigravity
 **Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **498 tests** (349 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
-**Acceptance (Slice 4):** 12/12 passed / addressed.
+**Acceptance (Slice 5):** 0/14
 **Blockers:** 1 — B-001. Supabase project credentials / OpenRouter API key in `.env`.
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** Slice 5 — Curriculum Engine ⭐.
+**Next action:** Execute Slice 5 Steps 5.1–5.8.
 
 ---
 
@@ -142,7 +143,7 @@ one keystroke away from.
 | 2 | Website Foundation | ⚠️ | 6/7⁴ | 11/14 (1 partial, 2 deferred⁵) | Codex + Claude | 2026-07-30 |
 | 3 | Backend Platform | ✅ | 6/7⁴ | 15/15 | Claude | 2026-08-09 |
 | 4 | AI Infrastructure | ✅ | 7/7 | 12/12 | Antigravity | 2026-08-10 |
-| 5 | Curriculum Engine ⭐ | ⬜ | 0/7 | 0/15 | — | — |
+| 5 | Curriculum Engine ⭐ | 🔨 | 0/7 | 0/14 | Antigravity | — |
 | 6 | Content Intelligence | ⬜ | 0/7 | 0/14 | — | — |
 | 7 | Knowledge Engine (RAG) | ⬜ | 0/7 | 0/14 | — | — |
 | 8 | AI Tutor ⭐ | ⬜ | 0/7 | 0/18 | — | — |
@@ -287,7 +288,12 @@ these cheaply — that is the point of logging them.*
 
 ---
 
-### 2026-08-10 · Antigravity · Slice 4 — AI Infrastructure
+### 2026-08-10 · Antigravity · Slice 5 — Curriculum Engine ⭐
+
+#### ▶ STARTING — Slice 5: Curriculum Engine ⭐
+**At:** 2026-08-10 · **Why:** Build Lumora's core differentiator: skill graph, human-verified templates, AI personalisation engine, roadmap generation, progress tracking, adaptation engine, and frontend roadmap views.
+
+---
 
 #### ✅ REPORT — Slice 4: AI Infrastructure
 
