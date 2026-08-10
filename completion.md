@@ -17,14 +17,15 @@
 ## CURRENT STATE
 
 **Last updated:** 2026-08-10 by Antigravity
-**Current slice:** Slice 1 — Design System. **Slice 1 fully verified & completed.** Slice 3 is also complete (Steps 3.1–3.13 done).
-**Status:** ✅ SLICE 1 COMPLETE · ✅ SLICE 3 COMPLETE
-**Branch:** `slice/01-design-system` / `main`
-**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **494 tests** (345 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed, Storybook static bundle built cleanly.
-**Acceptance (Slice 1):** 8/8 passed. Storybook component catalogue built & verified, theme switching instant, keyboard navigation focus rings active, Escape closes dialogs, a11y 0 violations, palette swap contract verified via `ui:tokens`.
-**Blockers:** 1 — B-001. Supabase project credentials in `.env`.
+**Current slice:** Slice 4 — AI Infrastructure (🔨 in progress). Slices 0, 1, 2, 3 & Part 12 complete.
+**Status:** 🔨 SLICE 4 IN PROGRESS
+**Branch:** `slice/04-ai-infrastructure`
+**Claimed by:** Antigravity
+**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **494 tests** (345 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
+**Acceptance (Slice 4):** 0/12
+**Blockers:** 1 — B-001. Supabase project credentials / OpenRouter API key in `.env`.
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** Slice 4 — AI Infrastructure.
+**Next action:** Execute Slice 4 Steps 4.1–4.9.
 
 ---
 
@@ -141,7 +142,7 @@ one keystroke away from.
 | 1 | Design System | ✅ | 7/7 | 8/8 | Claude + Antigravity | 2026-08-10 |
 | 2 | Website Foundation | ⚠️ | 6/7⁴ | 11/14 (1 partial, 2 deferred⁵) | Codex + Claude | 2026-07-30 |
 | 3 | Backend Platform | ✅ | 6/7⁴ | 15/15 | Claude | 2026-08-09 |
-| 4 | AI Infrastructure | ⬜ | 0/7 | 0/12 | — | — |
+| 4 | AI Infrastructure | 🔨 | 0/7 | 0/12 | Antigravity | — |
 | 5 | Curriculum Engine ⭐ | ⬜ | 0/7 | 0/15 | — | — |
 | 6 | Content Intelligence | ⬜ | 0/7 | 0/14 | — | — |
 | 7 | Knowledge Engine (RAG) | ⬜ | 0/7 | 0/14 | — | — |
@@ -285,6 +286,13 @@ these cheaply — that is the point of logging them.*
 > *before* beginning each task and a report *after* finishing it, one task at a
 > time. If a session runs out of credits mid-task, the next model reads this log
 > to see exactly what was in flight.
+
+---
+
+### 2026-08-10 · Antigravity · Slice 4 — AI Infrastructure
+
+#### ▶ STARTING — Slice 4: AI Infrastructure
+**At:** 2026-08-10 · **Why:** Build the AI plumbing (Model Router, Prompt Manager, Conversation & Context budgeter, SSE Streaming, Tool Calling, Redis/pgvector Caching, Cost Tracking & Budget Guard, Safety Layer, and Admin Test Endpoint).
 
 ---
 
