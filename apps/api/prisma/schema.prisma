@@ -56,6 +56,8 @@ model User {
 
   settings  UserSettings?
   auditLogs AuditLog[]
+  aiUsageRecords AiUsageRecord[]
+  aiVectors AiVector[]
 
   /// ⚠️ No `@@index([email])`, though planner Part 5.3 lists one. `@unique`
   /// already creates a btree on `email`; a second one indexes nothing new and
@@ -192,4 +194,63 @@ model FeatureFlag {
   updatedAt DateTime @updatedAt
 
   @@index([enabled])
+}
+
+// ─── AI INFRASTRUCTURE ───────────────────────────────────────────────────────
+
+model AiUsageRecord {
+  id String @id @default(uuid()) @db.Uuid
+
+  userId String? @db.Uuid
+  tenantId String
+
+  provider String
+  model String
+  templateId String?
+  templateVersion Int?
+
+  inputTokens Int
+  outputTokens Int
+  totalTokens Int
+  costUsd Decimal @db.Decimal(10, 6)
+
+  cacheStatus AiCacheStatus @default(MISS)
+  latencyMs Int
+  retryCount Int @default(0)
+
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([userId, createdAt])
+  @@index([provider, model, createdAt])
+}
+
+enum AiCacheStatus {
+  HIT
+  MISS
+  BYPASS
+}
+
+model AiVector {
+  id String @id @default(uuid()) @db.Uuid
+
+  tenantId String
+  namespace String
+  externalId String
+  userId String? @db.Uuid
+
+  model String
+  dimensions Int
+  embedding Json
+  metadata Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, namespace, externalId])
+  @@index([tenantId, namespace, updatedAt])
 }

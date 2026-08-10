@@ -60,6 +60,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
      reset cadence is the AI slice's to define — a fallback that guessed
      "next month" would be a promise made by the wrong layer. */
   AI_BUDGET_EXCEEDED: "You've used all of your AI allowance for this period.",
+  AI_UNAVAILABLE: 'The tutor is briefly unavailable — try again in a moment.',
   TIMEOUT: 'That took too long to respond. Please try again.',
   NETWORK: "We couldn't reach Lumora. Check your connection and try again.",
   SERVER_ERROR: 'Something went wrong on our side. Please try again.',

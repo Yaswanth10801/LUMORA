@@ -60,6 +60,7 @@ export type ApiErrorCode =
    * this union exists to stop.
    */
   | 'AI_BUDGET_EXCEEDED'
+  | 'AI_UNAVAILABLE'
   | 'TIMEOUT'
   | 'NETWORK'
   | 'SERVER_ERROR'

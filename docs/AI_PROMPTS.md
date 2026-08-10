@@ -6,9 +6,6 @@ to the AI's behaviour **without reading code**.
 Prompts live in `apps/api/src/modules/ai/prompts/`, one file each. They are versioned; the
 version is stored on every message so we can tell which prompt produced which answer.
 
-> **Status:** empty until Slice 4 (AI Infrastructure). This file is created in Slice 0 so there
-> is one obvious home for prompts from the very first one written.
-
 ---
 
 ## How to read this file
@@ -22,13 +19,14 @@ version is stored on every message so we can tell which prompt produced which an
 
 ---
 
-## Prompts
-
-*None yet. Slice 4 adds the first.*
+## Active Prompts (Slice 4)
 
 | Task | Model | What it does | Version |
 |---|---|---|---|
-| — | — | — | — |
+| `tutor.explain` | Claude Sonnet 5 | Explains a concept matched to learner level with context citations | 1 |
+| `util.title` | Claude Haiku 4.5 | Generates a short 3-6 word title for a conversation | 1 |
+| `util.classify` | Claude Haiku 4.5 | Categorises user messages into intent buckets | 1 |
+| `util.extract` | Claude Haiku 4.5 | Pulls core technical concepts out of text | 1 |
 
 ---
 
@@ -36,14 +34,10 @@ version is stored on every message so we can tell which prompt produced which an
 
 | Task | Slice | Purpose |
 |---|---|---|
-| `util.title` | 4 | Name a conversation from its first message |
-| `util.classify` | 4 | Sort input into a category |
-| `util.extract` | 4 | Pull structured data out of text |
 | `curriculum.personalize` | 5 | Adapt a verified curriculum to one learner |
 | `curriculum.adapt` | 5 | Re-adapt a roadmap as evidence arrives |
 | `content.rank` | 6 | Judge whether a video actually teaches this skill |
 | `content.summarize` | 6 | Summarise a resource |
-| `tutor.explain` | 8 | Answer a learner's question from retrieved material |
 | `tutor.socratic` | 8 | Guide with questions instead of answers |
 | `tutor.hint` | 8 | Graduated hints on an exercise |
 | `quiz.generate` | 8 | Write quiz questions from a transcript |

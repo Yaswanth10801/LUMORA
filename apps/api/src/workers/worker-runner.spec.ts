@@ -63,8 +63,8 @@ vi.mock('bullmq', () => ({
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function makeJob(id = 'job-1', attemptsMade = 0): Job {
-  return { id, attemptsMade, data: {} } as unknown as Job
+function makeJob(id = 'job-1', attemptsMade = 0, data: unknown = {}): Job {
+  return { id, attemptsMade, data } as unknown as Job
 }
 
 function makeRunner(): WorkerRunner {
@@ -168,7 +168,12 @@ describe('WorkerRunner', () => {
       runner.start()
       const w = spawned.find((x) => x.name === QUEUE.EMBEDDING)!
 
-      await w.processor(makeJob('j-2', 1))
+      await w.processor(
+        makeJob('j-2', 1, {
+          documentId: 'c0ffee00-0000-4000-8000-000000000002',
+          reason: 'created',
+        }),
+      )
 
       expect(logSpy).toHaveBeenCalledWith(expect.stringMatching(/job=j-2.*finished in \d+ms/))
     })
@@ -200,6 +205,14 @@ describe('WorkerRunner', () => {
       const w = spawned[0]!
 
       await expect(w.processor(makeJob())).resolves.toBeUndefined()
+    })
+
+    it('validates AI embedding job payloads before work starts', async () => {
+      const runner = makeRunner()
+      runner.start()
+      const w = spawned.find((x) => x.name === QUEUE.EMBEDDING)!
+
+      await expect(w.processor(makeJob('bad-ai-job'))).rejects.toThrow()
     })
   })
 

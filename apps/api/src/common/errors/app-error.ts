@@ -150,6 +150,16 @@ export class AiBudgetExceededError extends AppError {
   }
 }
 
+/** 503 — AI provider or model execution failed across all fallbacks. */
+export class AiUnavailableError extends AppError {
+  constructor(
+    message = 'The tutor is briefly unavailable — try again in a moment.',
+    details?: unknown,
+  ) {
+    super('AI_UNAVAILABLE', 503, message, details)
+  }
+}
+
 /**
  * 502 — something we depend on failed: Supabase, OpenAI, a webhook target.
  *

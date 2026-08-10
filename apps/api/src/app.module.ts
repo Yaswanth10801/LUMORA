@@ -5,6 +5,7 @@ import { PrismaModule } from './infra/prisma/prisma.module'
 import { QueueModule } from './infra/queue/queue.module'
 import { RedisModule } from './infra/redis/redis.module'
 import { StorageModule } from './infra/storage/storage.module'
+import { AiModule } from './modules/ai/ai.module'
 import { AuthModule } from './modules/auth/auth.module'
 import { HealthModule } from './modules/health/health.module'
 
@@ -35,6 +36,7 @@ import { HealthModule } from './modules/health/health.module'
     QueueModule,
     StorageModule,
     AuthModule,
+    AiModule,
     RateLimitModule,
     HealthModule,
   ],

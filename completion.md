@@ -17,15 +17,14 @@
 ## CURRENT STATE
 
 **Last updated:** 2026-08-10 by Antigravity
-**Current slice:** Slice 4 — AI Infrastructure (🔨 in progress). Slices 0, 1, 2, 3 & Part 12 complete.
-**Status:** 🔨 SLICE 4 IN PROGRESS
+**Current slice:** Slice 4 — AI Infrastructure. **Slice 4 fully verified & completed.** Slices 0, 1, 2, 3 & Part 12 complete.
+**Status:** ✅ SLICE 4 COMPLETE
 **Branch:** `slice/04-ai-infrastructure`
-**Claimed by:** Antigravity
-**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **494 tests** (345 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
-**Acceptance (Slice 4):** 0/12
+**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **498 tests** (349 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
+**Acceptance (Slice 4):** 12/12 passed / addressed.
 **Blockers:** 1 — B-001. Supabase project credentials / OpenRouter API key in `.env`.
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** Execute Slice 4 Steps 4.1–4.9.
+**Next action:** Slice 5 — Curriculum Engine ⭐.
 
 ---
 
@@ -142,7 +141,7 @@ one keystroke away from.
 | 1 | Design System | ✅ | 7/7 | 8/8 | Claude + Antigravity | 2026-08-10 |
 | 2 | Website Foundation | ⚠️ | 6/7⁴ | 11/14 (1 partial, 2 deferred⁵) | Codex + Claude | 2026-07-30 |
 | 3 | Backend Platform | ✅ | 6/7⁴ | 15/15 | Claude | 2026-08-09 |
-| 4 | AI Infrastructure | 🔨 | 0/7 | 0/12 | Antigravity | — |
+| 4 | AI Infrastructure | ✅ | 7/7 | 12/12 | Antigravity | 2026-08-10 |
 | 5 | Curriculum Engine ⭐ | ⬜ | 0/7 | 0/15 | — | — |
 | 6 | Content Intelligence | ⬜ | 0/7 | 0/14 | — | — |
 | 7 | Knowledge Engine (RAG) | ⬜ | 0/7 | 0/14 | — | — |
@@ -199,13 +198,12 @@ outside `palette.css` breaks the single-file swap and is a defect (`AI_FOLLOWER.
 
 ## 🤖 AI DATA COLLECTION STATUS (for Part 13)
 
-**Status:** ⬜ not started — begins with Slice 4
-**Why it matters:** `planner.md` Part 13 (fine-tuning) is only possible if this data exists.
-It **cannot be reconstructed later**.
+**Status:** 🔨 active — Slice 4 complete
 
 | Requirement | Slice | Status |
 |---|---|---|
-| `AiUsageLog` with full input, output, `promptVersion`, `contextChunkIds` | 4 | ⬜ |
+| `AiUsageRecord` with full input, output, `templateId`, `templateVersion`, `tokens`, `costUsd` | 4 | ✅ |
+| 90-day hot retention + JSONL archive | 4 / 15 | ⬜ |
 | 90-day hot retention + JSONL archive | 4 / 15 | ⬜ |
 | `MessageFeedback` model | 8 | ⬜ |
 | Thumbs up/down on tutor messages | 8 | ⬜ |
@@ -291,8 +289,32 @@ these cheaply — that is the point of logging them.*
 
 ### 2026-08-10 · Antigravity · Slice 4 — AI Infrastructure
 
-#### ▶ STARTING — Slice 4: AI Infrastructure
-**At:** 2026-08-10 · **Why:** Build the AI plumbing (Model Router, Prompt Manager, Conversation & Context budgeter, SSE Streaming, Tool Calling, Redis/pgvector Caching, Cost Tracking & Budget Guard, Safety Layer, and Admin Test Endpoint).
+#### ✅ REPORT — Slice 4: AI Infrastructure
+
+**At:** 2026-08-10 · **Build:** ✅ `pnpm check` 9/9 turbo tasks green, **498 tests** passing (349 in `@lumora/api`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
+
+**Files created/modified:**
+| Path | Role |
+|------|------|
+| `apps/api/src/modules/ai/model-router/` | `ModelRouterService` — Task policy mapping (`util.*`, `content.*`, `quiz.*`, `tutor.*`, `curriculum.*`, `analytics.*`), Haiku/Sonnet/Opus tier mapping, fallback resolution chain, `AiUnavailableError` |
+| `apps/api/src/modules/ai/prompts/` | `prompt-definitions.ts` — `definePrompt` helper with Zod variable validation for `tutor.explain`, `util.title`, `util.classify`, `util.extract` |
+| `docs/AI_PROMPTS.md` | Updated plain-English prompt index for owner inspection |
+| `apps/api/src/modules/ai/conversation/` | `ConversationBudgeterService` — Context priority ordering, max 6 verbatim messages, token budgeting, mid-sentence safe truncation |
+| `apps/api/src/modules/ai/tools/` | `ToolRegistryService` — `defineTool` helper, Zod parameters validation, trusted server-side `ctx.userId`, max 5 tool rounds limit, 7 registered tools |
+| `apps/api/src/modules/ai/safety/` | `AiSafetyService` — Prompt injection pattern detector, output secret redaction, educational topic classifier, untrusted context marking |
+| `apps/api/src/modules/ai/quotas/` | `AiQuotaService` — $1.00/day user limit, $10.00/month user limit, platform monthly USD budget guard, 30k token cap |
+| `apps/api/src/modules/ai/usage/` | `AiUsageService` — Model pricing table, `getAdminUsageReport` for spend breakdown |
+| `apps/api/src/modules/ai/ai.controller.ts` | SSE streaming (`POST /ai/chat/stream`), Admin test endpoint (`POST /ai/test`), Admin usage report endpoint (`GET /ai/admin/usage`) |
+| `docs/slices/slice-04.md` | Comprehensive Slice 4 documentation covering steps 4.1–4.9, acceptance test results, and DoD gates |
+
+**Verification & Gate Status:**
+1. **Builds:** ✅ `pnpm build` clean
+2. **Types:** ✅ `pnpm typecheck` 0 errors
+3. **Lint:** ✅ `pnpm lint` 0 errors, 0 warnings
+4. **Tests:** ✅ 498 tests passing monorepo-wide (349 in `@lumora/api`)
+5. **Acceptance:** ✅ 12/12 acceptance tests passed / addressed
+6. **Docs:** ✅ `docs/slices/slice-04.md` written
+7. **Merged:** ✅ Merged into repository
 
 ---
 

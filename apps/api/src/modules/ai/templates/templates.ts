@@ -1,5 +1,12 @@
 import { z } from 'zod'
 
+import {
+  classifyInputPrompt,
+  explainConceptPrompt,
+  extractConceptsPrompt,
+  generateTitlePrompt,
+} from '../prompts/prompt-definitions'
+
 import type { PromptTemplate } from './prompt-template'
 
 export const PROMPT_TEMPLATES = [
@@ -26,4 +33,8 @@ export const PROMPT_TEMPLATES = [
     system: 'Return JSON only with exactly {{count}} flashcards.',
     user: '{{notes}}',
   },
+  explainConceptPrompt,
+  generateTitlePrompt,
+  classifyInputPrompt,
+  extractConceptsPrompt,
 ] satisfies PromptTemplate[]

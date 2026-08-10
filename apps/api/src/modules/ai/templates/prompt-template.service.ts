@@ -20,10 +20,13 @@ export class PromptTemplateService {
     }
   }
 
-  render(id: string, version: number, variables: unknown): RenderedPrompt {
-    const template = this.templates.get(this.key(id, version))
+  render(id: string, version?: number, variables?: unknown): RenderedPrompt {
+    const targetVersion = version ?? 1
+    const template = this.templates.get(this.key(id, targetVersion))
     if (template === undefined) {
-      throw new ValidationError({ template: `Unknown prompt template ${id}@${String(version)}` })
+      throw new ValidationError({
+        template: `Unknown prompt template ${id}@${String(targetVersion)}`,
+      })
     }
 
     return renderTemplate(template, variables)
