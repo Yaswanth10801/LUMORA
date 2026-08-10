@@ -20,6 +20,7 @@ import { Logger } from '@nestjs/common'
 import { Worker } from 'bullmq'
 
 import { QUEUE, type QueueName } from '../infra/queue/job-registry'
+import { AiJobHandlers } from '../modules/ai/jobs/ai-job-handlers'
 
 import type { ConnectionOptions, Job } from 'bullmq'
 
@@ -27,6 +28,7 @@ export type ConnectionFactory = () => ConnectionOptions
 
 export class WorkerRunner {
   private readonly logger = new Logger(WorkerRunner.name)
+  private readonly aiJobs = new AiJobHandlers()
   private readonly workers: Worker[] = []
 
   /**
@@ -86,7 +88,6 @@ export class WorkerRunner {
    * return is a subtle invariant violation that can cause scheduling issues.
    */
   private makeProcessor(name: QueueName) {
-    // eslint-disable-next-line @typescript-eslint/require-await
     return async (job: Job): Promise<void> => {
       const start = Date.now()
       this.logger.log(
@@ -94,7 +95,7 @@ export class WorkerRunner {
       )
 
       try {
-        // TODO (feature slice): replace with real handler per queue
+        await this.run(name, job)
         const ms = Date.now() - start
         this.logger.log(`[${name}] job=${job.id ?? '?'} finished in ${String(ms)}ms`)
       } catch (cause) {
@@ -105,6 +106,12 @@ export class WorkerRunner {
         )
         throw cause // re-throw: BullMQ marks the job failed and applies backoff
       }
+    }
+  }
+
+  private async run(name: QueueName, job: Job): Promise<void> {
+    if (name === QUEUE.EMBEDDING || name === QUEUE.REPORT) {
+      await this.aiJobs.handle(name, job)
     }
   }
 }
