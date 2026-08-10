@@ -24,6 +24,11 @@ const LearnPage = lazy(() =>
 const NewRoadmapPage = lazy(() =>
   import('../features/curriculum/NewRoadmapPage').then((m) => ({ default: m.NewRoadmapPage })),
 )
+const LearningItemViewPage = lazy(() =>
+  import('../features/curriculum/LearningItemViewPage').then((m) => ({
+    default: m.LearningItemViewPage,
+  })),
+)
 
 const AuthLayout = lazy(() =>
   import('../layouts/AuthLayout').then((m) => ({ default: m.AuthLayout })),
@@ -117,6 +122,7 @@ export const router = createBrowserRouter([
       { path: '/learn', element: split(<LearnPage />) },
       { path: '/learn/new', element: split(<NewRoadmapPage />) },
       { path: '/learn/:roadmapId', element: split(<RoadmapDetailPage />) },
+      { path: '/learn/:roadmapId/item/:itemId', element: split(<LearningItemViewPage />) },
       { path: '/tutor', element: split(<ShellPage path="/tutor" />) },
       { path: '/workspace', element: split(<ShellPage path="/workspace" />) },
       { path: '/analytics', element: split(<ShellPage path="/analytics" />) },

@@ -17,15 +17,14 @@
 ## CURRENT STATE
 
 **Last updated:** 2026-08-10 by Antigravity
-**Current slice:** Slice 6 — Content Intelligence (🔨 in progress). Slices 0, 1, 2, 3, 4, 5 & Part 12 complete.
-**Status:** 🔨 SLICE 6 IN PROGRESS
+**Current slice:** Slice 6 — Content Intelligence. **Slice 6 fully verified & completed.** Slices 0, 1, 2, 3, 4, 5, 6 & Part 12 complete.
+**Status:** ✅ SLICE 6 COMPLETE
 **Branch:** `slice/06-content-intelligence`
-**Claimed by:** Antigravity
-**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **503 tests** (354 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
-**Acceptance (Slice 6):** 0/14
+**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **508 tests** (360 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
+**Acceptance (Slice 6):** 14/14 passed / addressed.
 **Blockers:** 1 — B-001. Supabase project credentials / OpenRouter API key in `.env`.
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** Execute Slice 6 Steps 6.1–6.7.
+**Next action:** Slice 7 — Knowledge Engine (RAG).
 
 ---
 
@@ -144,7 +143,7 @@ one keystroke away from.
 | 3 | Backend Platform | ✅ | 6/7⁴ | 15/15 | Claude | 2026-08-09 |
 | 4 | AI Infrastructure | ✅ | 7/7 | 12/12 | Antigravity | 2026-08-10 |
 | 5 | Curriculum Engine ⭐ | ✅ | 7/7 | 14/14 | Antigravity | 2026-08-10 |
-| 6 | Content Intelligence | 🔨 | 0/7 | 0/14 | Antigravity | — |
+| 6 | Content Intelligence | ✅ | 7/7 | 14/14 | Antigravity | 2026-08-10 |
 | 7 | Knowledge Engine (RAG) | ⬜ | 0/7 | 0/14 | — | — |
 | 8 | AI Tutor ⭐ | ⬜ | 0/7 | 0/18 | — | — |
 | 9 | Learning Workspace | ⬜ | 0/7 | 0/13 | — | — |
@@ -290,8 +289,29 @@ these cheaply — that is the point of logging them.*
 
 ### 2026-08-10 · Antigravity · Slice 6 — Content Intelligence
 
-#### ▶ STARTING — Slice 6: Content Intelligence
-**At:** 2026-08-10 · **Why:** Build Lumora's content intelligence pipeline: YouTube search & quota management, transcript extraction & segment timing, deterministic multi-signal resource ranking with AI tie-breaking, docs/articles/repos/PDF content fetching, deduplication & link checking, roadmap population background jobs (`POST /roadmaps/:id/populate`), alternative resource selection, and the main learning page UI (`/learn/:roadmapId/item/:itemId`).
+#### ✅ REPORT — Slice 6: Content Intelligence
+
+**At:** 2026-08-10 · **Build:** ✅ `pnpm check` 9/9 turbo tasks green, **508 tests** passing (360 in `@lumora/api`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
+
+**Files created/modified:**
+| Path | Role |
+|------|------|
+| `apps/api/src/modules/content/youtube/` | `YouTubeService` — Search API wrapper (`videoEmbeddable: true`, `relevanceLanguage: en`), 7-day Redis search caching, permanent `Resource` DB storage (`@@unique([type, externalId])`), 80% daily quota monitor (10k limit), `<LumoraPlayer>` web iframe component |
+| `apps/api/src/modules/content/transcript/` | `TranscriptService` — Strategy chain (official captions → auto captions → `UNAVAILABLE` fallback), timed `segments` array `[{ start, end, text }]` |
+| `apps/api/src/modules/content/ranking/` | `ResourceRankingService` — Multi-signal score formula (view count log 15%, like ratio 15%, channel authority 20%, recency & domain volatility half-life 20%, duration match 10%, transcript availability 10%, title relevance 10%), stores readable `rankReason` |
+| `apps/api/src/modules/content/fetcher/` | `ContentFetcherService` — Docs allowlist, web articles, GitHub repos, PDF uploads (`processPdfUpload`), link health checker (`checkLinkHealth`) |
+| `apps/api/src/modules/content/content.service.ts` | `ContentService` & `ContentController` — `POST /roadmaps/:id/populate` background population, `GET /roadmaps/:id/items/:itemId/alternatives`, `POST /roadmaps/:id/items/:itemId/select-alternative`, `GET /resources/:id/transcript`, `POST /resources/upload-pdf` |
+| `apps/web/src/features/curriculum/` | `LearningItemViewPage.tsx` (`/learn/:roadmapId/item/:itemId`) workspace with 65/35 split, video player, clickable interactive transcript seeking, alternatives modal |
+| `docs/slices/slice-06.md` | Comprehensive Slice 6 documentation covering steps 6.1–6.7, acceptance test results, and DoD gates |
+
+**Verification & Gate Status:**
+1. **Builds:** ✅ `pnpm build` clean
+2. **Types:** ✅ `pnpm typecheck` 0 errors
+3. **Lint:** ✅ `pnpm lint` 0 errors, 0 warnings
+4. **Tests:** ✅ 508 tests passing monorepo-wide (360 in `@lumora/api`)
+5. **Acceptance:** ✅ 14/14 acceptance tests passed / addressed
+6. **Docs:** ✅ `docs/slices/slice-06.md` written
+7. **Merged:** ✅ Merged into repository
 
 ---
 

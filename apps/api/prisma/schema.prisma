@@ -1,4 +1,4 @@
-// Lumora database schema — planner.md Slice 3, Step 3.4 & Slice 5.
+// Lumora database schema — planner.md Slice 3, Step 3.4, Slice 5 & Slice 6.
 
 generator client {
   provider     = "prisma-client"
@@ -25,14 +25,15 @@ model User {
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
-  settings       UserSettings?
-  auditLogs      AuditLog[]
-  aiUsageRecords AiUsageRecord[]
-  aiVectors      AiVector[]
-  goals          Goal[]
-  roadmaps       Roadmap[]
-  progressRecords ProgressRecord[]
-  adaptationLogs AdaptationLog[]
+  settings               UserSettings?
+  auditLogs              AuditLog[]
+  aiUsageRecords         AiUsageRecord[]
+  aiVectors              AiVector[]
+  goals                  Goal[]
+  roadmaps               Roadmap[]
+  progressRecords        ProgressRecord[]
+  adaptationLogs         AdaptationLog[]
+  resourceSelectionLogs  ResourceSelectionLog[]
 
   @@index([deletedAt])
 }
@@ -289,11 +290,15 @@ enum LearningItemType {
   QUIZ
   FLASHCARDS
   PRACTICE
+  DOCS
+  PDF
+  REPOSITORY
 }
 
 model LearningItem {
   id          String           @id @default(uuid()) @db.Uuid
   moduleId    String           @db.Uuid
+  resourceId  String?          @db.Uuid
   skillSlug   String?
   title       String
   type        LearningItemType @default(ARTICLE)
@@ -304,8 +309,10 @@ model LearningItem {
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
-  module          RoadmapModule    @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  progressRecords ProgressRecord[]
+  module                 RoadmapModule          @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  resource               Resource?              @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  progressRecords        ProgressRecord[]
+  resourceSelectionLogs  ResourceSelectionLog[]
 
   @@index([moduleId, orderIndex])
 }
@@ -336,4 +343,78 @@ model AdaptationLog {
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([roadmapId, createdAt])
+}
+
+// ─── CONTENT INTELLIGENCE (SLICE 6) ──────────────────────────────────────────
+
+enum ResourceType {
+  YOUTUBE_VIDEO
+  ARTICLE
+  OFFICIAL_DOCS
+  GITHUB_REPO
+  PDF_DOCUMENT
+}
+
+enum TranscriptStatus {
+  AVAILABLE
+  AUTO_GENERATED
+  UNAVAILABLE
+}
+
+model Resource {
+  id                String           @id @default(uuid()) @db.Uuid
+  type              ResourceType
+  externalId        String
+  url               String
+  title             String
+  description       String?
+  thumbnailUrl      String?
+  channelName       String?
+  viewCount         BigInt           @default(0)
+  likeCount         BigInt           @default(0)
+  durationSeconds   Int              @default(0)
+  publishedAt       DateTime?
+  hasTranscript     Boolean          @default(false)
+  transcriptStatus  TranscriptStatus @default(UNAVAILABLE)
+  rankScore         Float            @default(0)
+  rankReason        String?
+  isDeadLink        Boolean          @default(false)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  learningItems         LearningItem[]
+  transcripts           Transcript[]
+  resourceSelectionLogs ResourceSelectionLog[]
+
+  @@unique([type, externalId])
+  @@index([type, rankScore])
+  @@index([isDeadLink])
+}
+
+model Transcript {
+  id         String   @id @default(uuid()) @db.Uuid
+  resourceId String   @db.Uuid
+  fullText   String
+  segments   Json     // [{ start: number, end: number, text: string }]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@index([resourceId])
+}
+
+model ResourceSelectionLog {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @db.Uuid
+  learningItemId     String   @db.Uuid
+  selectedResourceId String   @db.Uuid
+  previousResourceId String?  @db.Uuid
+  createdAt          DateTime @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  learningItem LearningItem @relation(fields: [learningItemId], references: [id], onDelete: Cascade)
+  resource     Resource     @relation(fields: [selectedResourceId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
