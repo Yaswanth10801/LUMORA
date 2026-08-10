@@ -17,14 +17,15 @@
 ## CURRENT STATE
 
 **Last updated:** 2026-08-10 by Antigravity
-**Current slice:** Slice 5 — Curriculum Engine ⭐. **Slice 5 fully verified & completed.** Slices 0, 1, 2, 3, 4, 5 & Part 12 complete.
-**Status:** ✅ SLICE 5 COMPLETE
-**Branch:** `slice/05-curriculum-engine`
+**Current slice:** Slice 6 — Content Intelligence (🔨 in progress). Slices 0, 1, 2, 3, 4, 5 & Part 12 complete.
+**Status:** 🔨 SLICE 6 IN PROGRESS
+**Branch:** `slice/06-content-intelligence`
+**Claimed by:** Antigravity
 **Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **503 tests** (354 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
-**Acceptance (Slice 5):** 14/14 passed / addressed.
+**Acceptance (Slice 6):** 0/14
 **Blockers:** 1 — B-001. Supabase project credentials / OpenRouter API key in `.env`.
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** Slice 6 — Content Intelligence.
+**Next action:** Execute Slice 6 Steps 6.1–6.7.
 
 ---
 
@@ -143,7 +144,7 @@ one keystroke away from.
 | 3 | Backend Platform | ✅ | 6/7⁴ | 15/15 | Claude | 2026-08-09 |
 | 4 | AI Infrastructure | ✅ | 7/7 | 12/12 | Antigravity | 2026-08-10 |
 | 5 | Curriculum Engine ⭐ | ✅ | 7/7 | 14/14 | Antigravity | 2026-08-10 |
-| 6 | Content Intelligence | ⬜ | 0/7 | 0/14 | — | — |
+| 6 | Content Intelligence | 🔨 | 0/7 | 0/14 | Antigravity | — |
 | 7 | Knowledge Engine (RAG) | ⬜ | 0/7 | 0/14 | — | — |
 | 8 | AI Tutor ⭐ | ⬜ | 0/7 | 0/18 | — | — |
 | 9 | Learning Workspace | ⬜ | 0/7 | 0/13 | — | — |
@@ -287,7 +288,12 @@ these cheaply — that is the point of logging them.*
 
 ---
 
-### 2026-08-10 · Antigravity · Slice 5 — Curriculum Engine ⭐
+### 2026-08-10 · Antigravity · Slice 6 — Content Intelligence
+
+#### ▶ STARTING — Slice 6: Content Intelligence
+**At:** 2026-08-10 · **Why:** Build Lumora's content intelligence pipeline: YouTube search & quota management, transcript extraction & segment timing, deterministic multi-signal resource ranking with AI tie-breaking, docs/articles/repos/PDF content fetching, deduplication & link checking, roadmap population background jobs (`POST /roadmaps/:id/populate`), alternative resource selection, and the main learning page UI (`/learn/:roadmapId/item/:itemId`).
+
+---
 
 #### ✅ REPORT — Slice 5: Curriculum Engine ⭐
 
