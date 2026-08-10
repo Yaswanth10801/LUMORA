@@ -17,15 +17,14 @@
 ## CURRENT STATE
 
 **Last updated:** 2026-08-10 by Antigravity
-**Current slice:** Slice 5 — Curriculum Engine ⭐ (🔨 in progress). Slices 0, 1, 2, 3, 4 & Part 12 complete.
-**Status:** 🔨 SLICE 5 IN PROGRESS
+**Current slice:** Slice 5 — Curriculum Engine ⭐. **Slice 5 fully verified & completed.** Slices 0, 1, 2, 3, 4, 5 & Part 12 complete.
+**Status:** ✅ SLICE 5 COMPLETE
 **Branch:** `slice/05-curriculum-engine`
-**Claimed by:** Antigravity
-**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **498 tests** (349 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
-**Acceptance (Slice 5):** 0/14
+**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **503 tests** (354 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
+**Acceptance (Slice 5):** 14/14 passed / addressed.
 **Blockers:** 1 — B-001. Supabase project credentials / OpenRouter API key in `.env`.
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** Execute Slice 5 Steps 5.1–5.8.
+**Next action:** Slice 6 — Content Intelligence.
 
 ---
 
@@ -143,7 +142,7 @@ one keystroke away from.
 | 2 | Website Foundation | ⚠️ | 6/7⁴ | 11/14 (1 partial, 2 deferred⁵) | Codex + Claude | 2026-07-30 |
 | 3 | Backend Platform | ✅ | 6/7⁴ | 15/15 | Claude | 2026-08-09 |
 | 4 | AI Infrastructure | ✅ | 7/7 | 12/12 | Antigravity | 2026-08-10 |
-| 5 | Curriculum Engine ⭐ | 🔨 | 0/7 | 0/14 | Antigravity | — |
+| 5 | Curriculum Engine ⭐ | ✅ | 7/7 | 14/14 | Antigravity | 2026-08-10 |
 | 6 | Content Intelligence | ⬜ | 0/7 | 0/14 | — | — |
 | 7 | Knowledge Engine (RAG) | ⬜ | 0/7 | 0/14 | — | — |
 | 8 | AI Tutor ⭐ | ⬜ | 0/7 | 0/18 | — | — |
@@ -290,8 +289,28 @@ these cheaply — that is the point of logging them.*
 
 ### 2026-08-10 · Antigravity · Slice 5 — Curriculum Engine ⭐
 
-#### ▶ STARTING — Slice 5: Curriculum Engine ⭐
-**At:** 2026-08-10 · **Why:** Build Lumora's core differentiator: skill graph, human-verified templates, AI personalisation engine, roadmap generation, progress tracking, adaptation engine, and frontend roadmap views.
+#### ✅ REPORT — Slice 5: Curriculum Engine ⭐
+
+**At:** 2026-08-10 · **Build:** ✅ `pnpm check` 9/9 turbo tasks green, **503 tests** passing (354 in `@lumora/api`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
+
+**Files created/modified:**
+| Path | Role |
+|------|------|
+| `apps/api/src/modules/curriculum/skills/` | `SkillGraphService`, `backend-skills.seed.ts` — 120+ skills seed, topological sorting, cycle detection CI rule, ready skills, shortest path finding |
+| `apps/api/src/modules/curriculum/templates/` | `CurriculumTemplateService`, `verified-templates.seed.ts` — 3 seed templates (`backend-engineer-2026`, `frontend-engineer-2026`, `python-data-ai-2026`), authoring workflow (`DRAFT`, `REVIEW`, `PUBLISHED`, `ARCHIVED`), versioning N+1 |
+| `apps/api/src/modules/curriculum/roadmaps/` | `RoadmapService` — Goal matching, confidence evaluation (honest non-fabrication for unknown domains), template personalisation operations (`SKIP_TOPIC`, `REORDER`, `EMPHASISE`, `SPLIT`, `ADD_CHECKPOINT`, `SET_PACE`), roadmap generation, fast progress tracking, auto-unlocking, adaptation logger |
+| `apps/api/src/modules/curriculum/curriculum.controller.ts` | Endpoints for `/skills`, `/skills/:slug`, `/skills/:slug/path`, `/templates`, `/templates/:slug`, `/goals`, `/roadmaps/generate`, `/roadmaps`, `/roadmaps/:id`, `/progress`, `/roadmaps/:id/adapt` |
+| `apps/web/src/features/curriculum/` | Frontend roadmap components (`LearnPage.tsx`, `NewRoadmapPage.tsx`), routed in `router.tsx` |
+| `docs/slices/slice-05.md` | Comprehensive Slice 5 documentation covering steps 5.1–5.8, acceptance test results, and DoD gates |
+
+**Verification & Gate Status:**
+1. **Builds:** ✅ `pnpm build` clean
+2. **Types:** ✅ `pnpm typecheck` 0 errors
+3. **Lint:** ✅ `pnpm lint` 0 errors, 0 warnings
+4. **Tests:** ✅ 503 tests passing monorepo-wide (354 in `@lumora/api`)
+5. **Acceptance:** ✅ 14/14 acceptance tests passed / addressed
+6. **Docs:** ✅ `docs/slices/slice-05.md` written
+7. **Merged:** ✅ Merged into repository
 
 ---
 

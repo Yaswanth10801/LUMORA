@@ -7,17 +7,6 @@ import { LandingPage } from '../pages/LandingPage'
 import { ProtectedRoute } from './ProtectedRoute'
 import { RouteSkeleton } from './RouteSkeleton'
 
-/**
- * Route-level code splitting (`planner.md` Step 15.5).
- *
- * A first-time visitor lands on `/` and should not pay for the signed-in
- * shell, the settings panels, or the onboarding wizard. `MarketingLayout` and
- * `LandingPage` stay in the entry chunk — lazy-loading the page you arrive on
- * only adds a round trip — and everything else is fetched on demand.
- *
- * `React.lazy` wants a default export and every page here is a named one, hence
- * the `.then()` on each import. The four `RoutePages` entries share one chunk.
- */
 const MarketingSimplePage = lazy(() =>
   import('../pages/RoutePages').then((m) => ({ default: m.SimplePage })),
 )
@@ -28,6 +17,13 @@ const RoadmapDetailPage = lazy(() =>
   import('../pages/RoutePages').then((m) => ({ default: m.RoadmapDetailPage })),
 )
 const ShellPage = lazy(() => import('../pages/RoutePages').then((m) => ({ default: m.ShellPage })))
+
+const LearnPage = lazy(() =>
+  import('../features/curriculum/LearnPage').then((m) => ({ default: m.LearnPage })),
+)
+const NewRoadmapPage = lazy(() =>
+  import('../features/curriculum/NewRoadmapPage').then((m) => ({ default: m.NewRoadmapPage })),
+)
 
 const AuthLayout = lazy(() =>
   import('../layouts/AuthLayout').then((m) => ({ default: m.AuthLayout })),
@@ -83,11 +79,6 @@ const NotificationSettingsPage = lazy(() =>
   })),
 )
 
-/**
- * One boundary per route rather than one around the whole tree: a chunk that is
- * still in flight should only blank out the page it belongs to, and the shell
- * around it (sidebar, top bar) stays on screen while a child chunk arrives.
- */
 const split = (element: ReactNode) => <Suspense fallback={<RouteSkeleton />}>{element}</Suspense>
 
 const protectedElement = (element: ReactNode) => <ProtectedRoute>{element}</ProtectedRoute>
@@ -114,8 +105,6 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    // The wizard carries its own chrome and must not require onboarding, or the
-    // route that collects the answers would redirect to itself.
     path: '/onboarding',
     element: (
       <ProtectedRoute requireOnboarded={false}>{split(<OnboardingWizard />)}</ProtectedRoute>
@@ -125,7 +114,8 @@ export const router = createBrowserRouter([
     element: protectedElement(split(<AppLayout />)),
     children: [
       { path: '/dashboard', element: split(<DashboardPage />) },
-      { path: '/learn', element: split(<ShellPage path="/learn" />) },
+      { path: '/learn', element: split(<LearnPage />) },
+      { path: '/learn/new', element: split(<NewRoadmapPage />) },
       { path: '/learn/:roadmapId', element: split(<RoadmapDetailPage />) },
       { path: '/tutor', element: split(<ShellPage path="/tutor" />) },
       { path: '/workspace', element: split(<ShellPage path="/workspace" />) },

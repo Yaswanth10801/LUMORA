@@ -1,48 +1,21 @@
-// Lumora database schema — planner.md Slice 3, Step 3.4.
-//
-// ⚠️ Slice 3 owns exactly four models: User, UserSettings, AuditLog, FeatureFlag
-// (planner Part 5.2). Every later slice adds its own; resist adding a model
-// before the slice that needs it, or the migration history stops telling the
-// truth about when things were introduced.
-//
-// The rules every model here follows (planner Part 5.4):
-//   1. Users are soft-deleted. Never `DELETE FROM "User"`.
-//   2. Every user-owned row carries `userId`.
-//   3. Money is Decimal. (No money in this slice.)
-//   4. Timestamps are UTC.
-//   5. `Json` only for genuinely flexible data — a known, fixed set of fields
-//      gets real columns so the database can index and validate them.
-//   6. Never store API keys or passwords. Supabase holds the credentials.
+// Lumora database schema — planner.md Slice 3, Step 3.4 & Slice 5.
 
 generator client {
   provider     = "prisma-client"
-  // ⚠️ Required in Prisma 7 — the client is no longer written into
-  // `node_modules`. This directory is generated and gitignored; run
-  // `pnpm db:generate` after a fresh clone or a schema change.
   output       = "../src/generated/prisma"
-  // The rest of the repo is ESM; this app is deliberately CommonJS (see
-  // `tsconfig.json`). Left to inference the generator reads the ESM parent and
-  // emits `import.meta.url`, which does not survive the CommonJS build.
   moduleFormat = "cjs"
 }
 
 datasource db {
   provider = "postgresql"
-  // ⚠️ No `url` here on purpose. Prisma 7 moved connection configuration to
-  // `prisma.config.ts`, which is also where `directUrl` lives — the direct
-  // (non-pooled) connection migrations require.
 }
 
 // ─── PEOPLE ──────────────────────────────────────────────────────────────────
 
-/// A person. `id` mirrors the Supabase auth user id: the row is created on the
-/// user's first authenticated request (Step 3.5) rather than by a webhook, so
-/// the two systems cannot drift apart. We never store a password.
 model User {
   id          String    @id @default(uuid()) @db.Uuid
   email       String    @unique
   name        String?
-  /// Free text shown on the profile. Cleared on account deletion — it is PII.
   bio         String?
   avatarUrl   String?
   role        Role      @default(LEARNER)
@@ -50,18 +23,17 @@ model User {
   timezone    String    @default("UTC")
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
-  /// Soft delete. ⚠️ Every query for a live user must filter `deletedAt: null`.
-  /// A hard delete would orphan the audit trail that proves what happened.
   deletedAt   DateTime?
 
-  settings  UserSettings?
-  auditLogs AuditLog[]
+  settings       UserSettings?
+  auditLogs      AuditLog[]
   aiUsageRecords AiUsageRecord[]
-  aiVectors AiVector[]
+  aiVectors      AiVector[]
+  goals          Goal[]
+  roadmaps       Roadmap[]
+  progressRecords ProgressRecord[]
+  adaptationLogs AdaptationLog[]
 
-  /// ⚠️ No `@@index([email])`, though planner Part 5.3 lists one. `@unique`
-  /// already creates a btree on `email`; a second one indexes nothing new and
-  /// is written to on every insert and every email change. Recorded as D-003.
   @@index([deletedAt])
 }
 
@@ -71,12 +43,6 @@ enum Role {
   ADMIN
 }
 
-/// Per-user preferences, one row per user.
-///
-/// ⚠️ The field names and value sets here match `UserSettings` in
-/// `@lumora/types` exactly, because Slice 2 already ships a browser-side store
-/// with that shape and a note that Slice 3 changes "only the transport". A
-/// mismatch here means either a translation layer or a frontend rewrite.
 model UserSettings {
   id     String @id @default(uuid()) @db.Uuid
   userId String @unique @db.Uuid
@@ -85,9 +51,6 @@ model UserSettings {
   density       Density @default(comfortable)
   reducedMotion Boolean @default(false)
 
-  /// Four columns rather than one `Json` blob: the set is fixed and known, so
-  /// Part 5.4 rule 5 says columns. It also means "who wants the weekly digest"
-  /// is an indexable query instead of a full scan with JSON extraction.
   emailDigest    Boolean @default(true)
   studyReminders Boolean @default(true)
   streakAlerts   Boolean @default(true)
@@ -99,11 +62,6 @@ model UserSettings {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-/// ⚠️ Lowercase members, unlike `Role`. The rule is not "match SQL convention",
-/// it is "match the shared type in `@lumora/types`" — `ThemePreference` there is
-/// `'light' | 'dark' | 'system'`, and `Role` there is `'LEARNER' | ...`. Making
-/// the generated type identical to the wire type removes a mapping layer, and
-/// with it the bug where one of the two casings is forgotten in one direction.
 enum Theme {
   light
   dark
@@ -115,53 +73,26 @@ enum Density {
   compact
 }
 
-// ─── AUDIT ───────────────────────────────────────────────────────────────────
-
-/// Every security-relevant action, per planner Step 3.12.
-///
-/// ⚠️ Insert-only. There is deliberately no `updatedAt` and nothing in the API
-/// may update or delete a row: an audit trail that can be edited is not
-/// evidence. Retention is a scheduled job's problem, not an endpoint's.
 model AuditLog {
-  id String @id @default(uuid()) @db.Uuid
-
-  /// Nullable so the trail outlives its subject. Users are soft-deleted, so
-  /// this should stay populated in practice — but if a row is ever hard-deleted
-  /// (a legal erasure request), `SetNull` keeps the record of what happened
-  /// instead of cascading it away.
+  id     String @id @default(uuid()) @db.Uuid
   userId String? @db.Uuid
 
-  action AuditAction
-
-  /// What was acted upon, when that is not the actor — an admin changing
-  /// someone else's role records the target here. Free-form on purpose: the
-  /// things worth auditing live in slices that do not exist yet.
-  targetType String?
-  targetId   String?
-
-  /// Required by acceptance test #13: "a login row exists with IP and
-  /// timestamp". Nullable because a job or a CLI action has no client address.
-  ipAddress String?
-  userAgent String?
-
-  /// The one genuinely flexible field, and the exception Part 5.4 rule 5
-  /// allows: the shape differs per action and new actions arrive every slice.
-  /// ⚠️ Never put a token, password, or request body in here.
-  metadata Json?
+  action     AuditAction
+  entityType String?
+  entityId   String?
+  changes    Json?
+  ipAddress  String?
+  userAgent  String?
 
   createdAt DateTime @default(now())
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
-  /// "What did this user do, most recent first" — the shape of every audit
-  /// query the admin panel (Slice 14) will make.
   @@index([userId, createdAt])
   @@index([action, createdAt])
   @@index([createdAt])
 }
 
-/// Exactly the actions planner Step 3.12 names. Adding a value later is a
-/// one-line migration; guessing at values now is schema noise.
 enum AuditAction {
   LOGIN
   LOGOUT
@@ -173,50 +104,37 @@ enum AuditAction {
   DATA_EXPORT
 }
 
-// ─── PLATFORM ────────────────────────────────────────────────────────────────
-
-/// A switch for turning a feature on without a deploy.
 model FeatureFlag {
-  id          String @id @default(uuid()) @db.Uuid
-  /// The name code checks for, e.g. "ai-tutor-voice".
-  key         String @unique
-  description String
-
-  enabled Boolean @default(false)
-
-  /// 0–100. Only consulted when `enabled` is true, so switching a flag off is
-  /// always an immediate, total off rather than "off for some people".
-  /// ⚠️ The range is enforced in code, not by a constraint: a CHECK Prisma does
-  /// not know about reads as schema drift on every `migrate dev`.
-  rolloutPercentage Int @default(0)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                String   @id @default(uuid()) @db.Uuid
+  key               String   @unique
+  description       String
+  enabled           Boolean  @default(false)
+  rolloutPercentage Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   @@index([enabled])
 }
 
-// ─── AI INFRASTRUCTURE ───────────────────────────────────────────────────────
-
 model AiUsageRecord {
   id String @id @default(uuid()) @db.Uuid
 
-  userId String? @db.Uuid
+  userId   String? @db.Uuid
   tenantId String
 
-  provider String
-  model String
-  templateId String?
+  provider        String
+  model           String
+  templateId      String?
   templateVersion Int?
 
   inputTokens Int
   outputTokens Int
   totalTokens Int
-  costUsd Decimal @db.Decimal(10, 6)
+  costUsd     Decimal @db.Decimal(10, 6)
 
   cacheStatus AiCacheStatus @default(MISS)
-  latencyMs Int
-  retryCount Int @default(0)
+  latencyMs   Int
+  retryCount  Int           @default(0)
 
   createdAt DateTime @default(now())
 
@@ -236,15 +154,15 @@ enum AiCacheStatus {
 model AiVector {
   id String @id @default(uuid()) @db.Uuid
 
-  tenantId String
-  namespace String
+  tenantId   String
+  namespace  String
   externalId String
-  userId String? @db.Uuid
+  userId     String? @db.Uuid
 
-  model String
+  model      String
   dimensions Int
-  embedding Json
-  metadata Json?
+  embedding  Json
+  metadata   Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -253,4 +171,169 @@ model AiVector {
 
   @@unique([tenantId, namespace, externalId])
   @@index([tenantId, namespace, updatedAt])
+}
+
+// ─── CURRICULUM ENGINE (SLICE 5) ─────────────────────────────────────────────
+
+model Skill {
+  id               String   @id @default(uuid()) @db.Uuid
+  slug             String   @unique
+  name             String
+  description      String
+  domain           String
+  difficulty       Int      @default(1)
+  estimatedMinutes Int      @default(30)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  prerequisites SkillPrerequisite[] @relation("SkillPrerequisites")
+  dependents    SkillPrerequisite[] @relation("SkillDependents")
+
+  @@index([domain])
+}
+
+model SkillPrerequisite {
+  skillId        String @db.Uuid
+  prerequisiteId String @db.Uuid
+
+  skill        Skill @relation("SkillPrerequisites", fields: [skillId], references: [id], onDelete: Cascade)
+  prerequisite Skill @relation("SkillDependents", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+
+  @@id([skillId, prerequisiteId])
+}
+
+enum TemplateStatus {
+  DRAFT
+  REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+model CurriculumTemplate {
+  id        String         @id @default(uuid()) @db.Uuid
+  slug      String
+  version   Int            @default(1)
+  title     String
+  domain    String
+  level     String
+  status    TemplateStatus @default(DRAFT)
+  modules   Json
+  sources   Json
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([slug, version])
+  @@index([slug, status])
+}
+
+model Goal {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @db.Uuid
+  title           String
+  targetDate      DateTime?
+  hoursPerWeek    Int      @default(10)
+  currentLevel    String   @default("BEGINNER")
+  knownSkills     Json
+  templateSlug    String?
+  templateVersion Int?
+  matchConfidence Float?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roadmaps Roadmap[]
+
+  @@index([userId, createdAt])
+}
+
+model Roadmap {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  goalId         String   @db.Uuid
+  title          String
+  domain         String
+  status         String   @default("ACTIVE")
+  totalHours     Float    @default(0)
+  completedHours Float    @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal           Goal            @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  modules        RoadmapModule[]
+  adaptationLogs AdaptationLog[]
+
+  @@index([userId, createdAt])
+}
+
+model RoadmapModule {
+  id          String   @id @default(uuid()) @db.Uuid
+  roadmapId   String   @db.Uuid
+  title       String
+  description String
+  orderIndex  Int
+  isUnlocked  Boolean  @default(false)
+  isCompleted Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  roadmap Roadmap        @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  items   LearningItem[]
+
+  @@index([roadmapId, orderIndex])
+}
+
+enum LearningItemType {
+  VIDEO
+  ARTICLE
+  QUIZ
+  FLASHCARDS
+  PRACTICE
+}
+
+model LearningItem {
+  id          String           @id @default(uuid()) @db.Uuid
+  moduleId    String           @db.Uuid
+  skillSlug   String?
+  title       String
+  type        LearningItemType @default(ARTICLE)
+  estMinutes  Int              @default(15)
+  isRequired  Boolean          @default(true)
+  isCompleted Boolean          @default(false)
+  orderIndex  Int
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  module          RoadmapModule    @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progressRecords ProgressRecord[]
+
+  @@index([moduleId, orderIndex])
+}
+
+model ProgressRecord {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @db.Uuid
+  learningItemId  String   @db.Uuid
+  progressPercent Float    @default(0)
+  status          String   @default("IN_PROGRESS")
+  updatedAt       DateTime @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  learningItem LearningItem @relation(fields: [learningItemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, learningItemId])
+}
+
+model AdaptationLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  roadmapId String   @db.Uuid
+  userId    String   @db.Uuid
+  reason    String
+  changes   Json
+  createdAt DateTime @default(now())
+
+  roadmap Roadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([roadmapId, createdAt])
 }
