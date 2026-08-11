@@ -99,31 +99,67 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
 
   return (
     <div
-      className="tutor-panel"
+      className="tutor-panel-card"
       style={{
         display: 'flex',
         flexDirection: 'column',
-        height: '100%',
-        background: 'rgb(var(--bg-surface))',
-        borderLeft: '1px solid rgb(var(--border-default))',
+        height: 'calc(100vh - 120px)',
+        maxWidth: '1100px',
+        margin: '0 auto',
+        borderRadius: '24px',
+        background: 'rgb(var(--glass-tint) / var(--glass-alpha-2))',
+        backdropFilter: 'blur(20px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+        border: '1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha-soft))',
+        boxShadow: '0 20px 50px -10px rgb(var(--glass-shadow) / 0.35)',
+        overflow: 'hidden',
         fontSize: '0.875rem',
       }}
     >
-      {/* Header with Mode Dropdown */}
+      {/* Header with Mode Selector */}
       <div
         className="tutor-header"
         style={{
-          padding: '12px 16px',
-          borderBottom: '1px solid rgb(var(--border-default))',
+          padding: '16px 24px',
+          borderBottom: '1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha-soft))',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          background: 'rgb(var(--bg-elevated))',
+          background: 'rgb(var(--bg-elevated) / 0.6)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '1.2rem' }}>🎓</span>
-          <strong style={{ color: 'rgb(var(--text-primary))', fontWeight: 600 }}>AI Tutor</strong>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div
+            style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '12px',
+              background: 'rgb(var(--bg-brand-primary) / 0.25)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '1.2rem',
+              border: '1px solid rgb(var(--bg-brand-primary) / 0.3)',
+              boxShadow: '0 0 16px rgb(var(--bg-brand-primary) / 0.2)',
+            }}
+          >
+            ✨
+          </div>
+          <div>
+            <h3
+              style={{
+                margin: 0,
+                color: 'rgb(var(--text-primary))',
+                fontWeight: 700,
+                fontSize: '1.05rem',
+              }}
+            >
+              Lumora AI Tutor
+            </h3>
+            <span style={{ fontSize: '0.75rem', color: 'rgb(var(--text-secondary))' }}>
+              Real-time transcript-grounded tutor ({formatMinSec(currentSec)})
+            </span>
+          </div>
         </div>
 
         <select
@@ -133,21 +169,23 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
           }}
           className="select select--sm"
           style={{
-            fontSize: '0.75rem',
-            padding: '4px 8px',
-            borderRadius: '6px',
+            fontSize: '0.8rem',
+            padding: '6px 12px',
+            borderRadius: '999px',
             background: 'rgb(var(--bg-canvas))',
             color: 'rgb(var(--text-brand))',
-            border: '1px solid rgb(var(--border-default))',
+            border: '1px solid rgb(var(--bg-brand-primary) / 0.3)',
             fontWeight: 600,
+            cursor: 'pointer',
+            boxShadow: '0 2px 8px rgb(var(--glass-shadow) / 0.1)',
           }}
         >
-          <option value="EXPLAIN">Direct Explanation</option>
-          <option value="SOCRATIC">Socratic Guided</option>
-          <option value="ELI5">ELI5 Simple</option>
-          <option value="DEEP_DIVE">Deep Dive</option>
-          <option value="DEBUG">Code Debug</option>
-          <option value="REVIEW">Module Review</option>
+          <option value="EXPLAIN">💡 Direct Explanation</option>
+          <option value="SOCRATIC">❓ Socratic Guided</option>
+          <option value="ELI5">🎈 ELI5 Simple</option>
+          <option value="DEEP_DIVE">🔬 Deep Dive</option>
+          <option value="DEBUG">🐛 Code Debug</option>
+          <option value="REVIEW">📝 Module Review</option>
         </select>
       </div>
 
@@ -155,12 +193,12 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
       <div
         className="tutor-quick-actions"
         style={{
-          padding: '8px 12px',
+          padding: '10px 20px',
           display: 'flex',
-          gap: '6px',
+          gap: '8px',
           overflowX: 'auto',
-          background: 'rgb(var(--bg-sunken))',
-          borderBottom: '1px solid rgb(var(--border-default))',
+          background: 'rgb(var(--bg-sunken) / 0.4)',
+          borderBottom: '1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha-soft))',
         }}
       >
         <button
@@ -169,7 +207,12 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
           onClick={() => {
             void handleSend('Explain this moment simply')
           }}
-          style={{ whiteSpace: 'nowrap', fontSize: '0.75rem' }}
+          style={{
+            whiteSpace: 'nowrap',
+            borderRadius: '999px',
+            fontSize: '0.78rem',
+            border: '1px solid rgb(var(--border-default))',
+          }}
         >
           💡 Explain this
         </button>
@@ -179,7 +222,12 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
           onClick={() => {
             if (onOpenQuiz) onOpenQuiz()
           }}
-          style={{ whiteSpace: 'nowrap', fontSize: '0.75rem' }}
+          style={{
+            whiteSpace: 'nowrap',
+            borderRadius: '999px',
+            fontSize: '0.78rem',
+            border: '1px solid rgb(var(--border-default))',
+          }}
         >
           📝 Quiz me
         </button>
@@ -189,7 +237,12 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
           onClick={() => {
             void handleSend("Explain simply like I'm 5")
           }}
-          style={{ whiteSpace: 'nowrap', fontSize: '0.75rem' }}
+          style={{
+            whiteSpace: 'nowrap',
+            borderRadius: '999px',
+            fontSize: '0.78rem',
+            border: '1px solid rgb(var(--border-default))',
+          }}
         >
           🎈 Simpler
         </button>
@@ -199,32 +252,52 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
           onClick={() => {
             void handleSend('Give me a concrete code example')
           }}
-          style={{ whiteSpace: 'nowrap', fontSize: '0.75rem' }}
+          style={{
+            whiteSpace: 'nowrap',
+            borderRadius: '999px',
+            fontSize: '0.78rem',
+            border: '1px solid rgb(var(--border-default))',
+          }}
         >
           💻 Example
         </button>
       </div>
 
-      {/* Message List */}
+      {/* Message Stream */}
       <div
         className="tutor-messages"
         style={{
           flex: 1,
           overflowY: 'auto',
-          padding: '16px',
+          padding: '24px',
           display: 'flex',
           flexDirection: 'column',
-          gap: '12px',
+          gap: '16px',
         }}
       >
         {messages.length === 0 && (
           <div
-            style={{ textAlign: 'center', color: 'rgb(var(--text-secondary))', marginTop: '32px' }}
+            style={{
+              textAlign: 'center',
+              color: 'rgb(var(--text-secondary))',
+              margin: 'auto 0',
+              padding: '40px 20px',
+            }}
           >
-            <p style={{ margin: 0, fontWeight: 500 }}>Ask Lumora anything about this lesson!</p>
-            <span style={{ fontSize: '0.75rem', color: 'rgb(var(--text-tertiary))' }}>
-              Current position: {formatMinSec(currentSec)}
-            </span>
+            <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>✨</div>
+            <h4
+              style={{
+                margin: '0 0 6px 0',
+                fontSize: '1.1rem',
+                color: 'rgb(var(--text-primary))',
+                fontWeight: 700,
+              }}
+            >
+              Ask Lumora anything about your lesson!
+            </h4>
+            <p style={{ margin: 0, fontSize: '0.875rem', color: 'rgb(var(--text-secondary))' }}>
+              I can answer concepts, generate quizzes, debug code, and cite exact timestamps.
+            </p>
           </div>
         )}
 
@@ -233,25 +306,29 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
             key={msg.id}
             style={{
               alignSelf: msg.sender === 'USER' ? 'flex-end' : 'flex-start',
-              maxWidth: '85%',
-              padding: '10px 14px',
-              borderRadius: '12px',
+              maxWidth: '82%',
+              padding: '14px 18px',
+              borderRadius: msg.sender === 'USER' ? '20px 20px 4px 20px' : '20px 20px 20px 4px',
               background:
                 msg.sender === 'USER' ? 'rgb(var(--bg-brand-primary))' : 'rgb(var(--bg-elevated))',
               color:
                 msg.sender === 'USER' ? 'rgb(var(--text-on-brand))' : 'rgb(var(--text-primary))',
               border: msg.sender === 'USER' ? 'none' : '1px solid rgb(var(--border-default))',
-              boxShadow: '0 2px 8px rgb(var(--glass-shadow) / 0.1)',
+              boxShadow:
+                msg.sender === 'USER'
+                  ? '0 8px 24px -4px rgb(var(--bg-brand-primary) / 0.4)'
+                  : '0 4px 16px rgb(var(--glass-shadow) / 0.15)',
+              lineHeight: 1.6,
             }}
           >
-            <p style={{ margin: 0, lineHeight: 1.5 }}>{msg.content}</p>
+            <p style={{ margin: 0 }}>{msg.content}</p>
 
             {/* Citations */}
             {msg.citations && msg.citations.length > 0 && (
               <div
                 style={{
-                  marginTop: '8px',
-                  paddingTop: '6px',
+                  marginTop: '10px',
+                  paddingTop: '8px',
                   borderTop: '1px solid rgb(var(--border-default) / 0.3)',
                 }}
               >
@@ -275,8 +352,12 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
+              gap: '10px',
+              padding: '12px 18px',
+              borderRadius: '16px',
+              background: 'rgb(var(--bg-elevated))',
               color: 'rgb(var(--text-brand))',
+              width: 'fit-content',
             }}
           >
             <span className="spinner" /> Lumora is thinking...
@@ -284,7 +365,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
               type="button"
               className="btn btn--secondary btn--xs"
               onClick={handleStopGenerating}
-              style={{ marginLeft: 'auto' }}
+              style={{ marginLeft: '12px', borderRadius: '999px' }}
             >
               Stop generating
             </button>
@@ -293,34 +374,21 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input Area with Timestamp Action */}
+      {/* Input Bar */}
       <div
         className="tutor-input-area"
         style={{
-          padding: '12px',
-          borderTop: '1px solid rgb(var(--border-default))',
-          background: 'rgb(var(--bg-elevated))',
+          padding: '16px 20px',
+          borderTop: '1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha-soft))',
+          background: 'rgb(var(--bg-elevated) / 0.8)',
         }}
       >
-        <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
-          <button
-            type="button"
-            className="btn btn--outline btn--xs"
-            onClick={() => {
-              void handleSend(`What did he just say at ${formatMinSec(currentSec)}?`)
-            }}
-            style={{ fontSize: '0.75rem', flex: 1 }}
-          >
-            ⏱️ Ask about this moment ({formatMinSec(currentSec)})
-          </button>
-        </div>
-
         <form
           onSubmit={(e) => {
             e.preventDefault()
             void handleSend()
           }}
-          style={{ display: 'flex', gap: '8px' }}
+          style={{ display: 'flex', gap: '10px', alignItems: 'center' }}
         >
           <input
             type="text"
@@ -331,12 +399,20 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
             }}
             placeholder="Ask Lumora a question..."
             disabled={isGenerating}
-            style={{ flex: 1, fontSize: '0.875rem' }}
+            style={{
+              flex: 1,
+              borderRadius: '999px',
+              padding: '12px 20px',
+              fontSize: '0.9rem',
+              background: 'rgb(var(--bg-canvas))',
+              border: '1px solid rgb(var(--border-default))',
+            }}
           />
           <button
             type="submit"
             className="btn btn--primary"
             disabled={!inputQuery.trim() || isGenerating}
+            style={{ borderRadius: '999px', padding: '12px 24px', fontWeight: 600 }}
           >
             Send
           </button>
