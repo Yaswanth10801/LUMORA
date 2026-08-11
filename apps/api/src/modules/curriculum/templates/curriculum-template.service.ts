@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit } from '@nestjs/common'
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common'
 
 import { NotFoundError } from '../../../common/errors/app-error'
 import { PrismaService } from '../../../infra/prisma/prisma.service'
@@ -21,10 +21,20 @@ export interface CreateTemplateInput {
 
 @Injectable()
 export class CurriculumTemplateService implements OnModuleInit {
+  private readonly logger = new Logger(CurriculumTemplateService.name)
+
   constructor(private readonly prisma: PrismaService) {}
 
   async onModuleInit(): Promise<void> {
-    await this.seedTemplatesIfEmpty()
+    try {
+      await this.seedTemplatesIfEmpty()
+    } catch (err) {
+      this.logger.warn(
+        `Skipped template seed on startup due to database connection issue: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      )
+    }
   }
 
   async seedTemplatesIfEmpty(): Promise<void> {
