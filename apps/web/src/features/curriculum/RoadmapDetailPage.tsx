@@ -1,5 +1,5 @@
 import { Button, Card, ProgressRing } from '@lumora/ui'
-import { ArrowLeft, Award, CheckCircle2, PlayCircle, Lock } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, PlayCircle, Lock, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
@@ -103,96 +103,107 @@ export function RoadmapDetailPage() {
   const percent = Math.round((completedCount / (totalCount || 1)) * 100)
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto p-6">
+    <div className="space-y-10 max-w-6xl mx-auto py-8 px-6">
       {/* Header Bar */}
       <div className="flex items-center justify-between">
         <Link to="/learn">
-          <Button variant="ghost" size="sm">
+          <Button variant="ghost" style={{ borderRadius: '999px', padding: '8px 18px' }}>
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Roadmaps
           </Button>
         </Link>
         <div className="flex items-center gap-3">
           <Link to={`/learn/${roadmap.id}/item/item-3`}>
-            <Button variant="primary" size="sm">
+            <Button
+              variant="primary"
+              style={{ borderRadius: '999px', padding: '10px 22px', fontWeight: 700 }}
+            >
               <PlayCircle className="w-4 h-4 mr-2" />
-              Continue Lesson
+              Continue Next Lesson
             </Button>
           </Link>
         </div>
       </div>
 
-      {/* Roadmap Hero Card */}
-      <Card className="p-6 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <span className="text-xs font-semibold uppercase tracking-wider text-brand-primary">
+      {/* Spacious Hero Card */}
+      <Card
+        className="p-8 space-y-6 rounded-3xl border"
+        style={{
+          background: 'rgb(var(--glass-tint) / var(--glass-alpha-2))',
+          backdropFilter: 'blur(24px)',
+          boxShadow: '0 16px 48px -12px rgb(var(--glass-shadow) / 0.25)',
+        }}
+      >
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-8">
+          <div className="space-y-3 max-w-2xl">
+            <span className="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-brand-primary/15 text-brand-primary border border-brand-primary/25">
               {roadmap.domain}
             </span>
-            <h1 className="text-h2">{roadmap.title}</h1>
-            <p className="text-body-sm text-secondary">{roadmap.description}</p>
+            <h1 className="text-h1 font-extrabold tracking-tight mt-1">{roadmap.title}</h1>
+            <p className="text-body-md text-secondary leading-relaxed">{roadmap.description}</p>
           </div>
 
-          <div className="flex items-center gap-6 self-start md:self-center">
-            <ProgressRing value={percent} size={90} strokeWidth={8} label="Completed" />
-            <div className="space-y-1 text-xs text-secondary">
+          <div className="flex items-center gap-8 self-start md:self-center bg-surface/40 p-6 rounded-2xl border border-border/50">
+            <ProgressRing value={percent} size={96} strokeWidth={8} label="Completed" />
+            <div className="space-y-1.5 text-sm text-secondary">
               <div>
-                <strong>
+                <strong className="text-primary text-base">
                   {completedCount} of {totalCount}
                 </strong>{' '}
-                items complete
+                items completed
               </div>
               <div>
-                <strong>{roadmap.totalHours}h</strong> total estimated time
+                <strong className="text-primary">{roadmap.totalHours}h</strong> total estimated
+                study time
               </div>
-              <div className="flex items-center gap-1 text-brand-primary font-semibold mt-2">
-                <Award className="w-4 h-4" /> Skill Badge Progress
+              <div className="flex items-center gap-1.5 text-brand-primary font-semibold mt-3">
+                <Sparkles className="w-4 h-4" /> Mastery Badge Progress
               </div>
             </div>
           </div>
         </div>
       </Card>
 
-      {/* Modules List */}
-      <div className="space-y-6">
-        <h2 className="text-h3">Curriculum Modules</h2>
+      {/* Spacious Modules List */}
+      <div className="space-y-8">
+        <h2 className="text-h2 font-extrabold tracking-tight">Curriculum Modules</h2>
 
         {roadmap.modules.map((mod, modIdx) => (
-          <Card key={mod.id} className="p-6 space-y-4">
-            <div className="flex items-start justify-between border-b pb-3">
-              <div>
-                <h3 className="text-h3">{mod.title}</h3>
-                <p className="text-body-xs text-secondary mt-0.5">{mod.description}</p>
+          <Card key={mod.id} className="p-8 space-y-6 rounded-3xl border">
+            <div className="flex items-start justify-between border-b border-border/40 pb-4">
+              <div className="space-y-1">
+                <h3 className="text-h2 font-bold">{mod.title}</h3>
+                <p className="text-body-sm text-secondary">{mod.description}</p>
               </div>
-              <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-surface border text-secondary">
+              <span className="text-xs font-mono font-semibold px-3 py-1.5 rounded-full bg-surface border text-secondary">
                 Module {modIdx + 1}
               </span>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-3">
               {mod.items.map((item) => (
                 <div
                   key={item.id}
-                  className={`flex items-center justify-between p-3.5 rounded-xl border transition-all ${
+                  className={`flex items-center justify-between p-5 rounded-2xl border transition-all duration-200 ${
                     item.isCurrent
-                      ? 'border-brand-primary bg-brand-primary/10 shadow-sm'
+                      ? 'border-brand-primary/60 bg-brand-primary/10 shadow-md'
                       : item.isCompleted
-                        ? 'border-surface bg-surface/40'
-                        : 'border-border bg-canvas/40'
+                        ? 'border-surface bg-surface/30'
+                        : 'border-border/40 bg-canvas/30'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-4">
                     {item.isCompleted ? (
-                      <CheckCircle2 className="w-5 h-5 text-success flex-shrink-0" />
+                      <CheckCircle2 className="w-6 h-6 text-success flex-shrink-0" />
                     ) : item.isCurrent ? (
-                      <PlayCircle className="w-5 h-5 text-brand-primary flex-shrink-0 animate-pulse" />
+                      <PlayCircle className="w-6 h-6 text-brand-primary flex-shrink-0 animate-pulse" />
                     ) : (
-                      <Lock className="w-4 h-4 text-tertiary flex-shrink-0" />
+                      <Lock className="w-5 h-5 text-tertiary flex-shrink-0" />
                     )}
                     <div>
-                      <h4 className="text-sm font-semibold text-primary">{item.title}</h4>
-                      <div className="flex items-center gap-3 text-xs text-secondary mt-0.5">
-                        <span className="uppercase font-mono text-[10px] tracking-wide">
+                      <h4 className="text-base font-bold text-primary">{item.title}</h4>
+                      <div className="flex items-center gap-3 text-xs text-secondary mt-1">
+                        <span className="uppercase font-mono text-[11px] tracking-wide font-semibold text-brand-primary">
                           {item.type}
                         </span>
                         <span>•</span>
@@ -206,7 +217,7 @@ export function RoadmapDetailPage() {
                       variant={
                         item.isCurrent ? 'primary' : item.isCompleted ? 'secondary' : 'ghost'
                       }
-                      size="sm"
+                      style={{ borderRadius: '999px', padding: '8px 20px', fontWeight: 600 }}
                     >
                       {item.isCompleted ? 'Review' : item.isCurrent ? 'Start' : 'View'}
                     </Button>
