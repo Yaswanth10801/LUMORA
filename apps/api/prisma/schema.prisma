@@ -1,22 +1,21 @@
-// Lumora database schema — planner.md Slice 3, Step 3.4, Slice 5 & Slice 6.
-
-generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "cjs"
-}
+// Prisma schema file — LUMORA V2 Database Definition
+// Ground truth for database structure across all slices.
 
 datasource db {
   provider = "postgresql"
 }
 
-// ─── PEOPLE ──────────────────────────────────────────────────────────────────
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+// ─── USER & AUTH ─────────────────────────────────────────────────────────────
 
 model User {
   id          String    @id @default(uuid()) @db.Uuid
   email       String    @unique
-  name        String?
-  bio         String?
+  displayName String?
   avatarUrl   String?
   role        Role      @default(LEARNER)
   onboardedAt DateTime?
@@ -35,6 +34,11 @@ model User {
   adaptationLogs         AdaptationLog[]
   resourceSelectionLogs  ResourceSelectionLog[]
   learningMemories       LearningMemory[]
+  tutorSessions          TutorSession[]
+  quizAttempts           QuizAttempt[]
+  flashcards             Flashcard[]
+  flashcardReviews       FlashcardReview[]
+  exerciseAttempts       ExerciseAttempt[]
 
   @@index([deletedAt])
 }
@@ -92,59 +96,44 @@ model AuditLog {
 
   @@index([userId, createdAt])
   @@index([action, createdAt])
-  @@index([createdAt])
 }
 
 enum AuditAction {
-  LOGIN
-  LOGOUT
-  PASSWORD_CHANGE
-  EMAIL_CHANGE
-  ACCOUNT_DELETION
+  USER_LOGIN
+  USER_LOGOUT
+  USER_SIGNUP
+  USER_UPDATE
+  USER_DELETE
   ROLE_CHANGE
-  ADMIN_ACTION
-  DATA_EXPORT
+  SYSTEM_CONFIG_UPDATE
 }
 
-model FeatureFlag {
-  id                String   @id @default(uuid()) @db.Uuid
-  key               String   @unique
-  description       String
-  enabled           Boolean  @default(false)
-  rolloutPercentage Int      @default(0)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
-  @@index([enabled])
-}
+// ─── AI INFRASTRUCTURE ────────────────────────────────────────────────────────
 
 model AiUsageRecord {
   id String @id @default(uuid()) @db.Uuid
 
-  userId   String? @db.Uuid
-  tenantId String
+  userId     String? @db.Uuid
+  templateId String
+  model      String
+  provider   String
 
-  provider        String
-  model           String
-  templateId      String?
-  templateVersion Int?
-
-  inputTokens Int
+  inputTokens  Int
   outputTokens Int
-  totalTokens Int
-  costUsd     Decimal @db.Decimal(10, 6)
+  totalTokens  Int
+  costUsd      Float
 
-  cacheStatus AiCacheStatus @default(MISS)
   latencyMs   Int
+  cacheStatus AiCacheStatus
   retryCount  Int           @default(0)
 
   createdAt DateTime @default(now())
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
-  @@index([tenantId, createdAt])
   @@index([userId, createdAt])
-  @@index([provider, model, createdAt])
+  @@index([templateId, createdAt])
+  @@index([createdAt])
 }
 
 enum AiCacheStatus {
@@ -249,21 +238,23 @@ model Goal {
 }
 
 model Roadmap {
-  id             String   @id @default(uuid()) @db.Uuid
-  userId         String   @db.Uuid
-  goalId         String   @db.Uuid
-  title          String
-  domain         String
-  status         String   @default("ACTIVE")
-  totalHours     Float    @default(0)
-  completedHours Float    @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @db.Uuid
+  goalId           String   @db.Uuid
+  title            String
+  targetSkillSlug  String
+  targetDate       DateTime?
+  estimatedHours   Float
+  difficultyLevel  String   @default("INTERMEDIATE")
+  prerequisites    Json
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  goal           Goal            @relation(fields: [goalId], references: [id], onDelete: Cascade)
-  modules        RoadmapModule[]
-  adaptationLogs AdaptationLog[]
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal            Goal             @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  modules         RoadmapModule[]
+  progressRecords ProgressRecord[]
+  adaptationLogs  AdaptationLog[]
 
   @@index([userId, createdAt])
 }
@@ -271,11 +262,10 @@ model Roadmap {
 model RoadmapModule {
   id          String   @id @default(uuid()) @db.Uuid
   roadmapId   String   @db.Uuid
+  orderIndex  Int
   title       String
   description String
-  orderIndex  Int
-  isUnlocked  Boolean  @default(false)
-  isCompleted Boolean  @default(false)
+  skillSlug   String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -285,81 +275,73 @@ model RoadmapModule {
   @@index([roadmapId, orderIndex])
 }
 
-enum LearningItemType {
-  VIDEO
-  ARTICLE
-  QUIZ
-  FLASHCARDS
-  PRACTICE
-  DOCS
-  PDF
-  REPOSITORY
-}
-
 model LearningItem {
-  id          String           @id @default(uuid()) @db.Uuid
-  moduleId    String           @db.Uuid
-  resourceId  String?          @db.Uuid
-  skillSlug   String?
-  title       String
-  type        LearningItemType @default(ARTICLE)
-  estMinutes  Int              @default(15)
-  isRequired  Boolean          @default(true)
-  isCompleted Boolean          @default(false)
-  orderIndex  Int
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  id                     String   @id @default(uuid()) @db.Uuid
+  moduleId               String   @db.Uuid
+  orderIndex             Int
+  title                  String
+  type                   String   @default("VIDEO") // VIDEO, ARTICLE, EXERCISE
+  estimatedMinutes       Int      @default(15)
+  skillSlug              String
+  primaryResourceId      String?  @db.Uuid
+  alternativeResourceIds Json
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
 
-  module                 RoadmapModule          @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  resource               Resource?              @relation(fields: [resourceId], references: [id], onDelete: SetNull)
-  progressRecords        ProgressRecord[]
-  resourceSelectionLogs  ResourceSelectionLog[]
+  module                RoadmapModule          @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  primaryResource       Resource?              @relation(fields: [primaryResourceId], references: [id], onDelete: SetNull)
+  progressRecords       ProgressRecord[]
+  resourceSelectionLogs ResourceSelectionLog[]
 
   @@index([moduleId, orderIndex])
 }
 
 model ProgressRecord {
-  id              String   @id @default(uuid()) @db.Uuid
-  userId          String   @db.Uuid
-  learningItemId  String   @db.Uuid
-  progressPercent Float    @default(0)
-  status          String   @default("IN_PROGRESS")
-  updatedAt       DateTime @updatedAt
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @db.Uuid
+  roadmapId      String    @db.Uuid
+  learningItemId String    @db.Uuid
+  status         String    @default("NOT_STARTED") // NOT_STARTED, IN_PROGRESS, COMPLETED
+  progressPct    Float     @default(0)
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roadmap      Roadmap      @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
   learningItem LearningItem @relation(fields: [learningItemId], references: [id], onDelete: Cascade)
 
   @@unique([userId, learningItemId])
+  @@index([userId, roadmapId])
 }
 
 model AdaptationLog {
-  id        String   @id @default(uuid()) @db.Uuid
-  roadmapId String   @db.Uuid
-  userId    String   @db.Uuid
-  reason    String
-  changes   Json
-  createdAt DateTime @default(now())
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  roadmapId  String   @db.Uuid
+  trigger    String   // QUIZ_FAILED, SPEED_TOO_FAST, USER_REQUEST
+  changes    Json     // Array of structural changes
+  createdAt  DateTime @default(now())
 
-  roadmap Roadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roadmap Roadmap @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
 
-  @@index([roadmapId, createdAt])
+  @@index([userId, roadmapId])
 }
 
-// ─── CONTENT INTELLIGENCE (SLICE 6) ──────────────────────────────────────────
+// ─── CONTENT INTELLIGENCE (SLICE 6) ─────────────────────────────────────────
 
 enum ResourceType {
-  YOUTUBE_VIDEO
+  YOUTUBE
   ARTICLE
-  OFFICIAL_DOCS
-  GITHUB_REPO
-  PDF_DOCUMENT
+  DOCUMENT
 }
 
 enum TranscriptStatus {
-  AVAILABLE
-  AUTO_GENERATED
-  UNAVAILABLE
+  PENDING
+  PROCESSING
+  READY
+  FAILED
 }
 
 model Resource {
@@ -371,12 +353,11 @@ model Resource {
   description       String?
   thumbnailUrl      String?
   channelName       String?
-  viewCount         BigInt           @default(0)
-  likeCount         BigInt           @default(0)
   durationSeconds   Int              @default(0)
-  publishedAt       DateTime?
-  hasTranscript     Boolean          @default(false)
-  transcriptStatus  TranscriptStatus @default(UNAVAILABLE)
+  transcriptStatus  TranscriptStatus @default(PENDING)
+  qualityScore      Float            @default(0)
+  freshnessScore    Float            @default(0)
+  pedagogyScore     Float            @default(0)
   rankScore         Float            @default(0)
   rankReason        String?
   isDeadLink        Boolean          @default(false)
@@ -443,7 +424,7 @@ model Chunk {
 model LearningMemory {
   id         String   @id @default(uuid()) @db.Uuid
   userId     String   @db.Uuid
-  category   String   // 'preference' | 'strength' | 'weakness' | 'misconception'
+  category   String   // 'preference' | 'strength' | 'weakness' | 'misconception' | 'background'
   content    String
   confidence Float    @default(1.0)
   createdAt  DateTime @default(now())
@@ -466,4 +447,153 @@ model Citation {
 
   @@index([chatMessageId])
   @@index([chunkId])
+}
+
+// ─── AI TUTOR & INTERACTIVE LEARNING (SLICE 8) ──────────────────────────────
+
+enum TutorMode {
+  EXPLAIN
+  SOCRATIC
+  ELI5
+  DEEP_DIVE
+  DEBUG
+  REVIEW
+}
+
+model TutorSession {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @db.Uuid
+  resourceId     String?   @db.Uuid
+  learningItemId String?   @db.Uuid
+  mode           TutorMode @default(EXPLAIN)
+  title          String    @default("Tutoring Session")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  messages TutorMessage[]
+
+  @@index([userId, createdAt])
+}
+
+model TutorMessage {
+  id         String   @id @default(uuid()) @db.Uuid
+  sessionId  String   @db.Uuid
+  sender     String   // 'USER' | 'TUTOR'
+  content    String
+  mode       TutorMode @default(EXPLAIN)
+  startSec   Int?
+  citations  Json?    // [{ markerIndex: number, chunkId: string, quote: string }]
+  createdAt  DateTime @default(now())
+
+  session TutorSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+}
+
+model Quiz {
+  id             String   @id @default(uuid()) @db.Uuid
+  resourceId     String   @db.Uuid
+  title          String
+  skillSlug      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+
+  @@index([resourceId])
+}
+
+model QuizQuestion {
+  id           String   @id @default(uuid()) @db.Uuid
+  quizId       String   @db.Uuid
+  type         String   // MULTIPLE_CHOICE, TRUE_FALSE, FILL_BLANK, SHORT_ANSWER
+  prompt       String
+  options      Json?    // Array of option strings
+  correctOption Int
+  explanations Json     // Map or array explaining why each option is right/wrong
+  skillSlug    String
+  difficulty   Int      @default(1)
+  createdAt    DateTime @default(now())
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId])
+}
+
+model QuizAttempt {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  quizId    String   @db.Uuid
+  scorePct  Float
+  answers   Json     // [{ questionId, selectedOption, isCorrect, feedback }]
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([userId, quizId])
+}
+
+model Flashcard {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  resourceId     String?  @db.Uuid
+  front          String
+  back           String
+  interval       Float    @default(1.0) // FSRS interval in days
+  easeFactor     Float    @default(2.5) // FSRS ease factor
+  repetition     Int      @default(0)
+  dueDate        DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  reviews FlashcardReview[]
+
+  @@index([userId, dueDate])
+}
+
+model FlashcardReview {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  flashcardId String   @db.Uuid
+  rating      String   // AGAIN, HARD, GOOD, EASY
+  createdAt   DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  flashcard Flashcard @relation(fields: [flashcardId], references: [id], onDelete: Cascade)
+
+  @@index([userId, flashcardId])
+}
+
+model PracticeExercise {
+  id          String   @id @default(uuid()) @db.Uuid
+  resourceId  String?  @db.Uuid
+  title       String
+  task        String
+  starterCode String?
+  hints       Json     // [nudge, concept, structure, full_solution]
+  createdAt   DateTime @default(now())
+
+  attempts ExerciseAttempt[]
+
+  @@index([resourceId])
+}
+
+model ExerciseAttempt {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  exerciseId String   @db.Uuid
+  hintLevel  Int      @default(0)
+  isSolved   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise PracticeExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@index([userId, exerciseId])
 }

@@ -11,6 +11,7 @@ import { ContentModule } from './modules/content/content.module'
 import { CurriculumModule } from './modules/curriculum/curriculum.module'
 import { HealthModule } from './modules/health/health.module'
 import { KnowledgeModule } from './modules/knowledge/knowledge.module'
+import { TutorModule } from './modules/tutor/tutor.module'
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { KnowledgeModule } from './modules/knowledge/knowledge.module'
     CurriculumModule,
     ContentModule,
     KnowledgeModule,
+    TutorModule,
     RateLimitModule,
     HealthModule,
   ],

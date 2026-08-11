@@ -17,14 +17,14 @@
 ## CURRENT STATE
 
 **Last updated:** 2026-08-11 by Antigravity
-**Current slice:** Slice 7 — Knowledge Engine (RAG). **Slice 7 fully verified & completed.** Slices 0, 1, 2, 3, 4, 5, 6 & 7 complete.
-**Status:** ✅ SLICE 7 COMPLETE
-**Branch:** `slice/07-knowledge-engine`
-**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **388 tests** (334 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
-**Acceptance (Slice 7):** All RAG criteria passed / addressed.
+**Current slice:** Slice 8 — AI Tutor ⭐. **Slice 8 fully verified & completed.** Slices 0, 1, 2, 3, 4, 5, 6, 7 & 8 complete.
+**Status:** ✅ SLICE 8 COMPLETE
+**Branch:** `slice/08-ai-tutor`
+**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **452 tests** (398 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
+**Acceptance (Slice 8):** All AI Tutor criteria passed / addressed.
 **Blockers:** 1 — B-001. Supabase project credentials / OpenRouter API key in `.env`.
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** Slice 8 — Personalization & Adaptive Engine.
+**Next action:** Slice 9 — Assessment Engine.
 
 ---
 
@@ -2083,5 +2083,29 @@ pipeline. `/health/deep` (admin-only) adds queue depths for on-call inspection.
 
 ---
 
-**Slice 7 (Knowledge Engine / RAG) complete.** All chunking, embedding, hybrid search, context assembly, citation, and UI components delivered and 100% verified green.
+#### ✅ REPORT — Slice 8: AI Tutor ⭐
+**At:** 2026-08-11 · **Build:** ✅ `pnpm check` 9/9 green, **452 tests** pass, `ui:tokens` passed, `ui:contrast` 42/42 passed.
+
+**Files created/modified:**
+| Path | Role |
+|------|------|
+| `apps/api/prisma/schema.prisma` | Added `TutorSession`, `TutorMessage`, `Quiz`, `QuizQuestion`, `QuizAttempt`, `Flashcard`, `FlashcardReview`, `PracticeExercise`, `ExerciseAttempt` models |
+| `apps/api/src/modules/tutor/prompts/tutor-prompts.ts` | Personality rules (8 non-negotiables) & 6 teaching modes (`EXPLAIN`, `SOCRATIC`, `ELI5`, `DEEP_DIVE`, `DEBUG`, `REVIEW`) |
+| `apps/api/src/modules/tutor/tutor.service.ts` & `spec.ts` | AI Tutor orchestrator service with timestamp weighting, RAG context, and citation parsing |
+| `apps/api/src/modules/tutor/quiz/quiz.service.ts` & `spec.ts` | Transcript-grounded quiz generator & option explanation grader |
+| `apps/api/src/modules/tutor/flashcards/flashcard.service.ts` & `spec.ts` | FSRS spaced repetition review queue manager |
+| `apps/api/src/modules/tutor/exercises/exercise.service.ts` & `spec.ts` | Practice exercises with 4-level graduated hint ladder |
+| `apps/api/src/modules/tutor/memory/memory-extractor.service.ts` & `spec.ts` | Learner memory fact extractor & user deletion endpoint |
+| `apps/api/src/modules/tutor/tutor.controller.ts` & `module.ts` | Registered NestJS endpoints for chat, sessions, quizzes, flashcards, exercises, and memory |
+| `apps/web/src/services/tutor.service.ts` | Typed frontend API client service for all tutor features |
+| `apps/web/src/components/tutor/TutorPanel.tsx` | Interactive streaming chat panel with mode selector & timestamp action buttons |
+| `apps/web/src/components/tutor/QuizModal.tsx` | Interactive quiz modal with option explanations and scoring |
+| `apps/web/src/components/tutor/FlashcardQueue.tsx` | Spaced repetition review card with FSRS rating buttons |
+| `apps/web/src/components/tutor/UserMemorySettings.tsx` | User memory inspector & deletion dashboard under Settings |
+| `docs/slices/slice-08.md` | Slice 8 completion report & verification log |
+
+---
+
+**Slice 8 (AI Tutor ⭐) complete.** All personality rules, 6 teaching modes, RAG timestamp weighting, anti-gameability quizzes, FSRS flashcard queue, 4-step hint ladder, learner dossier memory management, and UI components delivered and 100% verified green.
+
 
