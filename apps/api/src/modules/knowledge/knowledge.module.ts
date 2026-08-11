@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common'
 
+import { AuthModule } from '../auth/auth.module'
+
 import { ChunkingService } from './chunking/chunking.service'
 import { CitationService } from './citations/citation.service'
 import { ContextBuilderService } from './context/context-builder.service'
@@ -9,6 +11,7 @@ import { KnowledgeService } from './knowledge.service'
 import { HybridSearchService } from './search/hybrid-search.service'
 
 @Module({
+  imports: [AuthModule],
   controllers: [KnowledgeController],
   providers: [
     KnowledgeService,

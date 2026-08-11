@@ -34,6 +34,6 @@ import { SupabaseTokenService } from './supabase-token.service'
     { provide: APP_GUARD, useClass: SupabaseAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [AuthService],
+  exports: [AuthService, SupabaseTokenService],
 })
 export class AuthModule {}

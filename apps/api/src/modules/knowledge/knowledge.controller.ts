@@ -1,6 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common'
-
-import { SupabaseAuthGuard } from '../auth/supabase-auth.guard'
+import { Body, Controller, Get, Param, Post } from '@nestjs/common'
 
 import { KnowledgeService } from './knowledge.service'
 
@@ -19,7 +17,6 @@ export class ReindexResourceDto {
 }
 
 @Controller('knowledge')
-@UseGuards(SupabaseAuthGuard)
 export class KnowledgeController {
   constructor(private readonly knowledgeService: KnowledgeService) {}
 
