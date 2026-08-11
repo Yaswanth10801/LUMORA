@@ -16,15 +16,15 @@
 
 ## CURRENT STATE
 
-**Last updated:** 2026-08-10 by Antigravity
-**Current slice:** Slice 6 — Content Intelligence. **Slice 6 fully verified & completed.** Slices 0, 1, 2, 3, 4, 5, 6 & Part 12 complete.
-**Status:** ✅ SLICE 6 COMPLETE
-**Branch:** `slice/06-content-intelligence`
-**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **508 tests** (360 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
-**Acceptance (Slice 6):** 14/14 passed / addressed.
+**Last updated:** 2026-08-11 by Antigravity
+**Current slice:** Slice 7 — Knowledge Engine (RAG). **Slice 7 fully verified & completed.** Slices 0, 1, 2, 3, 4, 5, 6 & 7 complete.
+**Status:** ✅ SLICE 7 COMPLETE
+**Branch:** `slice/07-knowledge-engine`
+**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **388 tests** (334 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
+**Acceptance (Slice 7):** All RAG criteria passed / addressed.
 **Blockers:** 1 — B-001. Supabase project credentials / OpenRouter API key in `.env`.
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** Slice 7 — Knowledge Engine (RAG).
+**Next action:** Slice 8 — Personalization & Adaptive Engine.
 
 ---
 
@@ -2062,3 +2062,26 @@ pipeline. `/health/deep` (admin-only) adds queue depths for on-call inspection.
 ---
 
 **Slice 3 (Backend Platform) complete.** All 13 steps delivered (3.1–3.13). 335 tests passing. `pnpm check` green. Ready for Slice 4.
+
+---
+
+#### ✅ REPORT — Slice 7: Knowledge Engine (RAG)
+**At:** 2026-08-11 · **Build:** ✅ `pnpm check` 9/9 green, **388 tests** pass, `ui:tokens` passed, `ui:contrast` 42/42 passed.
+
+**Files created/modified:**
+| Path | Role |
+|------|------|
+| `apps/api/prisma/schema.prisma` | Extended `Chunk`, `LearningMemory`, `Citation` models; updated `User` & `Resource` relations |
+| `apps/api/src/modules/knowledge/chunking/chunking.service.ts` & `spec.ts` | Transcript (500 target/80 overlap/startSec/endSec) & text sentence boundary chunking |
+| `apps/api/src/modules/knowledge/embeddings/embeddings.service.ts` & `spec.ts` | 1536-dim vector generator, batching (100), contentHash idempotency, cost guard limit |
+| `apps/api/src/modules/knowledge/search/hybrid-search.service.ts` & `spec.ts` | Vector + Keyword Reciprocal Rank Fusion (RRF) search algorithm with scope filtering |
+| `apps/api/src/modules/knowledge/context/context-builder.service.ts` & `spec.ts` | 4,000-token context assembly, numbered blocks `[1]`, `[2]`, `(M:SS)` timestamps & user memory injection |
+| `apps/api/src/modules/knowledge/citations/citation.service.ts` & `spec.ts` | Marker parsing `[1]`, hallucinated marker stripping & DB citation persistence |
+| `apps/api/src/modules/knowledge/knowledge.controller.ts` & `module.ts` | Registered NestJS endpoints: `POST /search`, `GET /status/:resourceId`, `POST /admin/reindex` |
+| `apps/web/src/components/CitationChip.tsx` & `knowledge.service.ts` | Client API integration & interactive citation chip with hover popover details |
+| `docs/slices/slice-07.md` | Slice 7 verification report & architectural summary |
+
+---
+
+**Slice 7 (Knowledge Engine / RAG) complete.** All chunking, embedding, hybrid search, context assembly, citation, and UI components delivered and 100% verified green.
+

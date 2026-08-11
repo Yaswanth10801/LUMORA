@@ -34,6 +34,7 @@ model User {
   progressRecords        ProgressRecord[]
   adaptationLogs         AdaptationLog[]
   resourceSelectionLogs  ResourceSelectionLog[]
+  learningMemories       LearningMemory[]
 
   @@index([deletedAt])
 }
@@ -385,6 +386,7 @@ model Resource {
   learningItems         LearningItem[]
   transcripts           Transcript[]
   resourceSelectionLogs ResourceSelectionLog[]
+  chunks                Chunk[]
 
   @@unique([type, externalId])
   @@index([type, rankScore])
@@ -417,4 +419,51 @@ model ResourceSelectionLog {
   resource     Resource     @relation(fields: [selectedResourceId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+model Chunk {
+  id               String   @id @default(uuid()) @db.Uuid
+  resourceId       String   @db.Uuid
+  startSec         Int
+  endSec           Int
+  content          String
+  contentHash      String
+  tokenCount       Int
+  embeddingModel   String   @default("text-embedding-3-small")
+  embeddingVersion String   @default("v1")
+  createdAt        DateTime @default(now())
+
+  resource Resource   @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  citations Citation[]
+
+  @@index([resourceId])
+  @@index([contentHash])
+}
+
+model LearningMemory {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  category   String   // 'preference' | 'strength' | 'weakness' | 'misconception'
+  content    String
+  confidence Float    @default(1.0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, category])
+}
+
+model Citation {
+  id            String   @id @default(uuid()) @db.Uuid
+  chatMessageId String?  @db.Uuid
+  chunkId       String   @db.Uuid
+  markerIndex   Int
+  quote         String
+  createdAt     DateTime @default(now())
+
+  chunk Chunk @relation(fields: [chunkId], references: [id], onDelete: Cascade)
+
+  @@index([chatMessageId])
+  @@index([chunkId])
 }

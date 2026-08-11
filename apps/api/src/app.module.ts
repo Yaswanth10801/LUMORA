@@ -10,6 +10,7 @@ import { AuthModule } from './modules/auth/auth.module'
 import { ContentModule } from './modules/content/content.module'
 import { CurriculumModule } from './modules/curriculum/curriculum.module'
 import { HealthModule } from './modules/health/health.module'
+import { KnowledgeModule } from './modules/knowledge/knowledge.module'
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { HealthModule } from './modules/health/health.module'
     AiModule,
     CurriculumModule,
     ContentModule,
+    KnowledgeModule,
     RateLimitModule,
     HealthModule,
   ],
