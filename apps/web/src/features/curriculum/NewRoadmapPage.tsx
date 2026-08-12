@@ -122,7 +122,7 @@ export function NewRoadmapPage() {
                 with {Math.round(matchResult.confidence * 100)}% confidence.
               </p>
               <Button variant="primary" className="w-full" onClick={handleGenerate}>
-                Generate Personalised Roadmap
+                Generate Personalized Roadmap
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </div>

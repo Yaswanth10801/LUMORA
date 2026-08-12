@@ -87,7 +87,7 @@ export function LearnPage() {
               width: 'fit-content',
             }}
           >
-            <Sparkles className="w-4 h-4" /> AI Personalised Curricula
+            <Sparkles className="w-4 h-4" /> AI-Personalized Learning Curriculum
           </div>
           <h1
             style={{
