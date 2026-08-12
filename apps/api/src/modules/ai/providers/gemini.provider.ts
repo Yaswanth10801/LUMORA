@@ -44,7 +44,11 @@ export class GeminiProvider implements LlmProvider {
   ): Promise<ChatCompletionResponse> {
     const env = getEnv()
     const apiKey = env.GEMINI_API_KEY ?? DEFAULT_GEMINI_KEY
-    const model = request.model ?? 'gemini-2.0-flash'
+    const requestedModel = request.model ?? 'gemini-3.5-flash'
+    const model =
+      requestedModel.startsWith('gpt') || requestedModel.startsWith('claude')
+        ? 'gemini-3.5-flash'
+        : requestedModel
 
     const systemMsg = request.messages.find((m) => m.role === 'system')
     const chatMsgs = request.messages.filter((m) => m.role !== 'system')
@@ -110,7 +114,10 @@ export class GeminiProvider implements LlmProvider {
   async embeddings(request: EmbeddingRequest, signal?: AbortSignal): Promise<EmbeddingResponse> {
     const env = getEnv()
     const apiKey = env.GEMINI_API_KEY ?? DEFAULT_GEMINI_KEY
-    const model = request.model ?? 'text-embedding-004'
+    const requestedModel = request.model ?? 'gemini-embedding-2'
+    const model = requestedModel.startsWith('text-embedding')
+      ? 'gemini-embedding-2'
+      : requestedModel
 
     const vectors: number[][] = []
     const fallbackVector: number[] = new Array<number>(1536).fill(0)
