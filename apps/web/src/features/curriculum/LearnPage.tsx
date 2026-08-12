@@ -47,88 +47,274 @@ export function LearnPage() {
   ])
 
   return (
-    <div className="space-y-10 max-w-6xl mx-auto py-8 px-6">
+    <div
+      style={{
+        maxWidth: '1200px',
+        margin: '0 auto',
+        padding: '36px 24px 64px 24px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '40px',
+      }}
+    >
       {/* Airy Hero Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-4 border-b border-border/40">
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-primary/10 text-brand-primary font-semibold text-xs uppercase tracking-wider border border-brand-primary/20">
-            <Sparkles className="w-3.5 h-3.5" /> AI Personalised Curricula
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          paddingBottom: '24px',
+          borderBottom: '1px solid rgb(var(--border-default) / 0.4)',
+          flexWrap: 'wrap',
+          gap: '20px',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '6px 14px',
+              borderRadius: '999px',
+              background: 'rgb(var(--bg-brand-primary) / 0.12)',
+              color: 'rgb(var(--text-brand))',
+              fontWeight: 700,
+              fontSize: '0.78rem',
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+              border: '1px solid rgb(var(--bg-brand-primary) / 0.25)',
+              width: 'fit-content',
+            }}
+          >
+            <Sparkles className="w-4 h-4" /> AI Personalised Curricula
           </div>
-          <h1 className="text-h1 font-extrabold tracking-tight">Your Learning Roadmaps</h1>
-          <p className="text-body-md text-secondary max-w-xl">
+          <h1
+            style={{
+              margin: 0,
+              fontSize: '2.25rem',
+              fontWeight: 900,
+              letterSpacing: '-0.03em',
+              color: 'rgb(var(--text-primary))',
+            }}
+          >
+            Your Learning Roadmaps
+          </h1>
+          <p
+            style={{
+              margin: 0,
+              fontSize: '1rem',
+              color: 'rgb(var(--text-secondary))',
+              maxWidth: '600px',
+              lineHeight: 1.6,
+            }}
+          >
             Human-verified, AI-orchestrated learning paths tailored to your exact pace and career
             goals.
           </p>
         </div>
+
         <Link to="/learn/new">
           <Button
             variant="primary"
             style={{
               borderRadius: '999px',
-              padding: '12px 24px',
+              padding: '14px 28px',
               fontWeight: 700,
               fontSize: '0.95rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              boxShadow: '0 8px 24px -4px rgb(var(--bg-brand-primary) / 0.4)',
             }}
           >
-            <Plus className="w-4 h-4 mr-2" />
+            <Plus className="w-4 h-4" />
             New Goal & Roadmap
           </Button>
         </Link>
       </div>
 
       {/* Spacious Roadmaps Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))',
+          gap: '32px',
+        }}
+      >
         {roadmaps.map((r) => {
           const percent = Math.round((r.completedHours / (r.totalHours || 1)) * 100)
+          const completedModules = r.modules.filter((m) => m.isCompleted).length
+
           return (
             <Card
               key={r.id}
-              className="p-8 space-y-6 rounded-3xl border transition-all duration-300 hover:border-brand-primary/60 hover:shadow-2xl"
               style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '28px',
+                padding: '36px 40px',
+                borderRadius: '28px',
                 background: 'rgb(var(--glass-tint) / var(--glass-alpha-2))',
                 backdropFilter: 'blur(24px)',
-                boxShadow: '0 12px 40px -10px rgb(var(--glass-shadow) / 0.2)',
+                WebkitBackdropFilter: 'blur(24px)',
+                border: '1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha-soft))',
+                boxShadow: '0 20px 50px -10px rgb(var(--glass-shadow) / 0.25)',
+                transition:
+                  'transform 240ms cubic-bezier(0.32, 0.72, 0, 1), border-color 240ms ease',
               }}
             >
-              <div className="flex items-start justify-between gap-4">
-                <div className="space-y-2">
-                  <span className="text-xs uppercase tracking-wider font-bold px-3 py-1 rounded-full bg-brand-primary/15 text-brand-primary border border-brand-primary/25">
+              {/* Header block with domain badge & progress ring */}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  gap: '24px',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.08em',
+                      padding: '4px 14px',
+                      borderRadius: '999px',
+                      background: 'rgb(var(--bg-brand-primary) / 0.15)',
+                      color: 'rgb(var(--text-brand))',
+                      border: '1px solid rgb(var(--bg-brand-primary) / 0.25)',
+                      width: 'fit-content',
+                    }}
+                  >
                     {r.domain}
                   </span>
-                  <h2 className="text-h2 font-extrabold tracking-tight mt-2">{r.title}</h2>
+                  <h2
+                    style={{
+                      margin: '4px 0 0 0',
+                      fontSize: '1.65rem',
+                      fontWeight: 900,
+                      letterSpacing: '-0.02em',
+                      color: 'rgb(var(--text-primary))',
+                    }}
+                  >
+                    {r.title}
+                  </h2>
                 </div>
-                <div className="flex-shrink-0">
-                  <ProgressRing value={percent} size={76} strokeWidth={7} label="Completed" />
+
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '4px',
+                    flexShrink: 0,
+                  }}
+                >
+                  <ProgressRing value={percent} size={84} strokeWidth={8} label="Completed" />
                 </div>
               </div>
 
-              <div className="flex items-center gap-6 text-sm text-secondary border-y py-4 border-border/40">
-                <span className="flex items-center gap-2 font-medium">
-                  <Clock className="w-4 h-4 text-brand-primary" />
-                  {r.totalHours}h estimated
-                </span>
-                <span className="flex items-center gap-2 font-medium">
-                  <CheckCircle2 className="w-4 h-4 text-success" />
-                  {r.modules.filter((m) => m.isCompleted).length}/{r.modules.length} modules
-                  complete
-                </span>
+              {/* Spacious Stats Card Pill Box */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '28px',
+                  padding: '18px 24px',
+                  borderRadius: '20px',
+                  background: 'rgb(var(--bg-sunken) / 0.55)',
+                  border: '1px solid rgb(var(--border-default) / 0.4)',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    fontSize: '0.925rem',
+                    fontWeight: 600,
+                    color: 'rgb(var(--text-primary))',
+                  }}
+                >
+                  <Clock className="w-4 h-4" style={{ color: 'rgb(var(--text-brand))' }} />
+                  <span>{r.totalHours}h estimated</span>
+                </div>
+
+                <div
+                  style={{
+                    width: '1px',
+                    height: '18px',
+                    background: 'rgb(var(--border-default) / 0.5)',
+                  }}
+                />
+
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    fontSize: '0.925rem',
+                    fontWeight: 600,
+                    color: 'rgb(var(--text-success))',
+                  }}
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>
+                    {completedModules}/{r.modules.length} modules complete
+                  </span>
+                </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2">
+              {/* Card Action Buttons Footer */}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  paddingTop: '8px',
+                  gap: '16px',
+                }}
+              >
                 <Link to={`/learn/${r.id}`}>
                   <Button
                     variant="primary"
-                    style={{ borderRadius: '999px', padding: '10px 22px', fontWeight: 600 }}
+                    style={{
+                      borderRadius: '999px',
+                      padding: '12px 26px',
+                      fontWeight: 700,
+                      fontSize: '0.95rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                    }}
                   >
-                    <BookOpen className="w-4 h-4 mr-2" />
-                    Continue Learning
-                    <ArrowRight className="w-4 h-4 ml-2" />
+                    <BookOpen className="w-4 h-4" />
+                    <span>Continue Learning</span>
+                    <ArrowRight className="w-4 h-4" />
                   </Button>
                 </Link>
+
                 <Link to={`/learn/${r.id}/skills`}>
-                  <Button variant="ghost" style={{ borderRadius: '999px', padding: '10px 18px' }}>
-                    <Award className="w-4 h-4 mr-1 text-brand-primary" />
-                    Skill Tree
+                  <Button
+                    variant="ghost"
+                    style={{
+                      borderRadius: '999px',
+                      padding: '12px 20px',
+                      fontWeight: 600,
+                      fontSize: '0.9rem',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                    }}
+                  >
+                    <Award className="w-4 h-4" style={{ color: 'rgb(var(--text-brand))' }} />
+                    <span>Skill Tree</span>
                   </Button>
                 </Link>
               </div>
