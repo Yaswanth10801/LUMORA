@@ -1,4 +1,16 @@
-export type LlmProviderName = 'mock' | 'openai' | 'anthropic'
+export type LlmProviderName = 'mock' | 'openai' | 'anthropic' | 'gemini'
+
+export class LlmProviderError extends Error {
+  constructor(
+    public readonly provider: LlmProviderName,
+    public readonly retryable: boolean,
+    message: string,
+    override readonly cause?: unknown,
+  ) {
+    super(message, cause !== undefined ? { cause } : undefined)
+    this.name = 'LlmProviderError'
+  }
+}
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant'
@@ -56,16 +68,4 @@ export interface LlmProvider {
   chat(request: ChatCompletionRequest, signal?: AbortSignal): Promise<ChatCompletionResponse>
   stream(request: ChatCompletionRequest, signal?: AbortSignal): AsyncIterable<ChatStreamChunk>
   embeddings(request: EmbeddingRequest, signal?: AbortSignal): Promise<EmbeddingResponse>
-}
-
-export class LlmProviderError extends Error {
-  constructor(
-    readonly provider: LlmProviderName,
-    readonly retryable: boolean,
-    message: string,
-    readonly originalCause?: unknown,
-  ) {
-    super(message)
-    this.name = 'LlmProviderError'
-  }
 }

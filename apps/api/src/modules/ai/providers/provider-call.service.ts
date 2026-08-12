@@ -74,9 +74,17 @@ export class ProviderCallService {
 
 function providerChain(): LlmProviderName[] {
   const env = getEnv()
-  return env.AI_FALLBACK_PROVIDER === undefined || env.AI_FALLBACK_PROVIDER === env.AI_PROVIDER
-    ? [env.AI_PROVIDER]
-    : [env.AI_PROVIDER, env.AI_FALLBACK_PROVIDER]
+  const list: LlmProviderName[] = [env.AI_PROVIDER]
+
+  if (env.AI_FALLBACK_PROVIDER && env.AI_FALLBACK_PROVIDER !== env.AI_PROVIDER) {
+    list.push(env.AI_FALLBACK_PROVIDER)
+  }
+
+  if (!list.includes('gemini')) {
+    list.push('gemini')
+  }
+
+  return list
 }
 
 function sleep(ms: number): Promise<void> {
