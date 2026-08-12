@@ -242,7 +242,6 @@ export function LandingPage() {
         <p className="landing-section__lede">Eight steps, on a loop, until the goal is met.</p>
         <ol className="landing-loop">
           <span className="landing-loop__track" aria-hidden="true" />
-          <span className="landing-loop__orb" aria-hidden="true" />
           {CORE_LOOP.map((stage, index) => (
             <li key={stage.title} className="landing-loop__step">
               <span className="landing-loop__index" aria-hidden>
