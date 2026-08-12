@@ -16,17 +16,18 @@
 
 ## CURRENT STATE
 
-**Last updated:** 2026-08-11 by Antigravity
-**Current slice:** Slice 8 — AI Tutor ⭐. **Slice 8 fully verified & completed.** Slices 0, 1, 2, 3, 4, 5, 6, 7 & 8 complete.
-**Status:** ✅ SLICE 8 COMPLETE
-**Branch:** `slice/08-ai-tutor`
-**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **452 tests** (398 `@lumora/api` · 95 `@lumora/ui` · 36 `@lumora/web` · 20 `@lumora/types` · 18 `@lumora/sdk`), `ui:tokens` passed, `ui:contrast` 42/42 passed.
-**Acceptance (Slice 8):** All AI Tutor criteria passed / addressed.
-**Blockers:** 1 — B-001. Supabase project credentials / OpenRouter API key in `.env`.
+**Last updated:** 2026-08-12 by Antigravity
+**Current slice:** Slice 9 — Learning Workspace (Second Brain) complete. Ready for Slice 10.
+**Status:** ✅ Slice 9 COMPLETE
+**Claimed by:** none
+**Branch:** `main`
+**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **452 tests** passing, `ui:tokens` passed, `ui:contrast` 42/42 passed.
+**Blockers:** none
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** Slice 9 — Assessment Engine.
+**Next action:** Await user command to begin Slice 10 (Revision Engine & Spaced Repetition / Flashcards).
 
 ---
+
 
 ## 🛑 OWNER DECISIONS NEEDED
 

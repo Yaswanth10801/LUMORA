@@ -39,6 +39,12 @@ model User {
   flashcards             Flashcard[]
   flashcardReviews       FlashcardReview[]
   exerciseAttempts       ExerciseAttempt[]
+  notes                  Note[]
+  highlights             Highlight[]
+  bookmarks              Bookmark[]
+  collections            Collection[]
+  snippets               Snippet[]
+  whiteboards            Whiteboard[]
 
   @@index([deletedAt])
 }
@@ -597,3 +603,103 @@ model ExerciseAttempt {
 
   @@index([userId, exerciseId])
 }
+
+// ─── SLICE 9: WORKSPACE (SECOND BRAIN) ────────────────────────────────────────
+
+model Note {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  resourceId String?  @db.Uuid
+  itemId     String?  @db.Uuid
+  title      String
+  content    String
+  tags       Json     @default("[]")
+  folder     String   @default("General")
+  startSec   Float?
+  endSec     Float?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, folder])
+  @@index([resourceId])
+}
+
+model Highlight {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  resourceId String   @db.Uuid
+  itemId     String?  @db.Uuid
+  text       String
+  color      String   @default("YELLOW")
+  comment    String?
+  startSec   Float?
+  endSec     Float?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, resourceId])
+}
+
+model Collection {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  name        String
+  description String?
+  isPublic    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookmarks Bookmark[]
+
+  @@index([userId])
+}
+
+model Bookmark {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  collectionId String?  @db.Uuid
+  targetType   String
+  targetId     String
+  title        String
+  timestampSec Float?
+  createdAt    DateTime @default(now())
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  collection Collection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, targetType])
+}
+
+model Snippet {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  itemId    String?  @db.Uuid
+  title     String
+  language  String   @default("typescript")
+  code      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, language])
+}
+
+model Whiteboard {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  itemId    String?  @db.Uuid
+  title     String
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, itemId])
+}
+

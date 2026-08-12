@@ -89,6 +89,10 @@ const NotificationSettingsPage = lazy(() =>
   })),
 )
 
+const WorkspacePage = lazy(() =>
+  import('../pages/WorkspacePage').then((m) => ({ default: m.WorkspacePage })),
+)
+
 const split = (element: ReactNode) => <Suspense fallback={<RouteSkeleton />}>{element}</Suspense>
 
 const protectedElement = (element: ReactNode) => <ProtectedRoute>{element}</ProtectedRoute>
@@ -129,8 +133,9 @@ export const router = createBrowserRouter([
       { path: '/learn/:roadmapId', element: split(<RoadmapDetailPage />) },
       { path: '/learn/:roadmapId/item/:itemId', element: split(<LearningItemViewPage />) },
       { path: '/tutor', element: split(<TutorPanel />) },
-      { path: '/workspace', element: split(<ShellPage path="/workspace" />) },
+      { path: '/workspace', element: split(<WorkspacePage />) },
       { path: '/analytics', element: split(<ShellPage path="/analytics" />) },
+
       {
         element: split(<SettingsLayout />),
         children: [
