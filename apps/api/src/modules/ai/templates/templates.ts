@@ -23,6 +23,17 @@ export const PROMPT_TEMPLATES = [
     user: '{{question}}',
   },
   {
+    id: 'tutor.chat',
+    version: 1,
+    description: 'Dynamic Socratic tutor prompt with RAG context and memories.',
+    variables: z.object({
+      systemPrompt: z.string().min(1),
+      query: z.string().min(1),
+    }),
+    system: '{{systemPrompt}}',
+    user: '{{query}}',
+  },
+  {
     id: 'study.flashcards',
     version: 1,
     description: 'Generate deterministic flashcards from source notes.',

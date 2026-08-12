@@ -204,14 +204,15 @@ ${hasRelevantContext ? assembledContext.formattedBlocks : 'No specific lesson ch
       } as unknown as AuthenticatedUser
 
       const aiResponse = await this.aiService.chat(mockUser, {
-        templateId: 'study.answer',
+        templateId: 'tutor.chat',
         templateVersion: 1,
         variables: { systemPrompt, query },
         cache: false,
         bypassCache: true,
       })
       rawReply = aiResponse.content
-    } catch {
+    } catch (err) {
+      console.error('[TutorService Chat Exception]', err)
       // Fallback response for offline or mock environment
       if (mode === TutorMode.SOCRATIC) {
         rawReply =
