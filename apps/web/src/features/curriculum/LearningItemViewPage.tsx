@@ -527,7 +527,7 @@ export function LearningItemViewPage() {
     }))
 
   return (
-    <div className="w-full max-w-[1460px] mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-8 animate-fadeIn">
+    <div className="lesson-page animate-fadeIn">
       {/* 1. LESSON HEADER */}
       <LessonHeader
         roadmapId={roadmap.id}
@@ -558,9 +558,9 @@ export function LearningItemViewPage() {
       />
 
       {/* 3. LESSON WORKSPACE (70% Main Content / 30% AI Tutor Panel) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pt-2">
-        {/* Left Column (70% - 8 cols on lg) */}
-        <div className="lg:col-span-8 space-y-8">
+      <div className="lesson-workspace">
+        {/* Left Column (70%) */}
+        <div className="lesson-workspace__left">
           <LessonContent
             summaryText={
               currentModule?.description ||
@@ -630,8 +630,8 @@ export function LearningItemViewPage() {
           />
         </div>
 
-        {/* Right Column (30% - 4 cols on lg) */}
-        <div className="lg:col-span-4 sticky top-6">
+        {/* Right Column (30% Sticky AI Tutor Panel) */}
+        <div className="lesson-workspace__right">
           <LessonAITutorPanel
             tutorMode={tutorMode}
             setTutorMode={setTutorMode}

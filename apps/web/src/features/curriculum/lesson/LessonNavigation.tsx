@@ -15,51 +15,51 @@ export interface LessonNavigationProps {
 
 export function LessonNavigation({
   roadmapId = 'demo-roadmap-1',
-  previousLesson = {
-    id: 'item-1',
-    title: 'HTTP/1.1 Model & Head-of-Line Blocking',
-  },
-  nextLesson = {
-    id: 'item-2',
-    title: 'HTTP Caching, CDNs & ETag Validation',
-  },
+  previousLesson = null,
+  nextLesson = null,
 }: LessonNavigationProps) {
   return (
-    <nav
-      aria-label="Lesson Sequence Navigation"
-      className="pt-8 pb-12 border-t flex flex-col sm:flex-row items-center justify-between gap-4"
-      style={{ borderColor: 'rgb(var(--border-subtle))' }}
-    >
+    <nav aria-label="Lesson Sequence Navigation" className="lesson-nav-bar">
       {/* Previous Lesson */}
       {previousLesson ? (
-        <Link
-          to={`/learn/${roadmapId}/item/${previousLesson.id}`}
-          className="p-3.5 rounded-2xl border transition-all hover:scale-[1.01] flex items-center gap-3 w-full sm:w-auto min-w-[240px] group"
-          style={{
-            backgroundColor: 'rgb(var(--bg-surface))',
-            borderColor: 'rgb(var(--border-subtle))',
-          }}
-        >
+        <Link to={`/learn/${roadmapId}/item/${previousLesson.id}`} className="lesson-nav-card">
           <div
-            className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border"
             style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '10px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
               backgroundColor: 'rgb(var(--bg-sunken))',
-              borderColor: 'rgb(var(--border-subtle))',
+              border: '1px solid rgb(var(--border-subtle))',
               color: 'rgb(var(--text-secondary))',
             }}
           >
-            <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+            <ArrowLeft className="w-4 h-4" />
           </div>
-          <div className="space-y-0.5 text-left truncate">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', overflow: 'hidden' }}>
             <span
-              className="text-[10px] uppercase font-bold tracking-wider block"
-              style={{ color: 'rgb(var(--text-tertiary))' }}
+              style={{
+                fontSize: '0.675rem',
+                textTransform: 'uppercase',
+                fontWeight: 800,
+                letterSpacing: '0.05em',
+                color: 'rgb(var(--text-tertiary))',
+              }}
             >
               Previous Lesson
             </span>
             <span
-              className="text-xs font-semibold truncate block group-hover:text-brand"
-              style={{ color: 'rgb(var(--text-primary))' }}
+              style={{
+                fontSize: '0.85rem',
+                fontWeight: 700,
+                color: 'rgb(var(--text-primary))',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
             >
               {previousLesson.title}
             </span>
@@ -73,35 +73,49 @@ export function LessonNavigation({
       {nextLesson ? (
         <Link
           to={`/learn/${roadmapId}/item/${nextLesson.id}`}
-          className="p-3.5 rounded-2xl border transition-all hover:scale-[1.01] flex items-center justify-between gap-3 w-full sm:w-auto min-w-[240px] group text-right"
-          style={{
-            backgroundColor: 'rgb(var(--bg-surface))',
-            borderColor: 'rgb(var(--border-subtle))',
-          }}
+          className="lesson-nav-card"
+          style={{ justifyContent: 'flex-end', textAlign: 'right' }}
         >
-          <div className="space-y-0.5 text-right truncate">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', overflow: 'hidden' }}>
             <span
-              className="text-[10px] uppercase font-bold tracking-wider block"
-              style={{ color: 'rgb(var(--text-tertiary))' }}
+              style={{
+                fontSize: '0.675rem',
+                textTransform: 'uppercase',
+                fontWeight: 800,
+                letterSpacing: '0.05em',
+                color: 'rgb(var(--text-tertiary))',
+              }}
             >
               Next Lesson
             </span>
             <span
-              className="text-xs font-semibold truncate block group-hover:text-brand"
-              style={{ color: 'rgb(var(--text-primary))' }}
+              style={{
+                fontSize: '0.85rem',
+                fontWeight: 700,
+                color: 'rgb(var(--text-primary))',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
             >
               {nextLesson.title}
             </span>
           </div>
           <div
-            className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border"
             style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '10px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
               backgroundColor: 'rgb(var(--bg-brand-subtle))',
-              borderColor: 'rgb(var(--border-brand))',
+              border: '1px solid rgb(var(--border-brand))',
               color: 'rgb(var(--text-brand))',
             }}
           >
-            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+            <ArrowRight className="w-4 h-4" />
           </div>
         </Link>
       ) : (

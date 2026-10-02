@@ -37,28 +37,42 @@ export function LessonSkillSection({
   roadmapId = 'demo-roadmap-1',
 }: LessonSkillSectionProps) {
   return (
-    <section className="space-y-4 pt-4">
+    <section style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '16px' }}>
       {/* Section Header */}
-      <div className="flex items-center justify-between">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
         <div>
           <h2
-            className="text-base font-bold tracking-tight flex items-center gap-2"
-            style={{ color: 'rgb(var(--text-primary))' }}
+            style={{
+              margin: 0,
+              fontSize: '1.05rem',
+              fontWeight: 800,
+              color: 'rgb(var(--text-primary))',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}
           >
             <GitFork className="w-4 h-4" style={{ color: 'rgb(var(--text-brand))' }} />
             <span>Skills You&apos;re Building</span>
           </h2>
-          <p className="text-xs" style={{ color: 'rgb(var(--text-secondary))' }}>
-            Concepts unlocked and mastered through this lesson
+          <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: 'rgb(var(--text-secondary))' }}>
+            Concepts unlocked and mastered through this module
           </p>
         </div>
 
-        <Link to={`/learn/${roadmapId}/skills`}>
+        <Link to={`/learn/${roadmapId}/skills`} style={{ textDecoration: 'none' }}>
           <Button
             variant="ghost"
             size="sm"
-            className="rounded-xl text-xs font-semibold flex items-center gap-1.5"
-            style={{ color: 'rgb(var(--text-brand))' }}
+            style={{
+              borderRadius: '10px',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              color: 'rgb(var(--text-brand))',
+            }}
           >
             <span>Open Skill Graph</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -67,7 +81,13 @@ export function LessonSkillSection({
       </div>
 
       {/* Skill Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: '14px',
+        }}
+      >
         {skills.map((sk) => {
           const isLocked = sk.status === 'LOCKED'
           const isProficient = sk.status === 'PROFICIENT' || sk.status === 'MASTERED'
@@ -75,20 +95,35 @@ export function LessonSkillSection({
           return (
             <div
               key={sk.id}
-              className="p-4 rounded-2xl border flex flex-col justify-between gap-3 transition-all hover:scale-[1.01]"
               style={{
+                padding: '16px 18px',
+                borderRadius: '16px',
+                border: '1px solid rgb(var(--border-subtle))',
                 backgroundColor: 'rgb(var(--bg-surface))',
-                borderColor: 'rgb(var(--border-subtle))',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '14px',
+                boxShadow: '0 4px 14px rgb(var(--glass-shadow) / 0.08)',
               }}
             >
-              <div className="flex items-start justify-between">
-                <div>
-                  <h3 className="text-xs font-bold" style={{ color: 'rgb(var(--text-primary))' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                  <h3
+                    style={{
+                      margin: 0,
+                      fontSize: '0.85rem',
+                      fontWeight: 800,
+                      color: 'rgb(var(--text-primary))',
+                      lineHeight: 1.3,
+                    }}
+                  >
                     {sk.name}
                   </h3>
                   <span
-                    className="text-[11px] font-medium"
                     style={{
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
                       color: isLocked
                         ? 'rgb(var(--text-tertiary))'
                         : isProficient
@@ -100,44 +135,54 @@ export function LessonSkillSection({
                   </span>
                 </div>
 
-                <div className="shrink-0">
+                <div style={{ flexShrink: 0 }}>
                   {isLocked ? (
-                    <Lock className="w-3.5 h-3.5" style={{ color: 'rgb(var(--text-tertiary))' }} />
+                    <Lock className="w-4 h-4" style={{ color: 'rgb(var(--text-tertiary))' }} />
                   ) : isProficient ? (
                     <CheckCircle2
-                      className="w-3.5 h-3.5"
+                      className="w-4 h-4"
                       style={{ color: 'rgb(var(--text-success))' }}
                     />
                   ) : (
-                    <Sparkles className="w-3.5 h-3.5" style={{ color: 'rgb(var(--text-brand))' }} />
+                    <Sparkles className="w-4 h-4" style={{ color: 'rgb(var(--text-brand))' }} />
                   )}
                 </div>
               </div>
 
               {/* Mastery Progress Bar */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] font-mono">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    fontSize: '0.7rem',
+                    fontFamily: 'var(--font-mono, monospace)',
+                  }}
+                >
                   <span style={{ color: 'rgb(var(--text-tertiary))' }}>Mastery</span>
-                  <span
-                    className="font-bold"
-                    style={{
-                      color: isLocked ? 'rgb(var(--text-tertiary))' : 'rgb(var(--text-primary))',
-                    }}
-                  >
+                  <span style={{ fontWeight: 800, color: 'rgb(var(--text-primary))' }}>
                     {sk.mastery}%
                   </span>
                 </div>
                 <div
-                  className="w-full h-1.5 rounded-full overflow-hidden"
-                  style={{ backgroundColor: 'rgb(var(--bg-sunken))' }}
+                  style={{
+                    width: '100%',
+                    height: '5px',
+                    borderRadius: '999px',
+                    backgroundColor: 'rgb(var(--bg-sunken))',
+                    overflow: 'hidden',
+                  }}
                 >
                   <div
-                    className="h-full rounded-full transition-all duration-500"
                     style={{
-                      width: `${String(sk.mastery)}%`,
+                      height: '100%',
+                      borderRadius: '999px',
                       backgroundColor: isProficient
-                        ? 'rgb(var(--bg-success-primary, 34 197 94))'
+                        ? 'rgb(var(--bg-success-subtle))'
                         : 'rgb(var(--bg-brand-primary))',
+                      width: `${String(sk.mastery)}%`,
+                      transition: 'width 0.4s ease',
                     }}
                   />
                 </div>
@@ -145,47 +190,6 @@ export function LessonSkillSection({
             </div>
           )
         })}
-      </div>
-
-      {/* Visual Linear Knowledge Chain Preview */}
-      <div
-        className="p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        style={{
-          backgroundColor: 'rgb(var(--bg-sunken))',
-          borderColor: 'rgb(var(--border-subtle))',
-        }}
-      >
-        <div className="space-y-1">
-          <span
-            className="text-[10px] font-mono font-bold uppercase tracking-wider block"
-            style={{ color: 'rgb(var(--text-tertiary))' }}
-          >
-            Prerequisite Sequence
-          </span>
-          <div className="flex items-center gap-2 text-xs font-semibold flex-wrap">
-            <span style={{ color: 'rgb(var(--text-success))' }}>HTTP/1.1 ✓</span>
-            <span style={{ color: 'rgb(var(--text-tertiary))' }}>→</span>
-            <span style={{ color: 'rgb(var(--text-brand))' }}>HTTP/2 (Active)</span>
-            <span style={{ color: 'rgb(var(--text-tertiary))' }}>→</span>
-            <span style={{ color: 'rgb(var(--text-secondary))' }}>Multiplexing</span>
-            <span style={{ color: 'rgb(var(--text-tertiary))' }}>→</span>
-            <span style={{ color: 'rgb(var(--text-tertiary))' }}>HTTP/3 🔒</span>
-          </div>
-        </div>
-
-        <Link to={`/learn/${roadmapId}/skills`}>
-          <button
-            type="button"
-            className="text-xs font-semibold px-3 py-1.5 rounded-xl border transition-all hover:scale-105"
-            style={{
-              backgroundColor: 'rgb(var(--bg-surface))',
-              borderColor: 'rgb(var(--border-subtle))',
-              color: 'rgb(var(--text-brand))',
-            }}
-          >
-            Explore Interactive Graph →
-          </button>
-        </Link>
       </div>
     </section>
   )

@@ -65,7 +65,8 @@ export function LessonContent({
   const correctCount = quizQuestions.reduce((acc, q) => {
     return userAnswers[q.id] === q.correctIndex ? acc + 1 : acc
   }, 0)
-  const scorePercent = Math.round((correctCount / quizQuestions.length) * 100)
+  const scorePercent =
+    quizQuestions.length > 0 ? Math.round((correctCount / quizQuestions.length) * 100) : 0
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60)
@@ -74,13 +75,10 @@ export function LessonContent({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Sub-Navigation Tabs */}
-      <div
-        className="flex items-center justify-between border-b pb-1"
-        style={{ borderColor: 'rgb(var(--border-subtle))' }}
-      >
-        <div className="flex items-center space-x-2">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Sub-Navigation Tabs Bar */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+        <div className="lesson-tabs">
           {[
             { key: 'OVERVIEW', label: 'Overview & Objectives', icon: Sparkles },
             { key: 'TRANSCRIPT', label: 'Interactive Transcript', icon: FileText },
@@ -100,18 +98,9 @@ export function LessonContent({
                 onClick={() => {
                   setActiveSubTab(tab.key as typeof activeSubTab)
                 }}
-                className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all ${
-                  isActive ? 'shadow-xs' : 'hover:opacity-80'
-                }`}
-                style={{
-                  backgroundColor: isActive ? 'rgb(var(--bg-surface))' : 'transparent',
-                  color: isActive ? 'rgb(var(--text-brand))' : 'rgb(var(--text-secondary))',
-                  border: isActive
-                    ? '1px solid rgb(var(--border-subtle))'
-                    : '1px solid transparent',
-                }}
+                className={`lesson-tab-btn ${isActive ? 'lesson-tab-btn--active' : ''}`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-4 h-4" />
                 <span>{tab.label}</span>
               </button>
             )
@@ -120,8 +109,16 @@ export function LessonContent({
 
         {activeSubTab === 'NOTES' && notesSavedAlert && (
           <span
-            className="text-[11px] font-mono animate-pulse mr-2 font-medium"
-            style={{ color: 'rgb(var(--text-success))' }}
+            style={{
+              fontSize: '0.775rem',
+              fontFamily: 'var(--font-mono, monospace)',
+              fontWeight: 700,
+              color: 'rgb(var(--text-success))',
+              background: 'rgb(var(--bg-success-subtle))',
+              padding: '4px 10px',
+              borderRadius: '8px',
+              border: '1px solid rgb(var(--border-success) / 0.3)',
+            }}
           >
             ✓ Auto-saved
           </span>
@@ -130,73 +127,55 @@ export function LessonContent({
 
       {/* TAB 1: OVERVIEW */}
       {activeSubTab === 'OVERVIEW' && (
-        <div className="space-y-6">
+        <div className="lesson-panel-card">
           {/* About this lesson */}
-          <div className="space-y-2.5">
-            <h2
-              className="text-base font-bold tracking-tight"
-              style={{ color: 'rgb(var(--text-primary))' }}
-            >
-              About this lesson
-            </h2>
-            <p className="text-sm leading-relaxed" style={{ color: 'rgb(var(--text-secondary))' }}>
-              {summaryText}
-            </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <h2 className="lesson-section-title">About this lesson</h2>
+            <p className="lesson-prose">{summaryText}</p>
           </div>
 
           {/* What you'll learn */}
-          <div className="space-y-3">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <h3
-              className="text-sm font-bold uppercase tracking-wider"
-              style={{ color: 'rgb(var(--text-secondary))' }}
+              style={{
+                margin: 0,
+                fontSize: '0.8rem',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                color: 'rgb(var(--text-secondary))',
+              }}
             >
               What you&apos;ll learn
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <ul className="lesson-objectives-list">
               {learningObjectives.map((obj) => (
-                <div
-                  key={obj}
-                  className="flex items-start gap-2.5 p-3 rounded-xl border text-xs"
-                  style={{
-                    backgroundColor: 'rgb(var(--bg-surface))',
-                    borderColor: 'rgb(var(--border-subtle))',
-                    color: 'rgb(var(--text-primary))',
-                  }}
-                >
-                  <div
-                    className="w-4 h-4 rounded-full flex items-center justify-center shrink-0 mt-0.5"
-                    style={{
-                      backgroundColor: 'rgb(var(--bg-success-subtle))',
-                      color: 'rgb(var(--text-success))',
-                    }}
-                  >
-                    <Check className="w-3 h-3" />
+                <li key={obj} className="lesson-objective-item">
+                  <div className="lesson-objective-check">
+                    <Check className="w-3.5 h-3.5" />
                   </div>
-                  <span className="font-medium leading-normal">{obj}</span>
-                </div>
+                  <span>{obj}</span>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
 
           {/* Associated Topics */}
-          <div className="space-y-2.5 pt-2">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: '4px' }}>
             <span
-              className="text-xs font-bold uppercase tracking-wider block"
-              style={{ color: 'rgb(var(--text-tertiary))' }}
+              style={{
+                fontSize: '0.75rem',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: 'rgb(var(--text-tertiary))',
+              }}
             >
               Topic Taxonomy
             </span>
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="lesson-tags-wrap">
               {skillTags.map((tag) => (
-                <span
-                  key={tag}
-                  className="px-3 py-1 rounded-lg text-xs font-medium border"
-                  style={{
-                    backgroundColor: 'rgb(var(--bg-sunken))',
-                    borderColor: 'rgb(var(--border-subtle))',
-                    color: 'rgb(var(--text-secondary))',
-                  }}
-                >
+                <span key={tag} className="lesson-tag-chip">
                   {tag}
                 </span>
               ))}
@@ -207,11 +186,17 @@ export function LessonContent({
 
       {/* TAB 2: TRANSCRIPT */}
       {activeSubTab === 'TRANSCRIPT' && (
-        <div className="space-y-4">
-          <div className="relative">
+        <div className="lesson-panel-card">
+          <div style={{ position: 'relative', width: '100%' }}>
             <Search
-              className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2"
-              style={{ color: 'rgb(var(--text-secondary))' }}
+              className="w-4 h-4"
+              style={{
+                position: 'absolute',
+                left: '12px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'rgb(var(--text-secondary))',
+              }}
             />
             <input
               type="text"
@@ -220,16 +205,30 @@ export function LessonContent({
                 setTranscriptSearch(e.target.value)
               }}
               placeholder="Search transcript keywords..."
-              className="w-full border rounded-xl pl-9 pr-8 py-2 text-xs focus:outline-none transition-all"
               style={{
-                backgroundColor: 'rgb(var(--bg-surface))',
-                borderColor: 'rgb(var(--border-subtle))',
+                width: '100%',
+                borderRadius: '12px',
+                border: '1px solid rgb(var(--border-subtle))',
+                backgroundColor: 'rgb(var(--bg-sunken))',
                 color: 'rgb(var(--text-primary))',
+                padding: '10px 14px 10px 38px',
+                fontSize: '0.85rem',
+                outline: 'none',
+                boxSizing: 'border-box',
               }}
             />
           </div>
 
-          <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+              maxHeight: '520px',
+              overflowY: 'auto',
+              paddingRight: '6px',
+            }}
+          >
             {filteredSegments.map((seg, idx) => {
               const isActive = activeSegmentIndex === idx
               return (
@@ -238,46 +237,60 @@ export function LessonContent({
                   onClick={() => {
                     onSeek(seg.start, idx)
                   }}
-                  className={`p-3.5 rounded-xl border transition-all cursor-pointer group flex items-start justify-between gap-3 ${
-                    isActive ? 'shadow-xs' : 'hover:opacity-90'
-                  }`}
                   style={{
+                    padding: '14px 18px',
+                    borderRadius: '14px',
+                    border: `1px solid ${isActive ? 'rgb(var(--border-brand))' : 'rgb(var(--border-subtle))'}`,
                     backgroundColor: isActive
                       ? 'rgb(var(--bg-brand-subtle))'
                       : 'rgb(var(--bg-surface))',
-                    borderColor: isActive
-                      ? 'rgb(var(--border-brand))'
-                      : 'rgb(var(--border-subtle))',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'space-between',
+                    gap: '14px',
+                    transition: 'all 0.15s ease',
                   }}
                 >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <span
-                        className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border"
                         style={{
+                          fontSize: '0.725rem',
+                          fontFamily: 'var(--font-mono, monospace)',
+                          fontWeight: 800,
+                          padding: '2px 8px',
+                          borderRadius: '6px',
+                          border: '1px solid rgb(var(--border-subtle))',
                           backgroundColor: 'rgb(var(--bg-sunken))',
-                          borderColor: 'rgb(var(--border-subtle))',
                           color: 'rgb(var(--text-brand))',
                         }}
                       >
                         {formatTime(seg.start)}
                       </span>
                       <span
-                        className="text-xs font-bold"
-                        style={{ color: 'rgb(var(--text-primary))' }}
+                        style={{
+                          fontSize: '0.825rem',
+                          fontWeight: 700,
+                          color: 'rgb(var(--text-primary))',
+                        }}
                       >
                         {seg.topic}
                       </span>
                     </div>
                     <p
-                      className="text-xs leading-relaxed"
-                      style={{ color: 'rgb(var(--text-secondary))' }}
+                      style={{
+                        margin: 0,
+                        fontSize: '0.85rem',
+                        lineHeight: 1.55,
+                        color: 'rgb(var(--text-secondary))',
+                      }}
                     >
                       {seg.text}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -288,16 +301,29 @@ export function LessonContent({
                           setCopiedIndex(null)
                         }, 1500)
                       }}
-                      className="p-1 rounded hover:bg-black/10 transition-colors"
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        cursor: 'pointer',
+                        padding: '4px',
+                        color: 'rgb(var(--text-secondary))',
+                      }}
                       title="Copy segment text"
                     >
                       {copiedIndex === idx ? (
-                        <Check className="w-3 h-3 text-success" />
+                        <Check className="w-3.5 h-3.5 text-success" />
                       ) : (
-                        <Copy className="w-3 h-3 text-secondary" />
+                        <Copy className="w-3.5 h-3.5" />
                       )}
                     </button>
-                    <Play className="w-3.5 h-3.5 text-brand fill-current" />
+                    <Play
+                      className="w-3.5 h-3.5"
+                      style={{
+                        color: 'rgb(var(--text-brand))',
+                        fill: 'currentColor',
+                        opacity: isActive ? 1 : 0.4,
+                      }}
+                    />
                   </div>
                 </div>
               )
@@ -308,27 +334,41 @@ export function LessonContent({
 
       {/* TAB 3: PRACTICE QUIZ */}
       {activeSubTab === 'QUIZ' && (
-        <div className="space-y-5">
+        <div className="lesson-panel-card">
           {quizSubmitted && (
             <div
-              className="p-4 rounded-2xl border flex items-center justify-between"
               style={{
+                padding: '16px 20px',
+                borderRadius: '16px',
+                border: `1px solid ${scorePercent >= 70 ? 'rgb(var(--border-success))' : 'rgb(var(--border-warning))'}`,
                 backgroundColor:
                   scorePercent >= 70
                     ? 'rgb(var(--bg-success-subtle))'
                     : 'rgb(var(--bg-warning-subtle))',
-                borderColor:
-                  scorePercent >= 70 ? 'rgb(var(--border-success))' : 'rgb(var(--border-warning))',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '16px',
               }}
             >
               <div>
                 <span
-                  className="text-xs font-bold block"
-                  style={{ color: 'rgb(var(--text-primary))' }}
+                  style={{
+                    fontSize: '0.9rem',
+                    fontWeight: 800,
+                    display: 'block',
+                    color: 'rgb(var(--text-primary))',
+                  }}
                 >
                   Lesson Quiz Completed
                 </span>
-                <span className="text-xs" style={{ color: 'rgb(var(--text-secondary))' }}>
+                <span
+                  style={{
+                    fontSize: '0.825rem',
+                    color: 'rgb(var(--text-secondary))',
+                    fontWeight: 600,
+                  }}
+                >
                   Score: {correctCount} / {quizQuestions.length} ({scorePercent}%)
                 </span>
               </div>
@@ -336,65 +376,70 @@ export function LessonContent({
                 variant="ghost"
                 size="sm"
                 onClick={onResetQuiz}
-                className="rounded-xl text-xs font-medium flex items-center gap-1"
+                style={{
+                  borderRadius: '10px',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
               >
-                <RotateCcw className="w-3 h-3" />
+                <RotateCcw className="w-3.5 h-3.5" />
                 <span>Retry Quiz</span>
               </Button>
             </div>
           )}
 
-          <div className="space-y-4">
+          <div className="lesson-quiz-list">
             {quizQuestions.map((q, qIndex) => {
               const selectedOpt = userAnswers[q.id]
               const isCorrect = selectedOpt === q.correctIndex
 
               return (
-                <div
-                  key={q.id}
-                  className="p-4 rounded-2xl border space-y-3"
-                  style={{
-                    backgroundColor: 'rgb(var(--bg-surface))',
-                    borderColor: 'rgb(var(--border-subtle))',
-                  }}
-                >
-                  <div className="flex items-start gap-2">
+                <div key={q.id} className="lesson-quiz-question">
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                     <span
-                      className="text-xs font-mono font-bold px-1.5 py-0.5 rounded border"
                       style={{
+                        fontSize: '0.75rem',
+                        fontFamily: 'var(--font-mono, monospace)',
+                        fontWeight: 800,
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        border: '1px solid rgb(var(--border-subtle))',
                         backgroundColor: 'rgb(var(--bg-sunken))',
-                        borderColor: 'rgb(var(--border-subtle))',
                         color: 'rgb(var(--text-secondary))',
+                        flexShrink: 0,
                       }}
                     >
                       Q{qIndex + 1}
                     </span>
                     <span
-                      className="text-xs font-bold leading-normal"
-                      style={{ color: 'rgb(var(--text-primary))' }}
+                      style={{
+                        fontSize: '0.925rem',
+                        fontWeight: 700,
+                        lineHeight: 1.45,
+                        color: 'rgb(var(--text-primary))',
+                      }}
                     >
                       {q.question}
                     </span>
                   </div>
 
                   {/* Options */}
-                  <div className="space-y-1.5">
+                  <div className="lesson-quiz-options">
                     {q.options.map((opt, optIdx) => {
                       const isChosen = selectedOpt === optIdx
-                      let optBg = 'rgb(var(--bg-surface))'
-                      let optBorder = 'rgb(var(--border-subtle))'
+                      let btnClass = 'lesson-quiz-option-btn'
 
                       if (quizSubmitted) {
                         if (optIdx === q.correctIndex) {
-                          optBg = 'rgb(var(--bg-success-subtle))'
-                          optBorder = 'rgb(var(--border-success))'
+                          btnClass += ' lesson-quiz-option-btn--correct'
                         } else if (isChosen && !isCorrect) {
-                          optBg = 'rgb(var(--bg-danger-subtle))'
-                          optBorder = 'rgb(var(--border-danger))'
+                          btnClass += ' lesson-quiz-option-btn--incorrect'
                         }
                       } else if (isChosen) {
-                        optBg = 'rgb(var(--bg-brand-subtle))'
-                        optBorder = 'rgb(var(--border-brand))'
+                        btnClass += ' lesson-quiz-option-btn--selected'
                       }
 
                       return (
@@ -405,16 +450,14 @@ export function LessonContent({
                           onClick={() => {
                             onSelectQuizOption(q.id, optIdx)
                           }}
-                          className="w-full text-left p-2.5 rounded-xl border text-xs font-medium transition-all flex items-center justify-between gap-2"
-                          style={{
-                            backgroundColor: optBg,
-                            borderColor: optBorder,
-                            color: 'rgb(var(--text-primary))',
-                          }}
+                          className={btnClass}
                         >
-                          <span>{opt}</span>
+                          <span style={{ flex: 1 }}>{opt}</span>
                           {quizSubmitted && optIdx === q.correctIndex && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" />
+                            <CheckCircle2
+                              className="w-4 h-4 flex-shrink-0"
+                              style={{ color: 'rgb(var(--text-success))' }}
+                            />
                           )}
                         </button>
                       )
@@ -424,14 +467,17 @@ export function LessonContent({
                   {/* Explanation */}
                   {quizSubmitted && (
                     <div
-                      className="p-2.5 rounded-xl border text-xs leading-relaxed"
                       style={{
+                        padding: '12px 16px',
+                        borderRadius: '12px',
                         backgroundColor: 'rgb(var(--bg-sunken))',
-                        borderColor: 'rgb(var(--border-subtle))',
+                        border: '1px solid rgb(var(--border-subtle))',
+                        fontSize: '0.825rem',
+                        lineHeight: 1.5,
                         color: 'rgb(var(--text-secondary))',
                       }}
                     >
-                      <strong className="text-primary font-semibold">Explanation: </strong>
+                      <strong style={{ color: 'rgb(var(--text-primary))' }}>Explanation: </strong>
                       {q.explanation}
                     </div>
                   )}
@@ -441,13 +487,18 @@ export function LessonContent({
           </div>
 
           {!quizSubmitted && (
-            <div className="flex justify-end">
+            <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '8px' }}>
               <Button
                 variant="primary"
                 size="sm"
                 onClick={onSubmitQuiz}
                 disabled={Object.keys(userAnswers).length < quizQuestions.length}
-                className="rounded-xl text-xs font-semibold px-4 py-2"
+                style={{
+                  borderRadius: '12px',
+                  padding: '10px 22px',
+                  fontSize: '0.85rem',
+                  fontWeight: 700,
+                }}
               >
                 Submit Practice Quiz
               </Button>
@@ -458,20 +509,23 @@ export function LessonContent({
 
       {/* TAB 4: PERSONAL NOTES */}
       {activeSubTab === 'NOTES' && (
-        <div className="space-y-3">
+        <div className="lesson-panel-card">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <h2 className="lesson-section-title">My Review & Architectural Notes</h2>
+            <p className="lesson-prose">
+              Review notes synthesized by Lumora AI. Your changes are automatically persisted to
+              browser storage.
+            </p>
+          </div>
+
           <textarea
             value={notesText}
             onChange={(e) => {
               onChangeNotes(e.target.value)
             }}
-            rows={12}
-            placeholder="Write key architectural takeaways, dev tips, or personal notes here (auto-saved)..."
-            className="w-full border rounded-2xl p-4 text-xs font-mono leading-relaxed focus:outline-none transition-all shadow-inner"
-            style={{
-              backgroundColor: 'rgb(var(--bg-surface))',
-              borderColor: 'rgb(var(--border-subtle))',
-              color: 'rgb(var(--text-primary))',
-            }}
+            rows={14}
+            placeholder="Write key architectural takeaways, code snippets, or notes here..."
+            className="lesson-notes-editor"
           />
         </div>
       )}

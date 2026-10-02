@@ -34,8 +34,8 @@ export function LessonAITutorPanel({
 }: LessonAITutorPanelProps) {
   const suggestedPrompts = [
     {
-      label: '💡 Explain this segment',
-      query: 'Explain the current video segment simply with key architectural insights',
+      label: '💡 Explain simply',
+      query: 'Explain the core intuition and mental models behind this lesson simply',
     },
     {
       label: '❓ Test my understanding',
@@ -43,43 +43,35 @@ export function LessonAITutorPanel({
     },
     {
       label: '⚡ Real-world example',
-      query:
-        'Give me a concrete real-world engineering scenario where this protocol makes a difference',
+      query: 'Give me a concrete real-world engineering scenario where this topic makes a difference',
     },
     {
       label: '🔬 Deep dive',
-      query: 'Explain the deep binary framing layer and transport mechanics behind this protocol',
+      query: 'Explain the internal architecture and low-level mechanics behind this concept',
     },
   ]
 
   return (
-    <div
-      className="flex flex-col h-[720px] rounded-2xl sm:rounded-3xl border overflow-hidden shadow-xl transition-all"
-      style={{
-        backgroundColor: 'rgb(var(--bg-surface))',
-        borderColor: 'rgb(var(--border-subtle))',
-      }}
-    >
+    <div className="lesson-tutor-card">
       {/* Header Bar */}
-      <div
-        className="p-4 border-b space-y-3"
-        style={{
-          borderColor: 'rgb(var(--border-subtle))',
-          backgroundColor: 'rgb(var(--bg-sunken))',
-        }}
-      >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+      <div className="lesson-tutor-header">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <AITutorAvatar size="sm" showStatus isOnline />
             <div>
               <h3
-                className="text-xs font-bold leading-tight"
-                style={{ color: 'rgb(var(--text-primary))' }}
+                style={{
+                  margin: 0,
+                  fontSize: '0.875rem',
+                  fontWeight: 800,
+                  color: 'rgb(var(--text-primary))',
+                  lineHeight: 1.2,
+                }}
               >
                 Lumora AI Tutor
               </h3>
-              <p className="text-[11px]" style={{ color: 'rgb(var(--text-secondary))' }}>
-                Context-grounded learning companion
+              <p style={{ margin: 0, fontSize: '0.75rem', color: 'rgb(var(--text-secondary))' }}>
+                Context-grounded companion
               </p>
             </div>
           </div>
@@ -90,11 +82,16 @@ export function LessonAITutorPanel({
             onChange={(e) => {
               setTutorMode(e.target.value as TutorMode)
             }}
-            className="text-[11px] border rounded-lg px-2 py-1 font-medium focus:outline-none cursor-pointer"
             style={{
+              fontSize: '0.75rem',
+              fontWeight: 700,
+              padding: '6px 10px',
+              borderRadius: '10px',
+              border: '1px solid rgb(var(--border-subtle))',
               backgroundColor: 'rgb(var(--bg-surface))',
-              borderColor: 'rgb(var(--border-subtle))',
               color: 'rgb(var(--text-brand))',
+              cursor: 'pointer',
+              outline: 'none',
             }}
           >
             <option value="EXPLAIN">💡 Explain</option>
@@ -107,94 +104,120 @@ export function LessonAITutorPanel({
 
         {/* Learning Context Indicator */}
         <div
-          className="px-3 py-2 rounded-xl border flex flex-col gap-1 text-[11px]"
           style={{
-            backgroundColor: 'rgb(var(--bg-surface))',
-            borderColor: 'rgb(var(--border-subtle))',
+            padding: '10px 14px',
+            borderRadius: '12px',
+            border: '1px solid rgb(var(--border-subtle))',
+            backgroundColor: 'rgb(var(--bg-sunken))',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '4px',
+            fontSize: '0.75rem',
           }}
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 truncate">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflow: 'hidden' }}>
               <span style={{ color: 'rgb(var(--text-tertiary))' }}>Target:</span>
-              <span className="font-semibold truncate" style={{ color: 'rgb(var(--text-brand))' }}>
+              <span
+                style={{
+                  fontWeight: 700,
+                  color: 'rgb(var(--text-brand))',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 {currentSkillName}
               </span>
             </div>
             <span
-              className="px-2 py-0.5 rounded-md font-mono font-bold text-[10px]"
               style={{
+                fontFamily: 'var(--font-mono, monospace)',
+                fontWeight: 800,
+                fontSize: '0.7rem',
+                padding: '2px 8px',
+                borderRadius: '6px',
                 backgroundColor: 'rgb(var(--bg-brand-subtle))',
                 color: 'rgb(var(--text-brand))',
+                flexShrink: 0,
               }}
             >
               {skillMastery}% Mastery
             </span>
           </div>
 
-          <div className="flex items-center gap-1 text-[10px] text-secondary truncate">
-            <span style={{ color: 'rgb(var(--text-tertiary))' }}>Chapter:</span>
-            <span className="truncate font-medium">{currentChapterTitle}</span>
+          <div
+            style={{
+              fontSize: '0.725rem',
+              color: 'rgb(var(--text-secondary))',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span style={{ color: 'rgb(var(--text-tertiary))' }}>Focus: </span>
+            <span>{currentChapterTitle}</span>
           </div>
         </div>
       </div>
 
       {/* Message Stream */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="lesson-tutor-feed">
         {tutorMessages.map((msg) => {
           const isUser = msg.sender === 'USER'
           return (
             <div
               key={msg.id}
-              className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '10px',
+                flexDirection: isUser ? 'row-reverse' : 'row',
+              }}
             >
               <div
-                className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 border text-xs shadow-xs"
-                style={
-                  isUser
-                    ? {
-                        backgroundColor: 'rgb(var(--bg-sunken))',
-                        borderColor: 'rgb(var(--border-subtle))',
-                        color: 'rgb(var(--text-primary))',
-                      }
-                    : {
-                        backgroundColor: 'rgb(var(--bg-brand-subtle))',
-                        borderColor: 'rgb(var(--border-subtle))',
-                        color: 'rgb(var(--text-brand))',
-                      }
-                }
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  border: '1px solid rgb(var(--border-subtle))',
+                  backgroundColor: isUser
+                    ? 'rgb(var(--bg-sunken))'
+                    : 'rgb(var(--bg-brand-subtle))',
+                  color: isUser ? 'rgb(var(--text-primary))' : 'rgb(var(--text-brand))',
+                }}
               >
-                {isUser ? <User className="w-3 h-3" /> : <AITutorAvatar size="xs" />}
+                {isUser ? <User className="w-3.5 h-3.5" /> : <AITutorAvatar size="xs" />}
               </div>
 
               <div
-                className={`max-w-[85%] p-3 rounded-2xl text-xs leading-relaxed border shadow-xs ${
-                  isUser ? 'rounded-tr-none' : 'rounded-tl-none'
-                }`}
-                style={
-                  isUser
-                    ? {
-                        backgroundColor: 'rgb(var(--bg-brand-primary))',
-                        borderColor: 'transparent',
-                        color: 'rgb(var(--text-on-brand))',
-                      }
-                    : {
-                        backgroundColor: 'rgb(var(--bg-surface))',
-                        borderColor: 'rgb(var(--border-subtle))',
-                        color: 'rgb(var(--text-primary))',
-                      }
-                }
+                className={`lesson-tutor-msg ${isUser ? 'lesson-tutor-msg--user' : 'lesson-tutor-msg--bot'}`}
               >
-                <p className="whitespace-pre-wrap">{msg.content}</p>
+                <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{msg.content}</p>
 
                 {/* Grounded Citations */}
                 {msg.citations && msg.citations.length > 0 && (
                   <div
-                    className="mt-2.5 pt-2 border-t space-y-1"
-                    style={{ borderColor: 'rgb(var(--border-subtle))' }}
+                    style={{
+                      marginTop: '10px',
+                      paddingTop: '8px',
+                      borderTop: '1px solid rgb(var(--border-subtle))',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px',
+                    }}
                   >
                     <span
-                      className="text-[10px] uppercase font-bold tracking-wider block"
-                      style={{ color: 'rgb(var(--text-tertiary))' }}
+                      style={{
+                        fontSize: '0.7rem',
+                        fontWeight: 800,
+                        textTransform: 'uppercase',
+                        color: 'rgb(var(--text-tertiary))',
+                      }}
                     >
                       Citations:
                     </span>
@@ -205,17 +228,25 @@ export function LessonAITutorPanel({
                         onClick={() => {
                           onSeekToTimestamp(80)
                         }}
-                        className="text-left text-[11px] block w-full p-1.5 rounded-lg border transition-all flex items-center justify-between gap-1.5"
                         style={{
+                          textAlign: 'left',
+                          fontSize: '0.75rem',
+                          padding: '6px 10px',
+                          borderRadius: '8px',
+                          border: '1px solid rgb(var(--border-subtle))',
                           backgroundColor: 'rgb(var(--bg-sunken))',
-                          borderColor: 'rgb(var(--border-subtle))',
                           color: 'rgb(var(--text-brand))',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '6px',
                         }}
                       >
-                        <span className="truncate">
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           📍 &ldquo;{cite.quote.slice(0, 36)}...&rdquo;
                         </span>
-                        <Play className="w-2.5 h-2.5 shrink-0 fill-current" />
+                        <Play className="w-2.5 h-2.5 flex-shrink-0 fill-current" />
                       </button>
                     ))}
                   </div>
@@ -227,18 +258,25 @@ export function LessonAITutorPanel({
 
         {tutorLoading && (
           <div
-            className="flex items-center gap-2 text-xs p-2.5 rounded-xl border w-fit"
             style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '10px 14px',
+              borderRadius: '12px',
+              border: '1px solid rgb(var(--border-subtle))',
               backgroundColor: 'rgb(var(--bg-brand-subtle))',
-              borderColor: 'rgb(var(--border-subtle))',
               color: 'rgb(var(--text-brand))',
+              fontSize: '0.75rem',
+              fontWeight: 600,
+              width: 'fit-content',
             }}
           >
             <div
-              className="w-3 h-3 border-2 border-t-transparent rounded-full animate-spin"
+              className="w-3.5 h-3.5 border-2 border-t-transparent rounded-full animate-spin"
               style={{ borderColor: 'rgb(var(--text-brand))' }}
             />
-            <span className="font-medium text-[11px]">Analyzing transcript context...</span>
+            <span>Thinking and formulating explanation...</span>
           </div>
         )}
         <div ref={tutorEndRef} />
@@ -246,10 +284,14 @@ export function LessonAITutorPanel({
 
       {/* Suggested Prompts Strip */}
       <div
-        className="px-3 py-2 border-t flex items-center gap-1.5 overflow-x-auto text-[11px]"
         style={{
-          borderColor: 'rgb(var(--border-subtle))',
+          padding: '8px 14px',
+          borderTop: '1px solid rgb(var(--border-subtle) / 0.6)',
           backgroundColor: 'rgb(var(--bg-sunken))',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          overflowX: 'auto',
         }}
       >
         {suggestedPrompts.map((p) => (
@@ -257,11 +299,17 @@ export function LessonAITutorPanel({
             key={p.label}
             type="button"
             onClick={() => void onSendMessage(p.query)}
-            className="px-2.5 py-1 rounded-full border whitespace-nowrap transition-all font-medium hover:scale-[1.02] text-[11px]"
             style={{
+              padding: '4px 12px',
+              borderRadius: '999px',
+              border: '1px solid rgb(var(--border-subtle))',
               backgroundColor: 'rgb(var(--bg-surface))',
-              borderColor: 'rgb(var(--border-subtle))',
               color: 'rgb(var(--text-secondary))',
+              fontSize: '0.725rem',
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
             }}
           >
             {p.label}
@@ -270,20 +318,14 @@ export function LessonAITutorPanel({
       </div>
 
       {/* Input Row */}
-      <div
-        className="p-3 border-t"
-        style={{
-          borderColor: 'rgb(var(--border-subtle))',
-          backgroundColor: 'rgb(var(--bg-surface))',
-        }}
-      >
+      <div className="lesson-tutor-footer">
         <form
           onSubmit={(e) => {
             e.preventDefault()
             if (!tutorInput.trim() || tutorLoading) return
             void onSendMessage()
           }}
-          className="relative flex items-center"
+          style={{ position: 'relative', width: '100%', display: 'flex', alignItems: 'center' }}
         >
           <input
             type="text"
@@ -291,25 +333,29 @@ export function LessonAITutorPanel({
             onChange={(e) => {
               setTutorInput(e.target.value)
             }}
-            placeholder="Ask Lumora about this lesson..."
-            className="w-full border rounded-xl pl-3 pr-10 py-2.5 text-xs focus:outline-none transition-all"
-            style={{
-              backgroundColor: 'rgb(var(--bg-sunken))',
-              borderColor: 'rgb(var(--border-subtle))',
-              color: 'rgb(var(--text-primary))',
-            }}
+            placeholder="Ask Lumora Tutor anything..."
+            className="lesson-tutor-input"
           />
           <button
             type="submit"
             disabled={!tutorInput.trim() || tutorLoading}
-            className="absolute right-2 p-1.5 rounded-lg transition-all disabled:opacity-40"
             style={{
+              position: 'absolute',
+              right: '6px',
+              padding: '6px',
+              borderRadius: '8px',
+              border: 'none',
               backgroundColor: 'rgb(var(--bg-brand-primary))',
               color: 'rgb(var(--text-on-brand))',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: !tutorInput.trim() || tutorLoading ? 0.4 : 1,
             }}
             title="Send prompt"
           >
-            <Send className="w-3 h-3" />
+            <Send className="w-3.5 h-3.5" />
           </button>
         </form>
       </div>

@@ -44,112 +44,84 @@ export function LessonHeader({
   }
 
   return (
-    <header className="space-y-4 pt-2 pb-6">
+    <header className="lesson-header">
       {/* Row 1: Back Navigation */}
       <div>
-        <Link
-          to={`/learn/${roadmapId}`}
-          className="inline-flex items-center gap-1.5 text-xs font-medium transition-colors group"
-          style={{ color: 'rgb(var(--text-secondary))' }}
-        >
-          <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
-          <span className="group-hover:text-primary">Back to Roadmap</span>
+        <Link to={`/learn/${roadmapId}`} className="lesson-header__back">
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Roadmap</span>
         </Link>
       </div>
 
       {/* Main Header Content Grid */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+      <div className="lesson-header__main">
         {/* Left Column: Breadcrumb + Title + Metadata */}
-        <div className="space-y-2 max-w-3xl">
+        <div className="lesson-header__titles">
           {/* Breadcrumb */}
-          <nav
-            className="flex items-center text-xs font-medium space-x-1.5"
-            style={{ color: 'rgb(var(--text-secondary))' }}
-          >
+          <nav className="lesson-header__breadcrumb">
             <span>{roadmapTitle}</span>
-            <ChevronRight className="w-3 h-3" style={{ color: 'rgb(var(--text-tertiary))' }} />
-            <span style={{ color: 'rgb(var(--text-brand))' }}>{moduleTitle}</span>
+            <ChevronRight className="w-3.5 h-3.5" style={{ color: 'rgb(var(--text-tertiary))' }} />
+            <span className="lesson-header__breadcrumb-target">{moduleTitle}</span>
           </nav>
 
           {/* Large Dominant Lesson Title */}
-          <h1
-            className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight leading-tight"
-            style={{ color: 'rgb(var(--text-primary))' }}
-          >
-            {lessonTitle}
-          </h1>
+          <h1 className="lesson-header__title">{lessonTitle}</h1>
 
           {/* Metadata Row */}
-          <div
-            className="flex items-center gap-2.5 text-xs font-medium flex-wrap pt-0.5"
-            style={{ color: 'rgb(var(--text-secondary))' }}
-          >
+          <div className="lesson-header__meta">
             <span>{durationText}</span>
             <span>•</span>
             <span style={{ color: 'rgb(var(--text-primary))' }}>{instructor}</span>
             <span>•</span>
-            <span
-              className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
-              style={{
-                backgroundColor: 'rgb(var(--bg-brand-subtle))',
-                color: 'rgb(var(--text-brand))',
-              }}
-            >
-              Interactive Video Lesson
-            </span>
+            <span className="lesson-header__meta-chip">Interactive Video Lesson</span>
           </div>
         </div>
 
         {/* Right Column: Progress Card & Action Bar */}
-        <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-3.5 shrink-0">
+        <div className="lesson-header__actions">
           {/* Progress Widget */}
-          <div
-            className="px-4 py-2.5 rounded-2xl border flex flex-col gap-1.5 w-full sm:w-auto min-w-[210px]"
-            style={{
-              backgroundColor: 'rgb(var(--bg-surface))',
-              borderColor: 'rgb(var(--border-subtle))',
-            }}
-          >
-            <div className="flex items-center justify-between text-xs font-semibold">
+          <div className="lesson-header__progress-card">
+            <div className="lesson-header__progress-text">
               <span style={{ color: 'rgb(var(--text-secondary))' }}>
                 Lesson {lessonNumber} of {totalLessons}
               </span>
               <span style={{ color: 'rgb(var(--text-brand))' }}>{progressPercent}%</span>
             </div>
             {/* Progress Track */}
-            <div
-              className="w-full h-1.5 rounded-full overflow-hidden"
-              style={{ backgroundColor: 'rgb(var(--bg-sunken))' }}
-            >
+            <div className="lesson-header__progress-track">
               <div
-                className="h-full rounded-full transition-all duration-500"
-                style={{
-                  width: `${String(progressPercent)}%`,
-                  backgroundColor: 'rgb(var(--bg-brand-primary))',
-                }}
+                className="lesson-header__progress-bar"
+                style={{ width: `${String(progressPercent)}%` }}
               />
             </div>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <div className="lesson-header__button-group">
             <Button
               variant={isCompleted ? 'primary' : 'secondary'}
               size="sm"
               onClick={onToggleComplete}
-              className="rounded-xl text-xs font-semibold px-3.5 py-2 flex items-center gap-1.5 shadow-sm transition-all"
-              style={
-                isCompleted
+              style={{
+                borderRadius: '12px',
+                padding: '8px 16px',
+                fontSize: '0.825rem',
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                ...(isCompleted
                   ? {
                       backgroundColor: 'rgb(var(--bg-success-subtle))',
                       borderColor: 'rgb(var(--border-success))',
                       color: 'rgb(var(--text-success))',
                     }
-                  : undefined
-              }
+                  : {}),
+              }}
             >
               <CheckCircle2
-                className={`w-4 h-4 ${isCompleted ? 'fill-current' : 'text-secondary'}`}
+                className={`w-4 h-4 ${isCompleted ? 'fill-current' : ''}`}
+                style={{ color: isCompleted ? 'rgb(var(--text-success))' : 'inherit' }}
               />
               <span>{isCompleted ? 'Completed' : 'Mark Complete'}</span>
             </Button>
@@ -158,8 +130,10 @@ export function LessonHeader({
               variant="ghost"
               size="sm"
               onClick={onToggleBookmark}
-              className="rounded-xl px-2.5 py-2 border transition-all"
               style={{
+                borderRadius: '12px',
+                padding: '8px 12px',
+                border: '1px solid rgb(var(--border-subtle))',
                 backgroundColor: isBookmarked
                   ? 'rgb(var(--bg-warning-subtle))'
                   : 'rgb(var(--bg-surface))',
@@ -177,10 +151,11 @@ export function LessonHeader({
               variant="ghost"
               size="sm"
               onClick={handleShare}
-              className="rounded-xl px-2.5 py-2 border transition-all"
               style={{
+                borderRadius: '12px',
+                padding: '8px 12px',
+                border: '1px solid rgb(var(--border-subtle))',
                 backgroundColor: 'rgb(var(--bg-surface))',
-                borderColor: 'rgb(var(--border-subtle))',
                 color: 'rgb(var(--text-secondary))',
               }}
               title="Share Lesson URL"

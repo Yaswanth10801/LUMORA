@@ -1,5 +1,5 @@
 import { Button } from '@lumora/ui'
-import { ExternalLink, Play, Search, Video } from 'lucide-react'
+import { ExternalLink, Search, Video } from 'lucide-react'
 import type { AlternativeResourceItem } from './types'
 
 export interface LessonAlternativeResourcesProps {
@@ -21,18 +21,6 @@ const DEFAULT_RESOURCES: AlternativeResourceItem[] = [
     description:
       'Fast-paced architectural breakdown of binary framing and multiplexed TCP streams.',
   },
-  {
-    id: 'res-2',
-    title: 'Web Protocols & Transport Layer Fundamentals',
-    platform: 'Coursera',
-    duration: '45 min',
-    author: 'Stanford Online',
-    url: 'https://www.coursera.org',
-    badge: 'Academic Deep Dive',
-    coverage: 88,
-    description:
-      'Comprehensive network layer analysis comparing TCP head-of-line blocking with UDP/QUIC.',
-  },
 ]
 
 export function LessonAlternativeResources({
@@ -41,18 +29,25 @@ export function LessonAlternativeResources({
   onOpenSearchModal,
 }: LessonAlternativeResourcesProps) {
   return (
-    <section className="space-y-4 pt-4">
-      <div className="flex items-center justify-between">
+    <section style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
         <div>
           <h2
-            className="text-base font-bold tracking-tight flex items-center gap-2"
-            style={{ color: 'rgb(var(--text-primary))' }}
+            style={{
+              margin: 0,
+              fontSize: '1.05rem',
+              fontWeight: 800,
+              color: 'rgb(var(--text-primary))',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}
           >
             <Video className="w-4 h-4" style={{ color: 'rgb(var(--text-brand))' }} />
             <span>Alternative Ways to Learn This</span>
           </h2>
-          <p className="text-xs" style={{ color: 'rgb(var(--text-secondary))' }}>
-            Curated multimodal resources mapped by the Lumora Retriever
+          <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: 'rgb(var(--text-secondary))' }}>
+            Curated multimodal resources mapped by the Lumora Resource Retriever
           </p>
         </div>
 
@@ -61,31 +56,56 @@ export function LessonAlternativeResources({
             variant="ghost"
             size="sm"
             onClick={onOpenSearchModal}
-            className="rounded-xl text-xs font-semibold flex items-center gap-1.5"
-            style={{ color: 'rgb(var(--text-secondary))' }}
+            style={{
+              borderRadius: '10px',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              color: 'rgb(var(--text-secondary))',
+            }}
           >
             <Search className="w-3.5 h-3.5" />
-            <span>Search More Videos</span>
+            <span>Search YouTube</span>
           </Button>
         )}
       </div>
 
       {/* Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+          gap: '14px',
+        }}
+      >
         {resources.map((res) => (
           <div
             key={res.id}
-            className="p-4 rounded-2xl border flex flex-col justify-between gap-3 transition-all hover:scale-[1.01]"
+            onClick={() => onSelectResource?.(res)}
             style={{
+              padding: '18px 20px',
+              borderRadius: '18px',
+              border: '1px solid rgb(var(--border-subtle))',
               backgroundColor: 'rgb(var(--bg-surface))',
-              borderColor: 'rgb(var(--border-subtle))',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: '12px',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+              boxShadow: '0 4px 16px rgb(var(--glass-shadow) / 0.08)',
             }}
           >
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                 <span
-                  className="px-2 py-0.5 rounded-md font-semibold"
                   style={{
+                    padding: '3px 8px',
+                    borderRadius: '6px',
+                    fontSize: '0.725rem',
+                    fontWeight: 700,
                     backgroundColor:
                       res.platform === 'YouTube'
                         ? 'rgb(var(--bg-danger-subtle))'
@@ -100,57 +120,68 @@ export function LessonAlternativeResources({
                 </span>
 
                 <span
-                  className="text-[10px] font-mono font-bold"
-                  style={{ color: 'rgb(var(--text-success))' }}
+                  style={{
+                    fontSize: '0.7rem',
+                    fontFamily: 'var(--font-mono, monospace)',
+                    fontWeight: 800,
+                    color: 'rgb(var(--text-success))',
+                  }}
                 >
                   {res.badge}
                 </span>
               </div>
 
               <h3
-                className="text-xs font-bold leading-snug"
-                style={{ color: 'rgb(var(--text-primary))' }}
+                style={{
+                  margin: 0,
+                  fontSize: '0.9rem',
+                  fontWeight: 800,
+                  color: 'rgb(var(--text-primary))',
+                  lineHeight: 1.35,
+                }}
               >
                 {res.title}
               </h3>
+
               <p
-                className="text-xs leading-relaxed"
-                style={{ color: 'rgb(var(--text-secondary))' }}
+                style={{
+                  margin: 0,
+                  fontSize: '0.8rem',
+                  lineHeight: 1.5,
+                  color: 'rgb(var(--text-secondary))',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                }}
               >
                 {res.description}
               </p>
             </div>
 
             <div
-              className="flex items-center justify-between pt-1 border-t"
-              style={{ borderColor: 'rgb(var(--border-subtle))' }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingTop: '8px',
+                borderTop: '1px solid rgb(var(--border-subtle) / 0.6)',
+                fontSize: '0.75rem',
+                color: 'rgb(var(--text-tertiary))',
+              }}
             >
-              <span className="text-[11px]" style={{ color: 'rgb(var(--text-tertiary))' }}>
-                by {res.author}
+              <span>By {res.author}</span>
+              <span
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  color: 'rgb(var(--text-brand))',
+                  fontWeight: 700,
+                }}
+              >
+                Learn <ExternalLink className="w-3 h-3" />
               </span>
-
-              {onSelectResource ? (
-                <button
-                  type="button"
-                  onClick={() => onSelectResource(res)}
-                  className="text-xs font-semibold flex items-center gap-1 transition-colors hover:underline"
-                  style={{ color: 'rgb(var(--text-brand))' }}
-                >
-                  <span>Switch Video</span>
-                  <Play className="w-3 h-3 fill-current" />
-                </button>
-              ) : (
-                <a
-                  href={res.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs font-semibold flex items-center gap-1 transition-colors hover:underline"
-                  style={{ color: 'rgb(var(--text-brand))' }}
-                >
-                  <span>Open Resource</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
             </div>
           </div>
         ))}

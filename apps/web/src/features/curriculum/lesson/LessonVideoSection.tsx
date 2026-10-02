@@ -23,53 +23,33 @@ export function LessonVideoSection({
   onSeek,
 }: LessonVideoSectionProps) {
   return (
-    <section className="space-y-4">
+    <section className="lesson-video-box">
       {/* 16:9 Responsive Cinema Container */}
-      <div
-        className="w-full relative rounded-2xl sm:rounded-3xl overflow-hidden border shadow-xl transition-all"
-        style={{
-          backgroundColor: 'rgb(var(--bg-canvas))',
-          borderColor: 'rgb(var(--border-subtle))',
-        }}
-      >
-        {/* Subtle Ambient Backlight Glow */}
-        <div
-          className="absolute -inset-1 rounded-3xl blur-2xl opacity-30 pointer-events-none -z-10"
-          style={{
-            background:
-              'radial-gradient(ellipse at top, rgb(var(--bg-brand-primary) / 0.35), transparent 70%)',
-          }}
+      <div className="lesson-cinema">
+        <div className="lesson-cinema__glow" />
+        <LumoraPlayer
+          ref={playerRef}
+          title={videoTitle}
+          videoUrl={videoUrl}
+          seekToSeconds={seekSeconds}
+          className="w-full h-full rounded-none border-none aspect-auto shadow-none"
         />
-
-        <div className="aspect-[16/9] w-full bg-black">
-          <LumoraPlayer
-            ref={playerRef}
-            title={videoTitle}
-            videoUrl={videoUrl}
-            seekToSeconds={seekSeconds}
-            className="w-full h-full rounded-none border-none aspect-auto shadow-none"
-          />
-        </div>
       </div>
 
       {/* Chapters Strip Below Video */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span
-            className="text-xs uppercase font-bold tracking-wider"
-            style={{ color: 'rgb(var(--text-secondary))' }}
-          >
-            Lesson Chapters
-          </span>
-          <span className="text-[11px] font-medium" style={{ color: 'rgb(var(--text-tertiary))' }}>
-            Click chapter to jump to timestamp
-          </span>
+      <div className="lesson-chapters">
+        <div className="lesson-chapters__header">
+          <span className="lesson-chapters__title">Lesson Chapters</span>
+          <span className="lesson-chapters__hint">Click chapter to jump to timestamp</span>
         </div>
 
-        {/* Horizontal Chapter Cards Grid / Scroll */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+        {/* Horizontal Chapter Cards Grid */}
+        <div className="lesson-chapters__grid">
           {chapters.map((ch, idx) => {
             const isActive = activeChapterIndex === idx
+            const timePart = ch.label.split(' ')[0]
+            const namePart = ch.label.split(' ').slice(1).join(' ') || ch.label
+
             return (
               <button
                 key={ch.label}
@@ -77,41 +57,21 @@ export function LessonVideoSection({
                 onClick={() => {
                   onSeek(ch.time, idx)
                 }}
-                className={`text-left p-2.5 rounded-xl border transition-all group flex flex-col justify-between gap-1 hover:scale-[1.02] cursor-pointer ${
-                  isActive ? 'shadow-sm' : ''
-                }`}
-                style={{
-                  backgroundColor: isActive
-                    ? 'rgb(var(--bg-brand-subtle))'
-                    : 'rgb(var(--bg-surface))',
-                  borderColor: isActive ? 'rgb(var(--border-brand))' : 'rgb(var(--border-subtle))',
-                }}
+                className={`lesson-chapter-card ${isActive ? 'lesson-chapter-card--active' : ''}`}
               >
-                <div className="flex items-center justify-between text-[11px] font-mono font-bold">
-                  <span
-                    style={{
-                      color: isActive ? 'rgb(var(--text-brand))' : 'rgb(var(--text-secondary))',
-                    }}
-                  >
-                    {ch.label.split(' ')[0]}
-                  </span>
+                <div className="lesson-chapter-card__top">
+                  <span>{timePart}</span>
                   <Play
-                    className={`w-3 h-3 transition-opacity ${
-                      isActive
-                        ? 'opacity-100 fill-current text-brand'
-                        : 'opacity-0 group-hover:opacity-100 text-secondary'
-                    }`}
+                    className="w-3.5 h-3.5"
+                    style={{
+                      opacity: isActive ? 1 : 0.4,
+                      fill: isActive ? 'currentColor' : 'none',
+                    }}
                   />
                 </div>
 
-                <div
-                  className="text-xs font-semibold truncate leading-tight"
-                  style={{
-                    color: isActive ? 'rgb(var(--text-primary))' : 'rgb(var(--text-secondary))',
-                  }}
-                  title={ch.label}
-                >
-                  {ch.label.split(' ').slice(1).join(' ') || ch.label}
+                <div className="lesson-chapter-card__label" title={ch.label}>
+                  {namePart}
                 </div>
               </button>
             )
