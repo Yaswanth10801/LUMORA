@@ -32,6 +32,7 @@ export interface ApiRoadmapItem {
     thumbnailUrl?: string
     channelName?: string
     durationSeconds?: number
+    description?: string
   } | null
 }
 

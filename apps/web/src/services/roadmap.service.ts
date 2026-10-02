@@ -562,6 +562,45 @@ export const roadmapService = {
   },
 
   /**
+   * Updates an item's completion status locally and dispatches to the backend.
+   */
+  async updateItemProgress(
+    roadmapId: string,
+    itemId: string,
+    isCompleted: boolean,
+  ): Promise<void> {
+    try {
+      const roadmaps = this.getSavedCustomRoadmaps()
+      const rm = roadmaps.find((r) => r.id === roadmapId)
+      if (rm) {
+        for (const m of rm.modules || []) {
+          for (const it of m.items || []) {
+            if (it.id === itemId) {
+              it.isCompleted = isCompleted
+            }
+          }
+          if (m.items && m.items.length > 0) {
+            m.isCompleted = m.items.every((it) => it.isCompleted)
+          }
+        }
+        this.saveCustomRoadmap(rm)
+      }
+
+      const headers = await getHeaders()
+      await fetch(`${API_BASE}/progress`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          learningItemId: itemId,
+          progressPercent: isCompleted ? 100 : 0,
+        }),
+      })
+    } catch (e) {
+      console.warn('Failed to update progress', e)
+    }
+  },
+
+  /**
    * Helper to create a rich curriculum client-side when matching a goal.
    */
   createCurriculumForGoal(
