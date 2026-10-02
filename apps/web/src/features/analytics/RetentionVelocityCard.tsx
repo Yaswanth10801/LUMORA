@@ -40,52 +40,50 @@ export function RetentionVelocityCard({
     : 'TBD'
 
   return (
-    <div
-      className="p-5 rounded-2xl border flex flex-col justify-between"
-      style={{
-        backgroundColor: 'rgba(15, 23, 42, 0.65)' /* token-allow */,
-        borderColor: 'rgba(255, 255, 255, 0.08)' /* token-allow */,
-        backdropFilter: 'blur(16px)',
-      }}
-    >
+    <section className="retention-card" aria-label="Learning velocity & projections">
       <div>
         {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center"
-              style={{
-                backgroundColor: 'rgba(99, 102, 241, 0.15)' /* token-allow */,
-                color: '#818cf8' /* token-allow */,
-              }}
-            >
-              <TrendingUp className="w-4 h-4" />
+        <div className="retention-card__header">
+          <div className="retention-card__title-group">
+            <div className="retention-card__icon">
+              <TrendingUp style={{ width: 18, height: 18 }} />
             </div>
             <div>
-              <h3 className="text-sm font-bold" style={{ color: '#f8fafc' /* token-allow */ }}>
-                Learning Velocity & Projections
-              </h3>
-              <p className="text-[11px]" style={{ color: '#94a3b8' /* token-allow */ }}>
-                Real-time cadence, retention curve & completion forecast
-              </p>
+              <h3 className="study-heatmap__title">Learning Velocity & Projections</h3>
+              <p className="study-heatmap__desc">Cadence, retention curve & completion forecast</p>
             </div>
           </div>
 
           <span
-            className="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 uppercase tracking-wider"
             style={{
-              backgroundColor:
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '4px 10px',
+              borderRadius: '9999px',
+              fontSize: '0.6875rem',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              background:
                 velocity.trend === 'accelerating'
-                  ? 'rgba(16, 185, 129, 0.15)' /* token-allow */
+                  ? 'rgb(var(--bg-success-subtle))'
                   : velocity.trend === 'on_track'
-                    ? 'rgba(56, 189, 248, 0.15)' /* token-allow */
-                    : 'rgba(245, 158, 11, 0.15)' /* token-allow */,
+                    ? 'rgb(var(--bg-brand-subtle))'
+                    : 'rgb(var(--bg-warning-subtle))',
               color:
                 velocity.trend === 'accelerating'
-                  ? '#34d399' /* token-allow */
+                  ? 'rgb(var(--text-success))'
                   : velocity.trend === 'on_track'
-                    ? '#38bdf8' /* token-allow */
-                    : '#fbbf24' /* token-allow */,
+                    ? 'rgb(var(--text-brand))'
+                    : 'rgb(var(--text-warning))',
+              border: `1px solid ${
+                velocity.trend === 'accelerating'
+                  ? 'rgb(var(--border-success-subtle))'
+                  : velocity.trend === 'on_track'
+                    ? 'rgb(var(--border-brand-subtle))'
+                    : 'rgb(var(--border-warning-subtle))'
+              }`,
             }}
           >
             {velocity.trend === 'accelerating'
@@ -97,124 +95,100 @@ export function RetentionVelocityCard({
         </div>
 
         {/* 2-Column Metrics */}
-        <div className="grid grid-cols-2 gap-3 mb-4">
+        <div
+          className="retention-card__metrics"
+          style={{ marginTop: '16px', marginBottom: '14px' }}
+        >
           {/* Velocity Metric */}
-          <div
-            className="p-3 rounded-xl border"
-            style={{
-              backgroundColor: 'rgba(15, 23, 42, 0.4)' /* token-allow */,
-              borderColor: 'rgba(255, 255, 255, 0.06)' /* token-allow */,
-            }}
-          >
-            <span
-              className="text-[10px] font-bold uppercase tracking-wider block mb-1"
-              style={{ color: '#94a3b8' /* token-allow */ }}
-            >
-              Actual Velocity
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <span
-                className="text-lg font-mono font-bold"
-                style={{ color: '#f8fafc' /* token-allow */ }}
-              >
-                {velocity.skillsPerWeek}
-              </span>
-              <span className="text-xs" style={{ color: '#94a3b8' /* token-allow */ }}>
+          <div className="retention-card__box">
+            <span className="retention-card__box-label">Actual Velocity</span>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+              <span className="retention-card__box-val">{velocity.skillsPerWeek}</span>
+              <span style={{ fontSize: '0.75rem', color: 'rgb(var(--text-secondary))' }}>
                 skills / week
               </span>
             </div>
-            <span className="text-[10px] block mt-1" style={{ color: '#64748b' /* token-allow */ }}>
+            <span className="retention-card__box-sub">
               Target: {velocity.targetSkillsPerWeek} skills/wk
             </span>
           </div>
 
           {/* Projected Finish */}
-          <div
-            className="p-3 rounded-xl border"
-            style={{
-              backgroundColor: 'rgba(15, 23, 42, 0.4)' /* token-allow */,
-              borderColor: 'rgba(255, 255, 255, 0.06)' /* token-allow */,
-            }}
-          >
-            <span
-              className="text-[10px] font-bold uppercase tracking-wider block mb-1"
-              style={{ color: '#94a3b8' /* token-allow */ }}
-            >
-              Projected Finish
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-base font-bold" style={{ color: '#38bdf8' /* token-allow */ }}>
+          <div className="retention-card__box">
+            <span className="retention-card__box-label">Projected Finish</span>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+              <span className="retention-card__box-val" style={{ color: 'rgb(var(--text-brand))' }}>
                 {formattedFinishDate}
               </span>
             </div>
-            <span className="text-[10px] block mt-1" style={{ color: '#64748b' /* token-allow */ }}>
+            <span className="retention-card__box-sub">
               ~{estimatedWeeks ?? 0} wks ({projectionBasis})
             </span>
           </div>
         </div>
 
         {/* Peak Study Time Window */}
-        <div
-          className="p-2.5 rounded-xl border mb-3 flex items-center justify-between text-xs"
-          style={{
-            backgroundColor: 'rgba(15, 23, 42, 0.4)' /* token-allow */,
-            borderColor: 'rgba(255, 255, 255, 0.06)' /* token-allow */,
-          }}
-        >
-          <div className="flex items-center gap-2">
-            <Clock className="w-3.5 h-3.5" style={{ color: '#38bdf8' /* token-allow */ }} />
-            <span className="text-[11px]" style={{ color: '#cbd5e1' /* token-allow */ }}>
+        <div className="retention-card__peak" style={{ marginBottom: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Clock style={{ width: 14, height: 14, color: 'rgb(var(--text-brand))' }} />
+            <span style={{ color: 'rgb(var(--text-secondary))' }}>
               Peak Concentration:{' '}
-              <strong style={{ color: '#f8fafc' /* token-allow */ }}>
+              <strong style={{ color: 'rgb(var(--text-primary))' }}>
                 {optimalStudyTime.optimalTimeWindow}
               </strong>
             </span>
           </div>
-          <span className="text-[10px] font-mono" style={{ color: '#94a3b8' /* token-allow */ }}>
+          <span
+            style={{
+              fontFamily: 'var(--font-mono, monospace)',
+              fontSize: '0.6875rem',
+              color: 'rgb(var(--text-tertiary))',
+            }}
+          >
             ~{optimalStudyTime.averageSessionMinutes}m avg session
           </span>
         </div>
 
-        {/* Retention Forecast Curve SVG */}
-        <div
-          className="p-3 rounded-xl border mb-3"
-          style={{
-            backgroundColor: 'rgba(15, 23, 42, 0.4)' /* token-allow */,
-            borderColor: 'rgba(255, 255, 255, 0.06)' /* token-allow */,
-          }}
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span
-              className="text-[10px] font-bold uppercase tracking-wider"
-              style={{ color: '#94a3b8' /* token-allow */ }}
-            >
+        {/* Retention Forecast Curve */}
+        <div className="retention-card__sparkline-wrap" style={{ marginBottom: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="retention-card__box-label">
               Memory Retention Forecast (~2%/wk decay)
             </span>
-            <span className="text-[10px] font-mono" style={{ color: '#38bdf8' /* token-allow */ }}>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono, monospace)',
+                fontSize: '0.6875rem',
+                color: 'rgb(var(--text-brand))',
+                fontWeight: 700,
+              }}
+            >
               {retentionCurve[retentionCurve.length - 1]?.retention}% @ 60d
             </span>
           </div>
 
-          {/* Mini Retention Sparkline Curve */}
-          <div className="h-14 w-full flex items-end gap-2 pt-2">
+          <div className="retention-card__sparkline-bars">
             {retentionCurve.map((point, idx) => (
-              <div key={idx} className="flex-1 flex flex-col items-center gap-1">
+              <div key={idx} className="retention-card__bar-col">
                 <div
-                  className="w-full rounded-t transition-all duration-300"
+                  className="retention-card__bar"
                   style={{
-                    height: `${Math.max(10, point.retention * 0.45)}px`,
+                    height: `${Math.max(8, point.retention * 0.44)}px`,
                     backgroundColor:
                       point.retention >= 90
-                        ? 'rgba(56, 189, 248, 0.7)' /* token-allow */
+                        ? 'rgb(var(--text-brand))'
                         : point.retention >= 80
-                          ? 'rgba(56, 189, 248, 0.4)' /* token-allow */
-                          : 'rgba(245, 158, 11, 0.4)' /* token-allow */,
+                          ? 'rgb(var(--text-brand) / 0.55)'
+                          : 'rgb(var(--text-warning))',
                   }}
                   title={`Day ${point.day}: ${point.retention}% retention`}
                 />
                 <span
-                  className="text-[8px] font-mono"
-                  style={{ color: '#64748b' /* token-allow */ }}
+                  style={{
+                    fontSize: '0.625rem',
+                    fontFamily: 'var(--font-mono, monospace)',
+                    color: 'rgb(var(--text-tertiary))',
+                  }}
                 >
                   {point.day}d
                 </span>
@@ -225,64 +199,83 @@ export function RetentionVelocityCard({
 
         {/* Drop-off Risk Intervention */}
         <div
-          className="p-3 rounded-xl border flex items-start gap-2.5"
+          className="retention-card__risk-box"
           style={{
             backgroundColor:
               dropOffRisk.riskLevel === 'HIGH'
-                ? 'rgba(239, 68, 68, 0.1)' /* token-allow */
+                ? 'rgb(var(--bg-danger-subtle))'
                 : dropOffRisk.riskLevel === 'MEDIUM'
-                  ? 'rgba(245, 158, 11, 0.1)' /* token-allow */
-                  : 'rgba(16, 185, 129, 0.08)' /* token-allow */,
+                  ? 'rgb(var(--bg-warning-subtle))'
+                  : 'rgb(var(--bg-success-subtle))',
             borderColor:
               dropOffRisk.riskLevel === 'HIGH'
-                ? 'rgba(239, 68, 68, 0.25)' /* token-allow */
+                ? 'rgb(var(--border-danger-subtle))'
                 : dropOffRisk.riskLevel === 'MEDIUM'
-                  ? 'rgba(245, 158, 11, 0.25)' /* token-allow */
-                  : 'rgba(16, 185, 129, 0.2)' /* token-allow */,
+                  ? 'rgb(var(--border-warning-subtle))'
+                  : 'rgb(var(--border-success-subtle))',
           }}
         >
           <ShieldAlert
-            className="w-4 h-4 flex-shrink-0 mt-0.5"
             style={{
+              width: 16,
+              height: 16,
+              flex: 'none',
+              marginTop: 2,
               color:
                 dropOffRisk.riskLevel === 'HIGH'
-                  ? '#f87171' /* token-allow */
+                  ? 'rgb(var(--text-danger))'
                   : dropOffRisk.riskLevel === 'MEDIUM'
-                    ? '#fbbf24' /* token-allow */
-                    : '#34d399' /* token-allow */,
+                    ? 'rgb(var(--text-warning))'
+                    : 'rgb(var(--text-success))',
             }}
           />
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-1 mb-0.5">
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                marginBottom: '2px',
+              }}
+            >
               <span
-                className="text-[11px] font-bold"
                 style={{
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
                   color:
                     dropOffRisk.riskLevel === 'HIGH'
-                      ? '#fca5a5' /* token-allow */
+                      ? 'rgb(var(--text-danger))'
                       : dropOffRisk.riskLevel === 'MEDIUM'
-                        ? '#fde68a' /* token-allow */
-                        : '#a7f3d0' /* token-allow */,
+                        ? 'rgb(var(--text-warning))'
+                        : 'rgb(var(--text-success))',
                 }}
               >
                 Retention Risk: {dropOffRisk.riskLevel}
               </span>
               <span
-                className="text-[10px] font-mono"
-                style={{ color: '#94a3b8' /* token-allow */ }}
+                style={{
+                  fontSize: '0.6875rem',
+                  fontFamily: 'var(--font-mono, monospace)',
+                  color: 'rgb(var(--text-tertiary))',
+                }}
               >
                 Score {dropOffRisk.riskScore}/100
               </span>
             </div>
             <p
-              className="text-[10px] leading-relaxed"
-              style={{ color: '#cbd5e1' /* token-allow */ }}
+              style={{
+                margin: 0,
+                fontSize: '0.6875rem',
+                lineHeight: '1.2rem',
+                color: 'rgb(var(--text-secondary))',
+              }}
             >
               {dropOffRisk.recommendedAction}
             </p>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   )
 }

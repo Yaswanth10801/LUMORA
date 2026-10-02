@@ -60,7 +60,7 @@ export function StudyHeatmap({
     return columns.slice(-52)
   }, [days])
 
-  // Get color for intensity
+  // Get color for intensity using semantic theme tokens
   const getCellColor = (intensity: number) => {
     switch (intensity) {
       case 1:
@@ -72,7 +72,7 @@ export function StudyHeatmap({
       case 4:
         return '#38bdf8' /* token-allow */
       default:
-        return 'rgba(255, 255, 255, 0.04)' /* token-allow */
+        return 'rgba(255, 255, 255, 0.05)' /* token-allow */
     }
   }
 
@@ -88,163 +88,118 @@ export function StudyHeatmap({
   }
 
   return (
-    <div
-      className="p-5 rounded-2xl border transition-all"
-      style={{
-        backgroundColor: 'rgba(15, 23, 42, 0.65)' /* token-allow */,
-        borderColor: 'rgba(255, 255, 255, 0.08)' /* token-allow */,
-        backdropFilter: 'blur(16px)',
-      }}
-    >
+    <section className="study-heatmap" aria-label="Study activity heatmap">
       {/* Header with stats */}
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-        <div className="flex items-center gap-2.5">
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center"
-            style={{
-              backgroundColor: 'rgba(56, 189, 248, 0.15)' /* token-allow */,
-              color: '#38bdf8' /* token-allow */,
-            }}
-          >
-            <Calendar className="w-4 h-4" />
+      <div className="study-heatmap__header">
+        <div className="study-heatmap__title-group">
+          <div className="study-heatmap__icon">
+            <Calendar style={{ width: 18, height: 18 }} />
           </div>
           <div>
-            <h3
-              className="text-sm font-bold tracking-tight"
-              style={{ color: '#f8fafc' /* token-allow */ }}
-            >
-              Study Heatmap
-            </h3>
-            <p className="text-[11px]" style={{ color: '#94a3b8' /* token-allow */ }}>
-              Daily focused study minutes over the past year
-            </p>
+            <h3 className="study-heatmap__title">Study Activity Heatmap</h3>
+            <p className="study-heatmap__desc">Daily focused study minutes over the past year</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="study-heatmap__badges">
           {/* Current Streak Badge */}
-          <div
-            className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold"
-            style={{
-              backgroundColor: 'rgba(249, 115, 22, 0.15)' /* token-allow */,
-              color: '#fb923c' /* token-allow */,
-              border: '1px solid rgba(249, 115, 22, 0.3)' /* token-allow */,
-            }}
-          >
-            <Flame className="w-3.5 h-3.5 fill-current" />
+          <div className="study-heatmap__badge-streak">
+            <Flame style={{ width: 14, height: 14 }} className="fill-current" />
             <span>{currentStreak} Day Streak</span>
           </div>
 
           {/* Longest Streak Badge */}
-          <div
-            className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold"
-            style={{
-              backgroundColor: 'rgba(16, 185, 129, 0.12)' /* token-allow */,
-              color: '#34d399' /* token-allow */,
-              border: '1px solid rgba(16, 185, 129, 0.25)' /* token-allow */,
-            }}
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            <span>{longestStreak}d Best</span>
+          <div className="study-heatmap__badge-best">
+            <Trophy style={{ width: 14, height: 14 }} />
+            <span>{longestStreak}d Record</span>
           </div>
 
           {/* Total Hours Badge */}
-          <div
-            className="px-3 py-1 rounded-full text-xs font-mono font-bold"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.05)' /* token-allow */,
-              color: '#cbd5e1' /* token-allow */,
-              border: '1px solid rgba(255, 255, 255, 0.1)' /* token-allow */,
-            }}
-          >
-            {totalHours} hrs total
-          </div>
+          <div className="study-heatmap__badge-hours">{totalHours} hrs total</div>
         </div>
       </div>
 
       {/* Heatmap Grid */}
-      <div className="overflow-x-auto pb-2 custom-scrollbar">
-        <div className="inline-block min-w-full">
-          <div className="flex gap-[3px] items-center">
-            {weeks.map((week, wIdx) => (
-              <div key={wIdx} className="flex flex-col gap-[3px]">
-                {week.map((day, dIdx) => {
-                  if (!day.date) {
-                    return (
-                      <div
-                        key={dIdx}
-                        className="w-[11px] h-[11px] rounded-[2px]"
-                        style={{ backgroundColor: 'transparent' }}
-                      />
-                    )
-                  }
-
-                  const isHovered = hoveredDay?.date === day.date
+      <div className="study-heatmap__scroll custom-scrollbar">
+        <div className="study-heatmap__grid">
+          {weeks.map((week, wIdx) => (
+            <div key={wIdx} className="study-heatmap__week">
+              {week.map((day, dIdx) => {
+                if (!day.date) {
                   return (
                     <div
                       key={dIdx}
-                      className="w-[11px] h-[11px] rounded-[2px] cursor-pointer transition-transform hover:scale-125"
-                      style={{
-                        backgroundColor: getCellColor(day.intensity),
-                        boxShadow:
-                          day.intensity === 4
-                            ? '0 0 6px rgba(56, 189, 248, 0.6)' /* token-allow */
-                            : 'none',
-                        outline: isHovered ? '1px solid #ffffff' /* token-allow */ : 'none',
-                      }}
-                      onMouseEnter={() => setHoveredDay(day)}
-                      onMouseLeave={() => setHoveredDay(null)}
-                      title={`${formatDate(day.date)}: ${day.minutes} mins studied`}
+                      className="study-heatmap__cell"
+                      style={{ backgroundColor: 'transparent', cursor: 'default' }}
                     />
                   )
-                })}
-              </div>
-            ))}
-          </div>
+                }
+
+                const isHovered = hoveredDay?.date === day.date
+                return (
+                  <div
+                    key={dIdx}
+                    className="study-heatmap__cell"
+                    style={{
+                      backgroundColor: getCellColor(day.intensity),
+                      boxShadow:
+                        day.intensity === 4
+                          ? '0 0 6px rgba(56, 189, 248, 0.6)' /* token-allow */
+                          : 'none',
+                      outline: isHovered ? '1.5px solid #ffffff' /* token-allow */ : 'none',
+                    }}
+                    onMouseEnter={() => setHoveredDay(day)}
+                    onMouseLeave={() => setHoveredDay(null)}
+                    title={`${formatDate(day.date)}: ${day.minutes} mins studied`}
+                  />
+                )
+              })}
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* Footer: Active Tooltip & Legend */}
-      <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/5 text-[11px]">
-        <div style={{ color: '#94a3b8' /* token-allow */ }}>
+      {/* Footer: Tooltip & Legend */}
+      <div className="study-heatmap__footer">
+        <div>
           {hoveredDay && hoveredDay.date ? (
-            <span className="font-medium">
-              <strong style={{ color: '#f8fafc' /* token-allow */ }}>
+            <span>
+              <strong style={{ color: 'rgb(var(--text-primary))' }}>
                 {hoveredDay.minutes} minutes
               </strong>{' '}
               on {formatDate(hoveredDay.date)}
             </span>
           ) : (
-            <span>Hover over any square to see details</span>
+            <span>Hover over any calendar cell to view daily study time</span>
           )}
         </div>
 
         {/* Legend */}
-        <div className="flex items-center gap-1.5" style={{ color: '#64748b' /* token-allow */ }}>
+        <div className="study-heatmap__legend">
           <span>Less</span>
           <div
-            className="w-2.5 h-2.5 rounded-[2px]"
-            style={{ backgroundColor: 'rgba(255, 255, 255, 0.04)' /* token-allow */ }}
+            className="study-heatmap__legend-dot"
+            style={{ backgroundColor: 'rgba(255, 255, 255, 0.05)' /* token-allow */ }}
           />
           <div
-            className="w-2.5 h-2.5 rounded-[2px]"
+            className="study-heatmap__legend-dot"
             style={{ backgroundColor: 'rgba(56, 189, 248, 0.25)' /* token-allow */ }}
           />
           <div
-            className="w-2.5 h-2.5 rounded-[2px]"
+            className="study-heatmap__legend-dot"
             style={{ backgroundColor: 'rgba(56, 189, 248, 0.50)' /* token-allow */ }}
           />
           <div
-            className="w-2.5 h-2.5 rounded-[2px]"
+            className="study-heatmap__legend-dot"
             style={{ backgroundColor: 'rgba(56, 189, 248, 0.75)' /* token-allow */ }}
           />
           <div
-            className="w-2.5 h-2.5 rounded-[2px]"
+            className="study-heatmap__legend-dot"
             style={{ backgroundColor: '#38bdf8' /* token-allow */ }}
           />
           <span>More</span>
         </div>
       </div>
-    </div>
+    </section>
   )
 }

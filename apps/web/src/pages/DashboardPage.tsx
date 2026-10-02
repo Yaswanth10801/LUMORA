@@ -581,7 +581,7 @@ export function DashboardPage() {
       />
 
       {/* Slice 10 Step 10.2 & 10.4: Weak Topics & Retention Velocity Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="dash-analytics-grid">
         <WeakTopicsCard
           topics={
             dashboardData?.weakTopics && dashboardData.weakTopics.length > 0
@@ -668,7 +668,7 @@ export function DashboardPage() {
         <div className="dash-section__head">
           <div>
             <h2 className="dash-section__title text-h3">Weekly Momentum</h2>
-            <p className="text-body-sm text-[rgb(var(--text-secondary))] m-0 mt-1">
+            <p className="dash-hero__eyebrow text-body-sm" style={{ marginTop: '4px' }}>
               Your study streaks, review retention, and cognitive accuracy
             </p>
           </div>

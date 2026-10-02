@@ -16,162 +16,97 @@ export function WeakTopicsCard({ topics }: WeakTopicsCardProps) {
 
   if (!topics || topics.length === 0) {
     return (
-      <div
-        className="p-5 rounded-2xl border"
-        style={{
-          backgroundColor: 'rgba(15, 23, 42, 0.65)' /* token-allow */,
-          borderColor: 'rgba(255, 255, 255, 0.08)' /* token-allow */,
-          backdropFilter: 'blur(16px)',
-        }}
-      >
-        <div className="flex items-center gap-2.5 mb-3">
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center"
-            style={{
-              backgroundColor: 'rgba(16, 185, 129, 0.15)' /* token-allow */,
-              color: '#34d399' /* token-allow */,
-            }}
-          >
-            <Brain className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold" style={{ color: '#f8fafc' /* token-allow */ }}>
-              Weak Topics & Priority Revision
-            </h3>
-            <p className="text-[11px]" style={{ color: '#94a3b8' /* token-allow */ }}>
-              No critical weak areas detected. All active skills are proficient!
-            </p>
+      <section className="weak-topics" aria-label="Priority revision topics">
+        <div className="weak-topics__head">
+          <div className="weak-topics__title-group">
+            <div
+              className="weak-topics__icon"
+              style={{
+                backgroundColor: 'rgb(var(--bg-success-subtle))',
+                color: 'rgb(var(--text-success))',
+              }}
+            >
+              <Brain style={{ width: 18, height: 18 }} />
+            </div>
+            <div>
+              <h3 className="study-heatmap__title">Weak Topics & Priority Revision</h3>
+              <p className="study-heatmap__desc">
+                No critical weak areas detected. All active skills are proficient!
+              </p>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
     )
   }
 
   return (
-    <div
-      className="p-5 rounded-2xl border flex flex-col justify-between"
-      style={{
-        backgroundColor: 'rgba(15, 23, 42, 0.65)' /* token-allow */,
-        borderColor: 'rgba(255, 255, 255, 0.08)' /* token-allow */,
-        backdropFilter: 'blur(16px)',
-      }}
-    >
+    <section className="weak-topics" aria-label="Priority revision topics">
       <div>
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center"
-              style={{
-                backgroundColor: 'rgba(239, 68, 68, 0.15)' /* token-allow */,
-                color: '#f87171' /* token-allow */,
-              }}
-            >
-              <AlertCircle className="w-4 h-4" />
+        <div className="weak-topics__head">
+          <div className="weak-topics__title-group">
+            <div className="weak-topics__icon">
+              <AlertCircle style={{ width: 18, height: 18 }} />
             </div>
             <div>
-              <h3 className="text-sm font-bold" style={{ color: '#f8fafc' /* token-allow */ }}>
-                Priority Revision Topics
-              </h3>
-              <p className="text-[11px]" style={{ color: '#94a3b8' /* token-allow */ }}>
+              <h3 className="study-heatmap__title">Priority Revision Topics</h3>
+              <p className="study-heatmap__desc">
                 Ranked by mastery gap and time since last practice
               </p>
             </div>
           </div>
 
-          <span
-            className="text-[10px] font-mono px-2 py-0.5 rounded-full"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.06)' /* token-allow */,
-              color: '#94a3b8' /* token-allow */,
-            }}
-          >
-            {topics.length} topics need review
+          <span className="study-heatmap__badge-hours">
+            {topics.length} {topics.length === 1 ? 'topic' : 'topics'} need review
           </span>
         </div>
 
-        <div className="space-y-3">
+        <div className="weak-topics__list" style={{ marginTop: '16px' }}>
           {topics.map((t, idx) => {
             const isFading = t.decayDays >= 14
+            const barColor =
+              t.score < 40
+                ? 'rgb(var(--text-danger))'
+                : t.score < 70
+                  ? 'rgb(var(--text-warning))'
+                  : 'rgb(var(--text-brand))'
+
             return (
               <div
                 key={t.skillSlug || idx}
-                className="p-3 rounded-xl border flex items-center justify-between gap-3 transition-colors hover:border-white/20"
-                style={{
-                  backgroundColor: 'rgba(15, 23, 42, 0.5)' /* token-allow */,
-                  borderColor: isFading
-                    ? 'rgba(239, 68, 68, 0.25)' /* token-allow */
-                    : 'rgba(255, 255, 255, 0.06)' /* token-allow */,
-                }}
+                className="weak-topics__item"
+                style={isFading ? { borderColor: 'rgb(var(--border-danger-subtle))' } : undefined}
               >
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span
-                      className="text-xs font-bold truncate"
-                      style={{ color: '#f1f5f9' /* token-allow */ }}
-                    >
-                      {t.skillName}
-                    </span>
+                <div className="weak-topics__item-info">
+                  <div className="weak-topics__item-top">
+                    <span className="weak-topics__item-name">{t.skillName}</span>
                     {isFading && (
-                      <span
-                        className="text-[9px] font-bold px-1.5 py-0.2 rounded"
-                        style={{
-                          backgroundColor: 'rgba(239, 68, 68, 0.2)' /* token-allow */,
-                          color: '#fca5a5' /* token-allow */,
-                        }}
-                      >
-                        {t.decayDays}d untouched
-                      </span>
+                      <span className="weak-topics__decay-tag">{t.decayDays}d untouched</span>
                     )}
                   </div>
 
-                  <p
-                    className="text-[11px] leading-tight line-clamp-1 mb-2"
-                    style={{ color: '#94a3b8' /* token-allow */ }}
-                  >
-                    {t.recommendation}
-                  </p>
+                  <p className="weak-topics__item-rec">{t.recommendation}</p>
 
-                  {/* Mastery Progress Bar */}
-                  <div className="flex items-center gap-2">
-                    <div
-                      className="flex-1 h-1.5 rounded-full overflow-hidden"
-                      style={{ backgroundColor: 'rgba(255, 255, 255, 0.08)' /* token-allow */ }}
-                    >
+                  <div className="weak-topics__bar-wrap">
+                    <div className="weak-topics__bar-track">
                       <div
-                        className="h-full rounded-full transition-all duration-300"
+                        className="weak-topics__bar-fill"
                         style={{
                           width: `${Math.max(5, t.score)}%`,
-                          backgroundColor:
-                            t.score < 40
-                              ? '#ef4444' /* token-allow */
-                              : t.score < 70
-                                ? '#f59e0b' /* token-allow */
-                                : '#38bdf8' /* token-allow */,
+                          backgroundColor: barColor,
                         }}
                       />
                     </div>
-                    <span
-                      className="text-[10px] font-mono font-bold flex-shrink-0"
-                      style={{ color: '#cbd5e1' /* token-allow */ }}
-                    >
-                      {t.score}%
-                    </span>
+                    <span className="weak-topics__pct">{t.score}%</span>
                   </div>
                 </div>
 
-                {/* Practise Button */}
                 <button
                   onClick={() => handlePractice(t)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold flex-shrink-0 transition-transform hover:scale-105 active:scale-95"
-                  style={{
-                    backgroundColor: 'rgba(56, 189, 248, 0.15)' /* token-allow */,
-                    color: '#38bdf8' /* token-allow */,
-                    border: '1px solid rgba(56, 189, 248, 0.3)' /* token-allow */,
-                    cursor: 'pointer',
-                  }}
-                  title="Start a focused 5-minute review session"
+                  className="weak-topics__btn"
+                  title="Start a focused review session"
                 >
-                  <Zap className="w-3 h-3" />
+                  <Zap style={{ width: 13, height: 13 }} />
                   <span>Practise</span>
                 </button>
               </div>
@@ -179,6 +114,6 @@ export function WeakTopicsCard({ topics }: WeakTopicsCardProps) {
           })}
         </div>
       </div>
-    </div>
+    </section>
   )
 }

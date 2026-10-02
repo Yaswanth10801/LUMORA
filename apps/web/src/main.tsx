@@ -2,6 +2,7 @@ import '@lumora/ui/styles.css'
 import './styles/dashboard.css'
 import './styles/app.css'
 import './styles/layouts.css'
+import './features/analytics/analytics.css'
 
 import { AmbientBackground } from '@lumora/ui'
 import { StrictMode } from 'react'

@@ -18,65 +18,45 @@ export function WeeklyReportCard({ report }: WeeklyReportCardProps) {
   })
 
   return (
-    <div
-      className="p-5 rounded-2xl border transition-all"
-      style={{
-        backgroundColor: 'rgba(15, 23, 42, 0.65)' /* token-allow */,
-        borderColor: 'rgba(255, 255, 255, 0.08)' /* token-allow */,
-        backdropFilter: 'blur(16px)',
-      }}
-    >
+    <section className="weekly-report" aria-label="AI Weekly Performance Report">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-2.5">
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center"
-            style={{
-              backgroundColor: 'rgba(168, 85, 247, 0.15)' /* token-allow */,
-              color: '#c084fc' /* token-allow */,
-            }}
-          >
-            <Sparkles className="w-4 h-4" />
+      <div className="weekly-report__header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="weekly-report__icon">
+            <Sparkles style={{ width: 18, height: 18 }} />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold" style={{ color: '#f8fafc' /* token-allow */ }}>
-                AI Weekly Report
-              </h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 className="study-heatmap__title">AI Weekly Report</h3>
               <span
-                className="text-[9px] font-bold px-1.5 py-0.5 rounded-full uppercase tracking-wider"
                 style={{
-                  backgroundColor: 'rgba(168, 85, 247, 0.15)' /* token-allow */,
-                  color: '#c084fc' /* token-allow */,
+                  fontSize: '0.625rem',
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: '9999px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  background: 'rgb(var(--bg-ai-subtle))',
+                  color: 'rgb(var(--text-ai))',
+                  border: '1px solid rgb(var(--border-ai-subtle))',
                 }}
               >
                 Personalized
               </span>
             </div>
-            <p className="text-[11px]" style={{ color: '#94a3b8' /* token-allow */ }}>
+            <p className="study-heatmap__desc">
               Week of {startDate} – {endDate}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span
-            className="px-2.5 py-1 rounded-full text-xs font-mono font-semibold"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.05)' /* token-allow */,
-              color: '#38bdf8' /* token-allow */,
-              border: '1px solid rgba(255, 255, 255, 0.1)' /* token-allow */,
-            }}
-          >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span className="study-heatmap__badge-hours" style={{ color: 'rgb(var(--text-brand))' }}>
             {report.hoursInvested} hrs studied
           </span>
           <span
-            className="px-2.5 py-1 rounded-full text-xs font-mono font-semibold"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.05)' /* token-allow */,
-              color: '#34d399' /* token-allow */,
-              border: '1px solid rgba(255, 255, 255, 0.1)' /* token-allow */,
-            }}
+            className="study-heatmap__badge-hours"
+            style={{ color: 'rgb(var(--text-success))' }}
           >
             {report.quizAccuracy}% quiz avg
           </span>
@@ -84,50 +64,36 @@ export function WeeklyReportCard({ report }: WeeklyReportCardProps) {
       </div>
 
       {/* Summary Narrative */}
-      <div
-        className="p-3.5 rounded-xl border mb-3 text-xs leading-relaxed"
-        style={{
-          backgroundColor: 'rgba(15, 23, 42, 0.45)' /* token-allow */,
-          borderColor: 'rgba(255, 255, 255, 0.06)' /* token-allow */,
-          color: '#e2e8f0' /* token-allow */,
-        }}
-      >
-        {report.summary}
-      </div>
+      <div className="weekly-report__summary">{report.summary}</div>
 
       {/* Specific Signals: Improved & Slipping */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 mb-3">
+      <div className="weekly-report__grid">
         {/* Improved Topics */}
-        <div
-          className="p-2.5 rounded-xl border"
-          style={{
-            backgroundColor: 'rgba(16, 185, 129, 0.05)' /* token-allow */,
-            borderColor: 'rgba(16, 185, 129, 0.15)' /* token-allow */,
-          }}
-        >
+        <div className="weekly-report__signal weekly-report__signal-improved">
           <span
-            className="text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 mb-1"
-            style={{ color: '#34d399' /* token-allow */ }}
+            style={{
+              fontSize: '0.6875rem',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              color: 'rgb(var(--text-success))',
+            }}
           >
-            <CheckCircle2 className="w-3 h-3" />
+            <CheckCircle2 style={{ width: 14, height: 14 }} />
             Skills Advanced
           </span>
-          <div className="flex flex-wrap gap-1">
+          <div className="weekly-report__tags">
             {report.skillsImproved.length > 0 ? (
               report.skillsImproved.map((s, idx) => (
-                <span
-                  key={idx}
-                  className="text-[10px] px-2 py-0.5 rounded-md"
-                  style={{
-                    backgroundColor: 'rgba(16, 185, 129, 0.12)' /* token-allow */,
-                    color: '#a7f3d0' /* token-allow */,
-                  }}
-                >
+                <span key={idx} className="weekly-report__tag">
                   {s}
                 </span>
               ))
             ) : (
-              <span className="text-[10px]" style={{ color: '#64748b' /* token-allow */ }}>
+              <span style={{ fontSize: '0.6875rem', color: 'rgb(var(--text-tertiary))' }}>
                 No significant jumps this week
               </span>
             )}
@@ -135,36 +101,31 @@ export function WeeklyReportCard({ report }: WeeklyReportCardProps) {
         </div>
 
         {/* Slipping / Fading Topics */}
-        <div
-          className="p-2.5 rounded-xl border"
-          style={{
-            backgroundColor: 'rgba(245, 158, 11, 0.05)' /* token-allow */,
-            borderColor: 'rgba(245, 158, 11, 0.15)' /* token-allow */,
-          }}
-        >
+        <div className="weekly-report__signal weekly-report__signal-slipping">
           <span
-            className="text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 mb-1"
-            style={{ color: '#fbbf24' /* token-allow */ }}
+            style={{
+              fontSize: '0.6875rem',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              color: 'rgb(var(--text-warning))',
+            }}
           >
-            <AlertTriangle className="w-3 h-3" />
+            <AlertTriangle style={{ width: 14, height: 14 }} />
             Retention Slipping
           </span>
-          <div className="flex flex-wrap gap-1">
+          <div className="weekly-report__tags">
             {report.skillsSlipping.length > 0 ? (
               report.skillsSlipping.map((s, idx) => (
-                <span
-                  key={idx}
-                  className="text-[10px] px-2 py-0.5 rounded-md"
-                  style={{
-                    backgroundColor: 'rgba(245, 158, 11, 0.12)' /* token-allow */,
-                    color: '#fde68a' /* token-allow */,
-                  }}
-                >
+                <span key={idx} className="weekly-report__tag">
                   {s}
                 </span>
               ))
             ) : (
-              <span className="text-[10px]" style={{ color: '#64748b' /* token-allow */ }}>
+              <span style={{ fontSize: '0.6875rem', color: 'rgb(var(--text-tertiary))' }}>
                 Zero skills decayed
               </span>
             )}
@@ -173,24 +134,10 @@ export function WeeklyReportCard({ report }: WeeklyReportCardProps) {
       </div>
 
       {/* Encouragement Callout */}
-      <div
-        className="p-3 rounded-xl border flex items-center gap-2.5"
-        style={{
-          backgroundColor: 'rgba(168, 85, 247, 0.08)' /* token-allow */,
-          borderColor: 'rgba(168, 85, 247, 0.2)' /* token-allow */,
-        }}
-      >
-        <Sparkles
-          className="w-4 h-4 flex-shrink-0"
-          style={{ color: '#c084fc' /* token-allow */ }}
-        />
-        <p
-          className="text-xs italic leading-relaxed"
-          style={{ color: '#e9d5ff' /* token-allow */ }}
-        >
-          "{report.encouragement}"
-        </p>
+      <div className="weekly-report__encouragement">
+        <Sparkles style={{ width: 16, height: 16, flex: 'none' }} />
+        <span>"{report.encouragement}"</span>
       </div>
-    </div>
+    </section>
   )
 }
