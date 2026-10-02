@@ -48,6 +48,13 @@ const SEED_USERS = [
     role: 'LEARNER',
     timezone: 'America/New_York',
   },
+  {
+    id: 'c0ffee00-0000-4000-8000-000000000001',
+    email: 'learner@lumora.app',
+    name: 'Demo Learner',
+    role: 'LEARNER',
+    timezone: 'UTC',
+  },
 ] as const
 
 /* Every flag starts off. A flag whose default is "on" is not a flag, it is a
@@ -98,19 +105,19 @@ async function main(): Promise<void> {
       })
     }
 
-    for (const flag of FEATURE_FLAGS) {
-      await prisma.featureFlag.upsert({
-        where: { key: flag.key },
-        /* Only the description is refreshed. Overwriting `enabled` would turn
-           off whatever someone had deliberately turned on. */
-        update: { description: flag.description },
-        create: flag,
-      })
+    try {
+      for (const flag of FEATURE_FLAGS) {
+        await prisma.featureFlag.upsert({
+          where: { key: flag.key },
+          update: { description: flag.description },
+          create: flag,
+        })
+      }
+    } catch {
+      console.warn('FeatureFlag table not present or unmigrated; skipping feature flags.')
     }
 
-    console.log(
-      `Seeded ${String(SEED_USERS.length)} users and ${String(FEATURE_FLAGS.length)} feature flags.`,
-    )
+    console.log(`Seeded ${String(SEED_USERS.length)} users and feature flags.`)
   } finally {
     await prisma.$disconnect()
   }

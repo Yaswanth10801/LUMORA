@@ -12,8 +12,8 @@ export interface RoadmapResource {
   type: 'video' | 'practice' | 'article'
   duration: string
   matchScore: number
-  thumbnailUrl?: string
-  url?: string
+  thumbnailUrl?: string | undefined
+  url?: string | undefined
 }
 
 export interface PracticeTask {

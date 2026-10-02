@@ -26,13 +26,16 @@ export class ResourceSkillMatcherService {
   /**
    * Retrieves mapped learning resources for a skill, querying YouTube dynamically if needed.
    */
-  async getResourcesForSkill(skillSlugOrId: string): Promise<MappedResourceItem[]> {
+  async getResourcesForSkill(
+    skillSlugOrId: string,
+    skillFallback?: { name?: string; description?: string; subject?: string },
+  ): Promise<MappedResourceItem[]> {
     const whereClause =
       skillSlugOrId.length === 36
         ? { OR: [{ id: skillSlugOrId }, { slug: skillSlugOrId }] }
         : { slug: skillSlugOrId }
 
-    const skill = await this.prisma.skill.findFirst({
+    let skill = await this.prisma.skill.findFirst({
       where: whereClause,
       include: {
         resourceMappings: {
@@ -42,6 +45,50 @@ export class ResourceSkillMatcherService {
         },
       },
     })
+
+    // If skill does not exist in DB yet, auto-create it so YouTube search & mappings can attach!
+    if (!skill) {
+      const cleanName =
+        skillFallback?.name ??
+        skillSlugOrId.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+      const subject = skillFallback?.subject ?? 'Technology'
+      const domain = 'Technology'
+
+      try {
+        skill = await this.prisma.skill.create({
+          data: {
+            slug: skillSlugOrId,
+            name: cleanName,
+            description:
+              skillFallback?.description ??
+              `Core principles, practical implementation, and best practices for ${cleanName}.`,
+            domain,
+            subject,
+            difficulty: 2,
+            estimatedMinutes: 30,
+            learningObjectives: [`Master the core fundamentals of ${cleanName}`],
+          },
+          include: {
+            resourceMappings: {
+              include: { resource: true },
+              orderBy: { coverageScore: 'desc' },
+              take: 6,
+            },
+          },
+        })
+      } catch {
+        skill = await this.prisma.skill.findFirst({
+          where: whereClause,
+          include: {
+            resourceMappings: {
+              include: { resource: true },
+              orderBy: { coverageScore: 'desc' },
+              take: 6,
+            },
+          },
+        })
+      }
+    }
 
     if (!skill) return []
 

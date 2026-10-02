@@ -348,7 +348,13 @@ export function RoadmapDetailsDrawer({
               </span>
               <div className="space-y-2">
                 {module.resources.map((res) => (
-                  <div key={res.id} className="roadmap-resource-card">
+                  <div
+                    key={res.id}
+                    className="roadmap-resource-card"
+                    onClick={() => res.url && window.open(res.url, '_blank')}
+                    style={{ cursor: res.url ? 'pointer' : 'default' }}
+                    title={res.url ? `Open: ${res.title}` : res.title}
+                  >
                     <div className="roadmap-resource-thumb">
                       {res.type === 'video' ? (
                         <Play className="w-5 h-5 fill-current" />
@@ -451,7 +457,13 @@ export function RoadmapDetailsDrawer({
             </p>
             <div className="space-y-2">
               {module.resources.map((res) => (
-                <div key={res.id} className="roadmap-resource-card">
+                <div
+                  key={res.id}
+                  className="roadmap-resource-card"
+                  onClick={() => res.url && window.open(res.url, '_blank')}
+                  style={{ cursor: res.url ? 'pointer' : 'default' }}
+                  title={res.url ? `Open: ${res.title}` : res.title}
+                >
                   <div className="roadmap-resource-thumb">
                     {res.type === 'video' ? (
                       <Play className="w-5 h-5 fill-current" />

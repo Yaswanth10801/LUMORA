@@ -14,6 +14,12 @@
 
 import 'reflect-metadata'
 
+// Support BigInt serialization in JSON responses (e.g. viewCount, likeCount on Resource)
+;(BigInt.prototype as any).toJSON = function () {
+  const n = Number(this)
+  return Number.isSafeInteger(n) ? n : this.toString()
+}
+
 import { Logger } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'

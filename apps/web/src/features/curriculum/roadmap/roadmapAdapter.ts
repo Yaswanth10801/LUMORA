@@ -25,6 +25,14 @@ export interface ApiRoadmapItem {
   isCurrent?: boolean
   orderIndex?: number
   primaryResourceId?: string | null
+  primaryResource?: {
+    id: string
+    title: string
+    url?: string
+    thumbnailUrl?: string
+    channelName?: string
+    durationSeconds?: number
+  } | null
 }
 
 export interface ApiRoadmapModule {
@@ -159,11 +167,15 @@ export function convertRoadmapToTrack(apiRoadmap: ApiRoadmap): RoadmapTrack {
     const resources: RoadmapResource[] = items
       .filter((it) => it.type === 'VIDEO' || it.type === 'ARTICLE')
       .map((it, itIdx) => ({
-        id: it.id || `${modId}-res-${itIdx + 1}`,
-        title: it.title,
+        id: it.primaryResource?.id || it.id || `${modId}-res-${itIdx + 1}`,
+        title: it.primaryResource?.title || it.title,
         type: (it.type === 'VIDEO' ? 'video' : 'article') as 'video' | 'article',
-        duration: `${it.estMinutes || 15} min`,
+        duration: it.primaryResource?.durationSeconds
+          ? `${Math.ceil(it.primaryResource.durationSeconds / 60)} min`
+          : `${it.estMinutes || 15} min`,
         matchScore: 95,
+        url: it.primaryResource?.url,
+        thumbnailUrl: it.primaryResource?.thumbnailUrl,
       }))
 
     if (resources.length === 0) {
