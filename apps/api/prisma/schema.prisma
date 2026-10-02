@@ -48,6 +48,10 @@ model User {
   snippets              Snippet[]
   whiteboards           Whiteboard[]
   userSkillStates       UserSkillState[]
+  skillMasteries        SkillMastery[]
+  masterySnapshots      MasterySnapshot[]
+  dailyStats            DailyStat[]
+  weeklyReports         WeeklyReport[]
 
   @@index([deletedAt])
 }
@@ -207,6 +211,8 @@ model Skill {
   incomingRelations SkillRelationship[]    @relation("TargetSkillRelations")
   userSkillStates   UserSkillState[]
   resourceMappings  ResourceSkillMapping[]
+  skillMasteries    SkillMastery[]
+  masterySnapshots  MasterySnapshot[]
 
   @@index([domain])
   @@index([domain, subject])
@@ -828,3 +834,91 @@ model Whiteboard {
 
   @@index([userId, itemId])
 }
+
+// ─── ANALYTICS ENGINE (SLICE 10) ─────────────────────────────────────────────
+
+enum SkillMasteryLevel {
+  NOT_STARTED
+  LEARNING
+  FAMILIAR
+  PROFICIENT
+  MASTERED
+}
+
+model SkillMastery {
+  id              String            @id @default(uuid()) @db.Uuid
+  userId          String            @db.Uuid
+  skillId         String            @db.Uuid
+  score           Int               @default(0) // 0..100 composite weighted score
+  contentScore    Float             @default(0.0) // 0..100 (20% weight)
+  quizScore       Float             @default(0.0) // 0..100 (40% weight)
+  flashcardScore  Float             @default(0.0) // 0..100 (25% weight)
+  recencyScore    Float             @default(100.0) // 0..100 (15% weight, ~2%/week decay)
+  level           SkillMasteryLevel @default(NOT_STARTED)
+  lastPracticedAt DateTime?
+  decayDays       Int               @default(0)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId])
+  @@index([userId, level])
+  @@index([userId, score])
+  @@index([skillId])
+}
+
+model MasterySnapshot {
+  id      String   @id @default(uuid()) @db.Uuid
+  userId  String   @db.Uuid
+  skillId String   @db.Uuid
+  score   Int      // 0..100, the Step 10.1 formula
+  trigger String   // "quiz" | "review" | "decay" | "lesson" | "practice"
+  at      DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@index([userId, skillId, at])
+}
+
+model DailyStat {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @db.Uuid
+  date               String   // YYYY-MM-DD
+  studyMinutes       Int      @default(0)
+  lessonsCompleted   Int      @default(0)
+  quizzesAttempted   Int      @default(0)
+  flashcardsReviewed Int      @default(0)
+  xpEarned           Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+}
+
+model WeeklyReport {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  weekStartDate  DateTime
+  weekEndDate    DateTime
+  skillsLearned  String[]
+  skillsImproved String[]
+  skillsSlipping String[]
+  focusNextWeek  String[]
+  summary        String
+  encouragement  String
+  hoursInvested  Float    @default(0.0)
+  quizAccuracy   Float    @default(0.0)
+  isRead         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, weekStartDate])
+}
+

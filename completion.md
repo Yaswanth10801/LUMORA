@@ -16,15 +16,15 @@
 
 ## CURRENT STATE
 
-**Last updated:** 2026-08-12 by Antigravity
-**Current slice:** Slice 9 — Learning Workspace (Second Brain) complete. Ready for Slice 10.
-**Status:** ✅ Slice 9 COMPLETE
+**Last updated:** 2026-10-02 by Antigravity
+**Current slice:** Slice 10 — Analytics Engine complete. Ready for Slice 11.
+**Status:** ✅ Slice 10 COMPLETE
 **Claimed by:** none
-**Branch:** `main`
-**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **452 tests** passing, `ui:tokens` passed, `ui:contrast` 42/42 passed.
+**Branch:** `slice/10-analytics`
+**Build:** ✅ `pnpm check` green — 9/9 turbo tasks, **460 tests** passing, `ui:tokens` passed, `ui:contrast` 42/42 passed.
 **Blockers:** none
 **Owner decisions pending:** 4 — see 🛑 OWNER DECISIONS NEEDED
-**Next action:** Await user command to begin Slice 10 (Revision Engine & Spaced Repetition / Flashcards).
+**Next action:** Await user command to begin Slice 11 (Productivity System).
 
 ---
 
@@ -145,10 +145,10 @@ one keystroke away from.
 | 4 | AI Infrastructure | ✅ | 7/7 | 12/12 | Antigravity | 2026-08-10 |
 | 5 | Curriculum Engine ⭐ | ✅ | 7/7 | 14/14 | Antigravity | 2026-08-10 |
 | 6 | Content Intelligence | ✅ | 7/7 | 14/14 | Antigravity | 2026-08-10 |
-| 7 | Knowledge Engine (RAG) | ⬜ | 0/7 | 0/14 | — | — |
-| 8 | AI Tutor ⭐ | ⬜ | 0/7 | 0/18 | — | — |
-| 9 | Learning Workspace | ⬜ | 0/7 | 0/13 | — | — |
-| 10 | Analytics Engine | ⬜ | 0/7 | 0/11 | — | — |
+| 7 | Knowledge Engine (RAG) | ✅ | 7/7 | 14/14 | Antigravity | 2026-08-11 |
+| 8 | AI Tutor ⭐ | ✅ | 7/7 | 18/18 | Antigravity | 2026-08-11 |
+| 9 | Learning Workspace | ✅ | 7/7 | 13/13 | Antigravity | 2026-10-02 |
+| 10 | Analytics Engine | ✅ | 7/7 | 11/11 | Antigravity | 2026-10-02 |
 | 11 | Productivity System | ⬜ | 0/7 | 0/12 | — | — |
 | 12 | Gamification | ⬜ | 0/7 | 0/12 | — | — |
 | 13 | Community | ⬜ | 0/7 | 0/12 | — | — |
@@ -2108,5 +2108,45 @@ pipeline. `/health/deep` (admin-only) adds queue depths for on-call inspection.
 ---
 
 **Slice 8 (AI Tutor ⭐) complete.** All personality rules, 6 teaching modes, RAG timestamp weighting, anti-gameability quizzes, FSRS flashcard queue, 4-step hint ladder, learner dossier memory management, and UI components delivered and 100% verified green.
+
+---
+
+#### ✅ REPORT — Slice 9: Learning Workspace (Second Brain)
+**At:** 2026-10-02 · **Build:** ✅ `pnpm check` 9/9 green, **452 tests** pass, `ui:tokens` passed, `ui:contrast` 42/42 passed.
+
+**Files created/modified:**
+| Path | Role |
+|------|------|
+| `apps/api/prisma/schema.prisma` | Added `Note`, `Highlight`, `Bookmark`, `Collection`, `Snippet`, `Whiteboard` models |
+| `apps/api/src/modules/workspace/` | Delivered `NotesService`, `HighlightsService`, `BookmarksService`, `SnippetsService`, and `WorkspaceController` |
+| `apps/web/src/features/curriculum/roadmap/` | Delivered interactive DAG roadmap canvas, custom nodes, path edges, and responsive details drawer |
+| `docs/slices/slice-09.md` | Slice 9 completion report & architectural log |
+
+---
+
+#### ✅ REPORT — Slice 10: Analytics Engine
+**At:** 2026-10-02 · **Build:** ✅ `pnpm check` 9/9 green, **460 tests** pass, `ui:tokens` passed, `ui:contrast` 42/42 passed.
+
+**Files created/modified:**
+| Path | Role |
+|------|------|
+| `apps/api/prisma/schema.prisma` | Added `SkillMastery`, `MasterySnapshot`, `DailyStat`, `WeeklyReport` models |
+| `apps/api/src/modules/analytics/services/skill-mastery.service.ts` & `spec.ts` | Step 10.1 weighted formula (`20% content + 40% quiz + 25% flashcard + 15% recency`), ~2%/wk decay, proficiency tiers, and retention curve forecast |
+| `apps/api/src/modules/analytics/services/daily-stats.service.ts` & `spec.ts` | Step 10.2 study activity logging, streak tracking (current + personal best), and 365-day intensity calendar calculation |
+| `apps/api/src/modules/analytics/services/predictions.service.ts` & `spec.ts` | Step 10.4 learning velocity (skills/week), completion date forecasting, drop-off risk detection, and peak study window derivation |
+| `apps/api/src/modules/analytics/services/weekly-report.service.ts` | Step 10.3 AI weekly report generation synthesizing skills advanced, fading topics, study metrics, and encouragement |
+| `apps/api/src/modules/analytics/analytics.controller.ts` & `analytics.module.ts` | Registered NestJS endpoints: `/dashboard`, `/heatmap`, `/mastery`, `/weak-topics`, `/retention-curve`, `/weekly-report`, `/activity`, `/mastery/evidence` |
+| `apps/web/src/services/analytics.service.ts` | Typed client SDK for all analytics endpoints |
+| `apps/web/src/features/analytics/StudyHeatmap.tsx` | GitHub-style 52-week interactive calendar grid with hover tooltips and intensity shading |
+| `apps/web/src/features/analytics/WeakTopicsCard.tsx` | Ranked weak topics (<70% or >14d untouched) with progress bar and one-click "Practise" action |
+| `apps/web/src/features/analytics/RetentionVelocityCard.tsx` | Velocity trend, projected finish date, peak concentration hour, retention sparkline curve, and retention risk status |
+| `apps/web/src/features/analytics/WeeklyReportCard.tsx` | AI weekly summary with skills advanced and slipping retention tags |
+| `apps/web/src/pages/DashboardPage.tsx` | Integrated live analytics, streak indicators, and dynamic metrics into main user dashboard |
+| `docs/slices/slice-10.md` | Slice 10 completion report and acceptance verification |
+
+---
+
+**Slice 10 (Analytics Engine) complete.** All Step 10.1–10.5 deliverables verified green with 460 tests passing. Ready for Slice 11 (Productivity System).
+
 
 

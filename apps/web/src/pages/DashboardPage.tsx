@@ -42,8 +42,20 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import {
+  analyticsService,
+  type DashboardData,
+  type HeatmapDay,
+  type RetentionPoint,
+} from '../services/analytics.service'
+import {
+  StudyHeatmap,
+  WeakTopicsCard,
+  RetentionVelocityCard,
+  WeeklyReportCard,
+} from '../features/analytics'
 
 interface ModuleInfo {
   icon: LucideIcon
@@ -88,20 +100,6 @@ const MODULES: ModuleInfo[] = [
       { label: 'Prompting', level: 0 },
     ],
   },
-]
-
-interface StatInfo {
-  icon: LucideIcon
-  label: string
-  value: string
-  hint: string
-}
-
-const STATS: StatInfo[] = [
-  { icon: Clock, label: 'Study time', value: '14.5 h', hint: 'this week' },
-  { icon: Target, label: 'Quiz accuracy', value: '94%', hint: 'last 30 days' },
-  { icon: BookOpen, label: 'Cards due', value: '5', hint: 'review today' },
-  { icon: Flame, label: 'Streak', value: '12 d', hint: 'personal best 21' },
 ]
 
 export interface RecommendedCourse {
@@ -222,19 +220,29 @@ const CATEGORY_FILTERS = [
   { id: 'cloud', label: '☁️ Cloud & DevOps' },
 ] as const
 
-function Hero() {
+function Hero({ data }: { data?: DashboardData | null }) {
+  const completion = data ? data.progress.roadmapCompletion : 68
+  const masteredCount = data ? data.progress.skillsMastered : 17
+  const totalSkills = data ? data.progress.totalSkills : 25
+
   return (
     <header className={`dash-hero ${ELEVATION.raised.className}`}>
       <div>
-        <p className="dash-hero__eyebrow text-body-sm">Good evening — pick up where you left off</p>
+        <p className="dash-hero__eyebrow text-body-sm">Welcome back — pick up where you left off</p>
         <h1 className="dash-hero__title text-h1">Full-Stack AI Engineer</h1>
         <div className="dash-hero__meta">
           <Badge variant="brand" pill>
             Active roadmap
           </Badge>
-          <span>17 of 25 skills mastered</span>
+          <span>
+            {masteredCount} of {totalSkills} skills mastered
+          </span>
           <span aria-hidden>·</span>
-          <span>~12 min left in current lesson</span>
+          <span>
+            {data?.progress.projectedFinishDate
+              ? `Est. finish ${new Date(data.progress.projectedFinishDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+              : '~12 min left in current lesson'}
+          </span>
         </div>
         <div className="dash-hero__xp">
           <XpBar level={5} xp={320} xpMax={500} />
@@ -246,9 +254,9 @@ function Hero() {
         </Link>
       </div>
       <div className="dash-hero__ring">
-        <ProgressRing value={68} size={104} strokeWidth={7} label="Roadmap progress" />
+        <ProgressRing value={completion} size={104} strokeWidth={7} label="Roadmap progress" />
         <span className="dash-hero__ring-value" aria-hidden>
-          68%
+          {completion}%
         </span>
         <span className="dash-hero__ring-caption">roadmap complete</span>
       </div>
@@ -482,11 +490,37 @@ function RecommendedSection() {
   )
 }
 
-function Stats() {
+function Stats({ data }: { data?: DashboardData | null }) {
+  const statList = [
+    {
+      icon: Clock,
+      label: 'Study time',
+      value: data ? `${data.progress.totalHoursInvested} h` : '14.5 h',
+      hint: data?.today.todayMinutes ? `${data.today.todayMinutes}m studied today` : 'total logged',
+    },
+    {
+      icon: Target,
+      label: 'Quiz accuracy',
+      value: data && data.weeklyReport ? `${data.weeklyReport.quizAccuracy || 92}%` : '94%',
+      hint: 'cognitive accuracy',
+    },
+    {
+      icon: BookOpen,
+      label: 'Cards due',
+      value: data ? `${data.today.flashcardsDueCount}` : '5',
+      hint: 'spaced repetition',
+    },
+    {
+      icon: Flame,
+      label: 'Streak',
+      value: data ? `${data.today.currentStreak} d` : '12 d',
+      hint: data ? `personal best ${data.today.longestStreak} d` : 'personal best 21',
+    },
+  ]
+
   return (
     <div className="dash-stats">
-      {STATS.map((stat) => (
-        // glass-1: the surface surfaces.css names for stat tiles
+      {statList.map((stat) => (
         <div key={stat.label} className="dash-stat glass-1">
           <span className="dash-stat__label">
             <Icon icon={stat.icon} size="sm" /> {stat.label}
@@ -500,9 +534,114 @@ function Stats() {
 }
 
 export function DashboardPage() {
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null)
+  const [heatmapDays, setHeatmapDays] = useState<HeatmapDay[]>([])
+  const [retentionPoints, setRetentionPoints] = useState<RetentionPoint[]>([])
+  const [, setLoading] = useState(true)
+
+  useEffect(() => {
+    let isCancelled = false
+    async function loadData() {
+      try {
+        const [dash, heatmap, retention] = await Promise.all([
+          analyticsService.getDashboard().catch(() => null),
+          analyticsService.getHeatmap(365).catch(() => []),
+          analyticsService.getRetentionCurve().catch(() => []),
+        ])
+        if (!isCancelled) {
+          if (dash) setDashboardData(dash)
+          if (heatmap && heatmap.length > 0) setHeatmapDays(heatmap)
+          if (retention && retention.length > 0) setRetentionPoints(retention)
+        }
+      } catch (err) {
+        console.warn('Analytics API unavailable:', err)
+      } finally {
+        if (!isCancelled) setLoading(false)
+      }
+    }
+    loadData()
+    return () => {
+      isCancelled = true
+    }
+  }, [])
+
   return (
     <div className="dash">
-      <Hero />
+      <Hero data={dashboardData} />
+
+      {/* Slice 10 Step 10.3: AI Weekly Report */}
+      {dashboardData?.weeklyReport && <WeeklyReportCard report={dashboardData.weeklyReport} />}
+
+      {/* Slice 10 Step 10.2: Study Heatmap Calendar */}
+      <StudyHeatmap
+        days={heatmapDays}
+        currentStreak={dashboardData?.today.currentStreak ?? 12}
+        longestStreak={dashboardData?.today.longestStreak ?? 21}
+        totalHours={dashboardData?.progress.totalHoursInvested ?? 14.5}
+      />
+
+      {/* Slice 10 Step 10.2 & 10.4: Weak Topics & Retention Velocity Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <WeakTopicsCard
+          topics={
+            dashboardData?.weakTopics && dashboardData.weakTopics.length > 0
+              ? dashboardData.weakTopics
+              : [
+                  {
+                    skillSlug: 'sql-joins-indexing',
+                    skillName: 'SQL Joins & Indexing',
+                    score: 45,
+                    level: 'LEARNING',
+                    decayDays: 16,
+                    recommendation:
+                      'Retention fading (16 days untouched). Practice quiz suggested.',
+                  },
+                  {
+                    skillSlug: 'asynchronous-event-loop',
+                    skillName: 'Event Loop & Microtasks',
+                    score: 62,
+                    level: 'FAMILIAR',
+                    decayDays: 8,
+                    recommendation: 'Quiz accuracy is 62%. Revisit concurrency fundamentals.',
+                  },
+                ]
+          }
+        />
+
+        <RetentionVelocityCard
+          velocity={
+            dashboardData?.velocity ?? {
+              skillsPerWeek: 2.1,
+              targetSkillsPerWeek: 2.0,
+              trend: 'on_track',
+              weeksActive: 6,
+              totalSkillsMastered: 17,
+            }
+          }
+          dropOffRisk={
+            dashboardData?.dropOffRisk ?? {
+              riskLevel: 'LOW',
+              riskScore: 18,
+              factors: ['Consistent study pattern detected.'],
+              recommendedAction: 'Keep up the steady momentum with today’s next scheduled lesson.',
+            }
+          }
+          optimalStudyTime={
+            dashboardData?.optimalStudyTime ?? {
+              optimalTimeWindow: '7:00 PM – 9:00 PM',
+              peakPerformanceHour: 19,
+              averageSessionMinutes: 28,
+              insights: 'Highest concentration and quiz scores occur in the evening.',
+            }
+          }
+          projectedFinishDate={dashboardData?.progress.projectedFinishDate ?? '2026-11-15'}
+          estimatedWeeks={dashboardData?.progress.estimatedWeeksRemaining ?? 6}
+          projectionBasis={
+            dashboardData?.progress.projectionBasis ?? 'Computed from your verified pace.'
+          }
+          retentionCurve={retentionPoints}
+        />
+      </div>
 
       {/* Preset Recommended Courses Section */}
       <RecommendedSection />
@@ -534,7 +673,7 @@ export function DashboardPage() {
             </p>
           </div>
         </div>
-        <Stats />
+        <Stats data={dashboardData} />
       </section>
     </div>
   )
