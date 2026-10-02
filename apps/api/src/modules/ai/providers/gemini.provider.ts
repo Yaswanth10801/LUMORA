@@ -44,10 +44,16 @@ export class GeminiProvider implements LlmProvider {
   ): Promise<ChatCompletionResponse> {
     const env = getEnv()
     const apiKey = env.GEMINI_API_KEY ?? DEFAULT_GEMINI_KEY
-    const requestedModel = request.model ?? 'gemini-3.5-flash'
+    const requestedModel = request.model ?? 'gemini-flash-latest'
     const model =
-      requestedModel.startsWith('gpt') || requestedModel.startsWith('claude')
-        ? 'gemini-3.5-flash'
+      requestedModel.startsWith('gpt') ||
+      requestedModel.startsWith('claude') ||
+      requestedModel.startsWith('mock') ||
+      requestedModel === 'gemini-3.6-flash' ||
+      requestedModel === 'gemini-3.5-flash' ||
+      requestedModel === 'gemini-2.5-flash' ||
+      requestedModel === 'gemini-1.5-flash'
+        ? 'gemini-flash-latest'
         : requestedModel
 
     const systemMsg = request.messages.find((m) => m.role === 'system')
@@ -75,25 +81,50 @@ export class GeminiProvider implements LlmProvider {
       },
     }
 
-    const body = await postJson<GeminiChatResponse>(
-      this.name,
-      url,
-      { 'content-type': 'application/json' },
-      bodyPayload,
-      signal,
-    )
+    let responseText = ''
+    let finishReason: string | undefined
+    let usageMetadata: { promptTokenCount?: number; candidatesTokenCount?: number } | undefined
 
-    const responseText = body.body.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
-    const finishReason = body.body.candidates?.[0]?.finishReason
+    try {
+      const body = await postJson<GeminiChatResponse>(
+        this.name,
+        url,
+        { 'content-type': 'application/json' },
+        bodyPayload,
+        signal,
+      )
+      responseText = body.body.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
+      finishReason = body.body.candidates?.[0]?.finishReason
+      usageMetadata = body.body.usageMetadata
+    } catch (err) {
+      if (model !== 'gemini-flash-lite-latest') {
+        try {
+          const fallbackUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${apiKey}`
+          const fallbackBody = await postJson<GeminiChatResponse>(
+            this.name,
+            fallbackUrl,
+            { 'content-type': 'application/json' },
+            bodyPayload,
+            signal,
+          )
+          responseText = fallbackBody.body.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
+          finishReason = fallbackBody.body.candidates?.[0]?.finishReason
+          usageMetadata = fallbackBody.body.usageMetadata
+        } catch {
+          throw err
+        }
+      } else {
+        throw err
+      }
+    }
 
     return {
       content: responseText,
       model,
       usage: {
         inputTokens:
-          body.body.usageMetadata?.promptTokenCount ??
-          estimateTokens(JSON.stringify(request.messages)),
-        outputTokens: body.body.usageMetadata?.candidatesTokenCount ?? estimateTokens(responseText),
+          usageMetadata?.promptTokenCount ?? estimateTokens(JSON.stringify(request.messages)),
+        outputTokens: usageMetadata?.candidatesTokenCount ?? estimateTokens(responseText),
       },
       ...(finishReason ? { finishReason } : {}),
     }
@@ -114,10 +145,11 @@ export class GeminiProvider implements LlmProvider {
   async embeddings(request: EmbeddingRequest, signal?: AbortSignal): Promise<EmbeddingResponse> {
     const env = getEnv()
     const apiKey = env.GEMINI_API_KEY ?? DEFAULT_GEMINI_KEY
-    const requestedModel = request.model ?? 'gemini-embedding-2'
-    const model = requestedModel.startsWith('text-embedding')
-      ? 'gemini-embedding-2'
-      : requestedModel
+    const requestedModel = request.model ?? 'gemini-embedding-001'
+    const model =
+      requestedModel.startsWith('text-embedding') || requestedModel.includes('004')
+        ? 'gemini-embedding-001'
+        : requestedModel
 
     const vectors: number[][] = []
     const fallbackVector: number[] = new Array<number>(1536).fill(0)

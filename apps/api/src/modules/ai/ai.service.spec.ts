@@ -26,6 +26,7 @@ const user = {
   id: 'c0ffee00-0000-4000-8000-000000000001',
   email: 'learner@example.com',
   name: null,
+  displayName: null,
   bio: null,
   avatarUrl: null,
   role: 'LEARNER',

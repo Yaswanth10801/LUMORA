@@ -81,10 +81,10 @@ export const envSchema = z
        names the missing variable". */
     OPENROUTER_API_KEY: required('OPENROUTER_API_KEY'),
     AI_MONTHLY_BUDGET_USD: z.coerce.number().positive().default(100),
-    AI_PROVIDER: z.enum(['mock', 'openai', 'anthropic', 'gemini']).default('mock'),
+    AI_PROVIDER: z.enum(['mock', 'openai', 'anthropic', 'gemini']).default('gemini'),
     AI_FALLBACK_PROVIDER: z.enum(['mock', 'openai', 'anthropic', 'gemini']).optional(),
-    AI_DEFAULT_CHAT_MODEL: z.string().min(1).default('gpt-4o-mini'),
-    AI_DEFAULT_EMBEDDING_MODEL: z.string().min(1).default('text-embedding-3-small'),
+    AI_DEFAULT_CHAT_MODEL: z.string().min(1).default('gemini-flash-latest'),
+    AI_DEFAULT_EMBEDDING_MODEL: z.string().min(1).default('gemini-embedding-001'),
     AI_CACHE_TTL_SECONDS: z.coerce.number().int().positive().default(300),
     AI_DEBUG_LOG_BODIES: z.coerce.boolean().default(false),
     AI_MONTHLY_TOKEN_QUOTA: z.coerce.number().int().positive().default(250_000),

@@ -13,6 +13,12 @@
       "skillPath": "skills/chrome-devtools/SKILL.md",
       "computedHash": "d71d3a3271c6eb6170da33d153a52742ac69efeeee68ef526d9d98dbe19ce0b5"
     },
+    "concept-diagrams": {
+      "source": "openclaw/concept-diagrams",
+      "sourceType": "github",
+      "skillPath": "skills/concept-diagrams/SKILL.md",
+      "computedHash": "c1387f61dcfebe4bacf254152836a0c6a848001a088588f271d02e94d54d01db"
+    },
     "diagram-maker": {
       "source": "openclaw/openclaw",
       "sourceType": "github",
@@ -37,11 +43,35 @@
       "skillPath": "skills/modern-web-guidance/SKILL.md",
       "computedHash": "48c293af02df689a60ea7148869344e336bfecb897caa1005387fe2df44a5668"
     },
+    "nestjs-patterns": {
+      "source": "lumora-v2/internal",
+      "sourceType": "local",
+      "skillPath": ".agents/skills/nestjs-patterns/SKILL.md",
+      "computedHash": "local"
+    },
     "postgres-patterns": {
       "source": "affaan-m/ECC",
       "sourceType": "github",
       "skillPath": "skills/postgres-patterns/SKILL.md",
       "computedHash": "ccf7be21533b50c43a821f8f6d415938d5e33a768029efd2c15ab14d670bf119"
+    },
+    "prisma-orm": {
+      "source": "lumora-v2/internal",
+      "sourceType": "local",
+      "skillPath": ".agents/skills/prisma-orm/SKILL.md",
+      "computedHash": "local"
+    },
+    "product-capability": {
+      "source": "affaan-m/ECC",
+      "sourceType": "github",
+      "skillPath": "skills/product-capability/SKILL.md",
+      "computedHash": "126569a04b17b0f86c41f9566fc397c6c9ab3bd5895875165a5ff4bbc896a125"
+    },
+    "redis-patterns": {
+      "source": "lumora-v2/internal",
+      "sourceType": "local",
+      "skillPath": ".agents/skills/redis-patterns/SKILL.md",
+      "computedHash": "local"
     },
     "supabase": {
       "source": "supabase/agent-skills",
@@ -54,6 +84,12 @@
       "sourceType": "github",
       "skillPath": "cli-tool/components/skills/database/supabase-postgres-best-practices/SKILL.md",
       "computedHash": "c3997d2c905cdd6080d453a9223d9ff981eb52a0781a697da20f8c317a75108d"
+    },
+    "tavily": {
+      "source": "tavily-ai/skills",
+      "sourceType": "github",
+      "skillPath": "skills/tavily/SKILL.md",
+      "computedHash": "tavily"
     },
     "ui-ux-pro-max": {
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",

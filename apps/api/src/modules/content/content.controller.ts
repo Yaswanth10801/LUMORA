@@ -1,8 +1,18 @@
-import { Body, Controller, Get, Param, Post, UploadedFile, UseInterceptors } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger'
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator'
+import { Public } from '../../common/decorators/public.decorator'
 
 import { ContentService } from './content.service'
 import { ContentFetcherService } from './fetcher/content-fetcher.service'
@@ -28,6 +38,20 @@ export class ContentController {
     private readonly transcriptService: TranscriptService,
     private readonly fetcherService: ContentFetcherService,
   ) {}
+
+  @Public()
+  @Get('content/youtube/search')
+  @ApiOperation({ summary: 'Search YouTube videos with live Data API v3 and caching' })
+  async searchYouTube(@Query('q') query?: string, @Query('maxResults') maxResults?: string) {
+    const q =
+      query && query.trim().length > 0 ? query.trim() : 'HTTP/2 multiplexing protocol tutorial'
+    const limit = maxResults ? parseInt(maxResults, 10) : 6
+    const results = await this.contentService.searchYouTubeVideos(q, {
+      maxResults: limit,
+      forceLive: true,
+    })
+    return { data: results }
+  }
 
   @Post('roadmaps/:id/populate')
   @ApiOperation({ summary: 'Populate roadmap learning items with ranked real resources' })

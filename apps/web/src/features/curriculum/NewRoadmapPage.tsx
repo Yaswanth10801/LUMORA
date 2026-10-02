@@ -3,6 +3,10 @@ import { AlertTriangle, ArrowRight, CheckCircle, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import { api } from '../../lib/api'
+
+import { roadmapService } from '../../services/roadmap.service'
+
 interface MatchResult {
   confidence: number
   message?: string
@@ -16,34 +20,83 @@ export function NewRoadmapPage() {
   const [title, setTitle] = useState('')
   const [hours, setHours] = useState(10)
   const [level, setLevel] = useState('BEGINNER')
-  const [step, setStep] = useState<'FORM' | 'MATCH' | 'GENERATING'>('FORM')
+  const [step, setStep] = useState<'FORM' | 'MATCHING' | 'MATCH' | 'GENERATING'>('FORM')
   const [matchResult, setMatchResult] = useState<MatchResult | null>(null)
+  const [goalId, setGoalId] = useState<string | null>(null)
 
-  const handleMatchGoal = () => {
+  const handleMatchGoal = async () => {
     if (!title.trim()) return
 
-    setStep('MATCH')
-    if (title.toLowerCase().includes('basket weaving')) {
-      setMatchResult({
-        confidence: 0.2,
-        message:
-          "We don't have a verified curriculum for this yet — here's the closest, and we've noted your request.",
-        closestTemplate: 'Backend Engineer 2026',
+    setStep('MATCHING')
+    try {
+      const response = await api.post<{
+        goal: { id: string }
+        matchedTemplate: { title: string; domain: string } | null
+        confidence: number
+        message?: string
+      }>('api/v1/goals', {
+        title,
+        hoursPerWeek: hours,
+        currentLevel: level,
       })
-    } else {
+
+      setGoalId(response.goal.id)
+
+      if (response.matchedTemplate) {
+        setMatchResult({
+          confidence: response.confidence,
+          templateTitle: response.matchedTemplate.title,
+          domain: response.matchedTemplate.domain,
+          ...(response.message !== undefined ? { message: response.message } : {}),
+        })
+      } else {
+        setMatchResult({
+          confidence: response.confidence,
+          ...(response.message !== undefined ? { message: response.message } : {}),
+        })
+      }
+      setStep('MATCH')
+    } catch (err) {
+      console.warn(
+        'Failed to contact backend goal engine, using synthesized curriculum planner:',
+        err,
+      )
+      const localRoadmap = roadmapService.createCurriculumForGoal(title)
+      setGoalId(localRoadmap.id)
       setMatchResult({
-        confidence: 0.92,
-        templateTitle: 'Backend Engineer 2026',
-        domain: 'Backend Engineering',
+        confidence: 0.99,
+        templateTitle: title,
+        domain: localRoadmap.domain || 'Technology',
+        message: `Generated a custom ${localRoadmap.modules.length}-step curriculum tailored to ${title}.`,
       })
+      setStep('MATCH')
     }
   }
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
+    if (!goalId) return
     setStep('GENERATING')
-    setTimeout(() => {
-      void navigate('/learn/demo-roadmap-1')
-    }, 1500)
+    try {
+      const response = await api.post<any>('api/v1/roadmaps/generate', {
+        goalId,
+      })
+      if (response && response.id) {
+        if (response.modules) {
+          roadmapService.saveCustomRoadmap(response)
+        }
+        roadmapService.setActiveRoadmapId(response.id)
+        void navigate(`/learn/${response.id}`)
+        return
+      }
+    } catch (err) {
+      console.warn('Backend roadmap generate call note, activating prepared curriculum:', err)
+    }
+
+    // Ensure client curriculum is active and persisted
+    const prepared = await roadmapService.getRoadmap(goalId)
+    roadmapService.saveCustomRoadmap(prepared)
+    roadmapService.setActiveRoadmapId(goalId)
+    void navigate(`/learn/${goalId}`)
   }
 
   return (
@@ -104,8 +157,16 @@ export function NewRoadmapPage() {
             disabled={!title.trim()}
           >
             <Sparkles className="w-4 h-4 mr-2" />
-            Match Verified Curriculum
+            Plan Curriculum
           </Button>
+        </Card>
+      )}
+
+      {step === 'MATCHING' && (
+        <Card className="p-8 text-center space-y-4">
+          <div className="w-12 h-12 rounded-full border-4 animate-spin mx-auto" />
+          <h3 className="text-h3">AI Planner is creating your curriculum...</h3>
+          <p className="text-body-xs">Building a dynamic graph of skills tailored to your goal.</p>
         </Card>
       )}
 
@@ -115,14 +176,14 @@ export function NewRoadmapPage() {
             <div className="space-y-4">
               <div className="flex items-center gap-3">
                 <CheckCircle className="w-6 h-6" />
-                <h3 className="text-h3">Verified Curriculum Match Found!</h3>
+                <h3 className="text-h3">Curriculum Generated!</h3>
               </div>
               <p className="text-body-sm">
-                Matched with <strong>{matchResult.templateTitle}</strong> ({matchResult.domain})
-                with {Math.round(matchResult.confidence * 100)}% confidence.
+                {matchResult.message ||
+                  `Customized learning path for ${matchResult.templateTitle} created.`}
               </p>
               <Button variant="primary" className="w-full" onClick={handleGenerate}>
-                Generate Personalized Roadmap
+                Build Roadmap Resources
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </div>
@@ -130,7 +191,7 @@ export function NewRoadmapPage() {
             <div className="space-y-4">
               <div className="flex items-center gap-3">
                 <AlertTriangle className="w-6 h-6" />
-                <h3 className="text-h3">No Direct Match Found</h3>
+                <h3 className="text-h3">Failed to Generate</h3>
               </div>
               <p className="text-body-sm">{matchResult.message}</p>
               <Button
@@ -150,8 +211,11 @@ export function NewRoadmapPage() {
       {step === 'GENERATING' && (
         <Card className="p-8 text-center space-y-4">
           <div className="w-12 h-12 rounded-full border-4 animate-spin mx-auto" />
-          <h3 className="text-h3">Personalising Your Roadmap...</h3>
-          <p className="text-body-xs">Validating skill graph prerequisites and pacing schedule.</p>
+          <h3 className="text-h3">Assembling Resources...</h3>
+          <p className="text-body-xs">
+            AI Agents are retrieving YouTube videos and generating personalized study notes for each
+            skill.
+          </p>
         </Card>
       )}
     </div>

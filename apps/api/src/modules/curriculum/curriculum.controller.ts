@@ -1,16 +1,22 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common'
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger'
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator'
+import { Public } from '../../common/decorators/public.decorator'
 import { Roles } from '../../common/decorators/roles.decorator'
 import { Role } from '../../generated/prisma/enums'
 
-import { RoadmapService, type CreateGoalInput } from './roadmaps/roadmap.service'
+import {
+  AiSkillGeneratorService,
+  type GenerateGraphRequest,
+} from './skills/ai-skill-generator.service'
+import { ResourceSkillMatcherService } from './skills/resource-skill-matcher.service'
 import { SkillGraphService } from './skills/skill-graph.service'
 import {
   CurriculumTemplateService,
   type CreateTemplateInput,
 } from './templates/curriculum-template.service'
+import { RoadmapService, type CreateGoalInput } from './roadmaps/roadmap.service'
 
 import type { AuthenticatedUser } from '../../common/authenticated-request'
 
@@ -36,28 +42,101 @@ export class AdaptRoadmapDto {
   changes!: Record<string, unknown>
 }
 
+export class UpdateSkillMasteryDto {
+  isSuccess!: boolean
+  scorePct?: number
+}
+
 @ApiTags('curriculum')
 @ApiBearerAuth('supabase-jwt')
 @Controller()
 export class CurriculumController {
   constructor(
     private readonly skillGraph: SkillGraphService,
+    private readonly aiSkillGenerator: AiSkillGeneratorService,
+    private readonly resourceMatcher: ResourceSkillMatcherService,
     private readonly templateService: CurriculumTemplateService,
     private readonly roadmapService: RoadmapService,
   ) {}
+
+  // ── ADAPTIVE KNOWLEDGE & SKILL GRAPH ───────────────────────────────────────
+
+  @Public()
+  @Get(['skills/graph', 'curriculum/skills/graph'])
+  @ApiOperation({ summary: 'Get global Directed Acyclic Graph (DAG) of skills' })
+  getSkillGraph(@Query('domain') domain?: string) {
+    return this.skillGraph.getGlobalKnowledgeGraph(domain)
+  }
+
+  @Public()
+  @Get(['skills/personalized', 'curriculum/skills/personalized'])
+  @ApiOperation({ summary: 'Get user personalized graph with mastery and unlock status' })
+  async getPersonalizedGraph(@Req() req: any, @Query('domain') domain?: string) {
+    const userId = req.user?.id ?? '00000000-0000-0000-0000-000000000001'
+    return this.skillGraph.getPersonalizedGraph(userId, domain)
+  }
+
+  @Public()
+  @Post(['skills/generate', 'curriculum/skills/generate'])
+  @ApiOperation({ summary: 'Generate a new verified DAG skill graph from learning goal using AI' })
+  async generateSkillGraph(@Req() req: any, @Body() body: GenerateGraphRequest) {
+    const user = req.user ?? {
+      id: '00000000-0000-0000-0000-000000000001',
+      email: 'learner@lumora.app',
+    }
+    return this.aiSkillGenerator.generateGraph(user, body)
+  }
+
+  @Public()
+  @Post(['skills/:slug/mastery', 'curriculum/skills/:slug/mastery'])
+  @ApiOperation({ summary: 'Record skill assessment score to update learner mastery' })
+  async updateSkillMastery(
+    @Req() req: any,
+    @Param('slug') slug: string,
+    @Body() body: UpdateSkillMasteryDto,
+  ) {
+    const userId = req.user?.id ?? '00000000-0000-0000-0000-000000000001'
+    return this.skillGraph.updateSkillMastery(userId, slug, body.isSuccess, body.scorePct)
+  }
+
+  @Public()
+  @Get(['skills/:slug/resources', 'curriculum/skills/:slug/resources'])
+  @ApiOperation({ summary: 'Get mapped YouTube learning resources for a skill' })
+  async getSkillResources(@Param('slug') slug: string) {
+    return this.resourceMatcher.getResourcesForSkill(slug)
+  }
+
+  @Public()
+  @Post(['skills/relationships', 'curriculum/skills/relationships'])
+  @ApiOperation({
+    summary: 'Add a prerequisite relationship between two skills with DAG cycle check',
+  })
+  async createRelationship(
+    @Body() body: { source: string; target: string; relationshipType?: string },
+  ) {
+    return this.skillGraph.addRelationship(body.source, body.target, body.relationshipType)
+  }
+
+  @Public()
+  @Delete(['skills/relationships', 'curriculum/skills/relationships'])
+  @ApiOperation({ summary: 'Remove a relationship between two skills' })
+  async deleteRelationship(@Body() body: { id?: string; source?: string; target?: string }) {
+    return this.skillGraph.removeRelationship(body)
+  }
 
   // ── SKILLS ──────────────────────────────────────────────────────────────────
 
   @Get('skills')
   @ApiOperation({ summary: 'List all skills in the verified skill graph' })
   getSkills() {
-    return { data: this.skillGraph.getAllSkills() }
+    return { data: this.skillGraph.getGlobalKnowledgeGraph().nodes }
   }
 
   @Get('skills/:slug')
   @ApiOperation({ summary: 'Get a specific skill node by slug' })
   getSkill(@Param('slug') slug: string) {
-    return { data: this.skillGraph.getSkill(slug) }
+    const all = this.skillGraph.getGlobalKnowledgeGraph().nodes
+    return { data: all.find((s) => s.slug === slug) ?? null }
   }
 
   @Get('skills/:slug/path')
@@ -69,12 +148,14 @@ export class CurriculumController {
 
   // ── TEMPLATES ───────────────────────────────────────────────────────────────
 
+  @Public()
   @Get('templates')
   @ApiOperation({ summary: 'List published curriculum templates' })
   async getTemplates(@Query('domain') domain?: string) {
     return { data: await this.templateService.listTemplates(domain ? { domain } : {}) }
   }
 
+  @Public()
   @Get('templates/:slug')
   @ApiOperation({ summary: 'Get template details by slug' })
   async getTemplate(@Param('slug') slug: string) {
@@ -113,14 +194,14 @@ export class CurriculumController {
     }
 
     return {
-      data: await this.roadmapService.createGoalAndMatch(user.id, input),
+      data: await this.roadmapService.createGoalAndMatch(user, input),
     }
   }
 
   @Post('roadmaps/generate')
   @ApiOperation({ summary: 'Generate personalised roadmap tree from matched template' })
   async generateRoadmap(@CurrentUser() user: AuthenticatedUser, @Body() body: GenerateRoadmapDto) {
-    return { data: await this.roadmapService.generateRoadmap(user.id, body.goalId) }
+    return { data: await this.roadmapService.generateRoadmap(user, body.goalId) }
   }
 
   @Get('roadmaps')

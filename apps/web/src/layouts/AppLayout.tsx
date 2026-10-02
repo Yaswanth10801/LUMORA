@@ -3,6 +3,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  GitFork,
   LayoutDashboard,
   LogOut,
   Moon,
@@ -17,11 +18,13 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 
 import { CommandPalette } from '../components/CommandPalette'
+import { GlobalAITutorFloating } from '../components/tutor/GlobalAITutorFloating'
 import { useAuth } from '../features/auth/AuthProvider'
 
 const NAVIGATION = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/learn', label: 'Learn', icon: BookOpen },
+  { to: '/skills', label: 'Skill Graph', icon: GitFork },
   { to: '/tutor', label: 'Tutor', icon: Sparkles },
   { to: '/workspace', label: 'Workspace', icon: NotebookPen },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
@@ -203,6 +206,9 @@ export function AppLayout() {
           setPaletteOpen(false)
         }}
       />
+
+      {/* Floating AI Tutor Dialog for universal access */}
+      <GlobalAITutorFloating />
     </div>
   )
 }

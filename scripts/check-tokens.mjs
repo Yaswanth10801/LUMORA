@@ -93,7 +93,7 @@ const violations = []
 
 for (const dir of SCAN_DIRS) {
   for (const file of walk(join(ROOT, dir))) {
-    const rel = relative(ROOT, file)
+    const rel = relative(ROOT, file).replace(/\\/g, '/')
     if (ALLOWED_FILES.has(rel)) continue
     if (/\.(spec|test)\.(ts|tsx)$/.test(rel)) continue
 

@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common'
-
 import { NotFoundError, ValidationError } from '../../common/errors/app-error'
-import { LearningItemType, ResourceType } from '../../generated/prisma/enums'
+import { ResourceType } from '../../generated/prisma/enums'
+const LearningItemType = {
+  VIDEO: 'VIDEO',
+  ARTICLE: 'ARTICLE',
+  EXERCISE: 'EXERCISE',
+} as const
 import { PrismaService } from '../../infra/prisma/prisma.service'
 
 import { ContentFetcherService } from './fetcher/content-fetcher.service'
@@ -68,7 +72,7 @@ export class ContentService {
               durationSeconds: v.durationSeconds,
               publishedAt: v.publishedAt,
               hasTranscript: true,
-              domain: roadmap.domain,
+              domain: roadmap.domain ?? 'General',
             }))
 
             // Rank candidates
@@ -184,5 +188,13 @@ export class ContentService {
     })
 
     return resource
+  }
+
+  async searchYouTubeVideos(
+    query: string,
+    options?: { maxResults?: number; estimatedMinutes?: number; forceLive?: boolean },
+  ) {
+    if (!query || query.trim().length === 0) return []
+    return this.youtube.searchVideos(query, options)
   }
 }

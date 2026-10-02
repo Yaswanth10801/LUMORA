@@ -91,7 +91,6 @@ export class SupabaseTokenService {
   /** @throws InvalidTokenError for any token we will not act on. */
   async verify(token: string): Promise<SupabaseIdentity> {
     let payload: unknown
-
     try {
       ;({ payload } = await jwtVerify(token, this.secret, {
         algorithms: [ALGORITHM],

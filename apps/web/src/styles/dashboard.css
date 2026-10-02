@@ -97,7 +97,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 20px;
+  padding: 28px;
   border-radius: 14px;
   transition:
     transform 200ms cubic-bezier(0.32, 0.72, 0, 1),
@@ -165,112 +165,29 @@
   flex: 1;
 }
 
-/* ── Bottom grid: tutor + stats ─────────────────────────────────── */
-
-.dash-bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr);
-  gap: 20px;
-  align-items: start;
-}
-
-/* Tutor widget */
-.dash-tutor {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px;
-  border-radius: 14px;
-}
-
-.dash-tutor__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.dash-tutor__status {
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  background: rgb(var(--mastery-mastered));
-  flex: none;
-}
-
-.dash-tutor__title {
-  margin: 0;
-  flex: 1;
-}
-
-.dash-tutor__feed {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-height: 260px;
-  overflow-y: auto;
-}
-
-/* Law 1: message text sits on a solid surface, never raw blur. */
-.dash-tutor__bubble {
-  max-width: 85%;
-  padding: 10px 14px;
-  border-radius: 14px;
-  border-bottom-left-radius: 4px;
-  background: rgb(var(--bg-surface));
-  border: 1px solid rgb(var(--border-subtle));
-  font-size: 0.9375rem;
-  line-height: 1.45rem;
-  animation: dash-message-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
-}
-
-@keyframes dash-message-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.99);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.dash-tutor__bubble--user {
-  align-self: flex-end;
-  border-radius: 14px;
-  border-bottom-right-radius: 4px;
-  background: rgb(var(--bg-brand-primary));
-  color: rgb(var(--text-on-brand));
-  border-color: transparent;
-}
-
-.dash-tutor__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.dash-tutor__composer {
-  display: flex;
-  gap: 8px;
-}
-
-.dash-tutor__composer > .field {
-  flex: 1;
-}
-
-/* Stat tiles — elevation: glass-1 (subtle) */
+/* ── Stat tiles — elevation: glass-1 (subtle) ────────────────────── */
 .dash-stats {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
 }
 
 .dash-stat {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 16px;
-  border-radius: 14px;
+  gap: 8px;
+  padding: 24px;
+  border-radius: 16px;
+  border: 1px solid rgb(var(--border-subtle));
+  background: rgb(var(--bg-surface));
+  transition:
+    transform 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    box-shadow 200ms ease;
+}
+
+.dash-stat:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgb(var(--glass-shadow) / 0.08);
 }
 
 .dash-stat__label {
@@ -279,21 +196,22 @@
   gap: 6px;
   color: rgb(var(--text-secondary));
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
 }
 
 .dash-stat__value {
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  color: rgb(var(--text-primary));
 }
 
 .dash-stat__hint {
   color: rgb(var(--text-tertiary));
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 /* ── Responsive ─────────────────────────────────────────────────── */
@@ -302,8 +220,5 @@
   .dash-hero {
     flex-direction: column;
     align-items: flex-start;
-  }
-  .dash-bottom {
-    grid-template-columns: 1fr;
   }
 }

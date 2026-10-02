@@ -13,7 +13,7 @@
  * protection is not something its author has to opt into.
  */
 
-import { Module } from '@nestjs/common'
+import { Global, Module } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
 
 import { SupabaseModule } from '../../infra/supabase/supabase.module'
@@ -25,6 +25,7 @@ import { RolesGuard } from './roles.guard'
 import { SupabaseAuthGuard } from './supabase-auth.guard'
 import { SupabaseTokenService } from './supabase-token.service'
 
+@Global()
 @Module({
   imports: [SupabaseModule, AuditModule],
   controllers: [AuthController],
@@ -34,6 +35,6 @@ import { SupabaseTokenService } from './supabase-token.service'
     { provide: APP_GUARD, useClass: SupabaseAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [AuthService, SupabaseTokenService],
+  exports: [AuthService, SupabaseTokenService, AuditModule, SupabaseModule],
 })
 export class AuthModule {}

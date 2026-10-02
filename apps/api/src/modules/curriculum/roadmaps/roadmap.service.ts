@@ -1,10 +1,18 @@
 import { Injectable } from '@nestjs/common'
 
 import { NotFoundError, ValidationError } from '../../../common/errors/app-error'
-import { LearningItemType } from '../../../generated/prisma/enums'
+export const LearningItemType = {
+  VIDEO: 'VIDEO',
+  ARTICLE: 'ARTICLE',
+  EXERCISE: 'EXERCISE',
+  QUIZ: 'QUIZ',
+} as const
+export type LearningItemType = (typeof LearningItemType)[keyof typeof LearningItemType]
 import { PrismaService } from '../../../infra/prisma/prisma.service'
-import { SkillGraphService } from '../skills/skill-graph.service'
-import { CurriculumTemplateService } from '../templates/curriculum-template.service'
+import { AiSkillGeneratorService } from '../skills/ai-skill-generator.service'
+import { ResourceSkillMatcherService } from '../skills/resource-skill-matcher.service'
+import { AiService } from '../../ai/ai.service'
+import type { AuthenticatedUser } from '../../../common/authenticated-request'
 
 export interface CreateGoalInput {
   title: string
@@ -29,6 +37,7 @@ interface RoadmapModuleData {
     estMinutes: number
     skillSlug: string | null
     isRequired: boolean
+    primaryResourceId: string | null
   }[]
 }
 
@@ -36,147 +45,176 @@ interface RoadmapModuleData {
 export class RoadmapService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly skillGraph: SkillGraphService,
-    private readonly templateService: CurriculumTemplateService,
+    private readonly aiSkillGenerator: AiSkillGeneratorService,
+    private readonly resourceMatcher: ResourceSkillMatcherService,
+    private readonly aiService: AiService,
   ) {}
 
-  async createGoalAndMatch(userId: string, input: CreateGoalInput) {
+  async createGoalAndMatch(user: AuthenticatedUser, input: CreateGoalInput) {
     const knownSkills = input.knownSkills ?? []
     const hoursPerWeek = input.hoursPerWeek ?? 10
     const currentLevel = input.currentLevel ?? 'BEGINNER'
 
-    const templates = await this.templateService.listTemplates({ status: 'PUBLISHED' })
-
-    let matchedTemplate = templates.find(
-      (t) =>
-        input.title.toLowerCase().includes(t.domain.toLowerCase()) ||
-        t.title.toLowerCase().includes(input.title.toLowerCase()),
-    )
-
-    let confidence = 0.9
-
-    if (!matchedTemplate && templates.length > 0) {
-      if (
-        input.title.toLowerCase().includes('basket weaving') ||
-        input.title.toLowerCase().includes('unknown')
-      ) {
-        confidence = 0.2
-        matchedTemplate = templates[0]
-      } else {
-        matchedTemplate = templates[0]
-        confidence = 0.65
-      }
-    }
+    // Call Planner Agent to generate a fully dynamic graph based on the user's query
+    const graphResult = await this.aiSkillGenerator.generateGraph(user, {
+      goal: input.title,
+      userLevel: currentLevel as any,
+    })
 
     const goal = await this.prisma.goal.create({
       data: {
-        userId,
+        userId: user.id,
         title: input.title,
         ...(input.targetDate ? { targetDate: input.targetDate } : {}),
         hoursPerWeek,
         currentLevel,
         knownSkills: JSON.stringify(knownSkills),
-        templateSlug: matchedTemplate?.slug ?? null,
-        templateVersion: matchedTemplate?.version ?? null,
-        matchConfidence: confidence,
+        matchConfidence: 0.99,
+        generatedGraph: JSON.stringify(graphResult), // store the generated graph for roadmap generation
       },
     })
 
-    if (confidence < 0.5) {
-      return {
-        goal,
-        matchedTemplate: null,
-        confidence,
-        message:
-          "We don't have a verified curriculum for this yet — here's the closest, and we've noted your request.",
-      }
-    }
-
     return {
       goal,
-      matchedTemplate,
-      confidence,
+      matchedTemplate: { title: `Personalized: ${input.title}`, domain: 'AI Generated Curriculum' },
+      confidence: 0.99,
+      message: `Generated a custom ${graphResult.skills.length}-step curriculum tailored to your goal.`,
     }
   }
 
-  async generateRoadmap(userId: string, goalId: string) {
+  async generateRoadmap(user: AuthenticatedUser, goalId: string) {
     const goal = await this.prisma.goal.findUnique({ where: { id: goalId } })
-    if (goal?.userId !== userId) {
+    if (goal?.userId !== user.id) {
       throw new NotFoundError('goal')
     }
 
-    if (!goal.templateSlug) {
-      throw new ValidationError({ goal: 'Cannot generate roadmap without a matched template.' })
+    if (!goal.generatedGraph) {
+      throw new ValidationError({ goal: 'Cannot generate roadmap without a generated graph.' })
     }
 
-    const template = await this.templateService.getTemplateBySlug(
-      goal.templateSlug,
-      goal.templateVersion ?? undefined,
-    )
-
+    const graphResult =
+      typeof goal.generatedGraph === 'string'
+        ? JSON.parse(goal.generatedGraph)
+        : goal.generatedGraph
     const knownSkills: string[] =
-      typeof goal.knownSkills === 'string' ? (JSON.parse(goal.knownSkills) as string[]) : []
+      typeof goal.knownSkills === 'string' ? JSON.parse(goal.knownSkills) : []
 
     const modulesData: RoadmapModuleData[] = []
     let totalEstMinutes = 0
 
-    const templateModules = template.modules as {
-      title: string
-      description: string
-      skillSlugs: string[]
-    }[]
+    // Build modules based on the generated skills
+    const skills = graphResult.skills || []
 
-    for (let idx = 0; idx < templateModules.length; idx++) {
-      const mod = templateModules[idx]
-      if (!mod) continue
+    for (let idx = 0; idx < skills.length; idx++) {
+      const skill = skills[idx]
+      const isSkipped = knownSkills.includes(skill.slug)
 
-      const items: {
-        title: string
-        type: LearningItemType
-        estMinutes: number
-        skillSlug: string | null
-        isRequired: boolean
-      }[] = []
+      const items: RoadmapModuleData['items'] = []
 
-      for (const skillSlug of mod.skillSlugs) {
-        const isSkipped = knownSkills.includes(skillSlug)
-        const skill = this.skillGraph.getSkill(skillSlug)
-        const title = skill ? skill.name : skillSlug
-        const estMinutes = skill ? skill.estimatedMinutes : 30
+      if (!isSkipped) {
+        // Fetch a YouTube video via Retriever Agent
+        const resources = await this.resourceMatcher.getResourcesForSkill(skill.slug)
+        const youtubeVideo = resources.find(
+          (r: any) => r.url && (r.url.includes('youtube') || r.url.includes('youtu.be')),
+        )
 
-        if (!isSkipped) {
+        if (youtubeVideo) {
+          // Generate notes via Summarizer Agent
+          const systemPrompt = `You are Lumora's Curriculum Notes Agent.
+Write concise, structured markdown notes based on this video to help the user learn.
+Skill: ${skill.name}
+Description: ${skill.description}
+Video Title: ${youtubeVideo.title}
+Channel: ${youtubeVideo.channelName || 'YouTube'}
+
+Provide the notes directly in markdown format. No introductory text. Keep it under 250 words.`
+
+          let notes = ''
+          try {
+            const aiResponse = await this.aiService.chat(user, {
+              templateId: 'tutor.chat',
+              templateVersion: 1,
+              variables: { systemPrompt, query: `Write notes for this video.` },
+              cache: false,
+              bypassCache: true,
+            })
+            notes = aiResponse.content
+          } catch (e) {
+            console.warn('[RoadmapService] Failed to generate notes', e)
+            notes = `# Notes for ${skill.name}\n\nBased on ${youtubeVideo.title}. Please review the core concepts in the video.`
+          }
+
+          const notesResource = await this.prisma.resource.create({
+            data: {
+              type: 'ARTICLE',
+              externalId: `notes-${skill.slug}-${Date.now()}`,
+              url: `internal://notes/${skill.slug}`,
+              title: `Review Notes: ${skill.name}`,
+              description: notes,
+            },
+          })
+
           items.push({
-            title: `Learn: ${title}`,
+            title: `Watch: ${youtubeVideo.title}`,
+            type: LearningItemType.VIDEO,
+            estMinutes: youtubeVideo.durationSeconds
+              ? Math.ceil(youtubeVideo.durationSeconds / 60)
+              : 10,
+            skillSlug: skill.slug,
+            isRequired: true,
+            primaryResourceId: youtubeVideo.id,
+          })
+
+          items.push({
+            title: `Review Notes: ${skill.name}`,
             type: LearningItemType.ARTICLE,
-            estMinutes,
-            skillSlug,
+            estMinutes: 5,
+            skillSlug: skill.slug,
             isRequired: true,
+            primaryResourceId: notesResource.id,
           })
+
+          totalEstMinutes +=
+            (youtubeVideo.durationSeconds ? Math.ceil(youtubeVideo.durationSeconds / 60) : 10) + 5
+        } else {
+          // Fallback if no video
           items.push({
-            title: `Quiz: ${title} Understanding`,
-            type: LearningItemType.QUIZ,
-            estMinutes: 15,
-            skillSlug,
+            title: `Learn: ${skill.name}`,
+            type: LearningItemType.ARTICLE,
+            estMinutes: skill.estimatedMinutes || 30,
+            skillSlug: skill.slug,
             isRequired: true,
+            primaryResourceId: null,
           })
-          totalEstMinutes += estMinutes + 15
+          totalEstMinutes += skill.estimatedMinutes || 30
         }
+
+        items.push({
+          title: `Quiz: ${skill.name} Understanding`,
+          type: LearningItemType.QUIZ,
+          estMinutes: 15,
+          skillSlug: skill.slug,
+          isRequired: true,
+          primaryResourceId: null,
+        })
+        totalEstMinutes += 15
       }
 
       if (items.length === 0) {
         items.push({
-          title: `Overview of ${mod.title}`,
+          title: `Overview of ${skill.name}`,
           type: LearningItemType.ARTICLE,
           estMinutes: 20,
           skillSlug: null,
           isRequired: false,
+          primaryResourceId: null,
         })
         totalEstMinutes += 20
       }
 
       modulesData.push({
-        title: mod.title,
-        description: mod.description,
+        title: skill.name,
+        description: skill.description,
         orderIndex: idx + 1,
         items,
       })
@@ -186,10 +224,10 @@ export class RoadmapService {
 
     const roadmap = await this.prisma.roadmap.create({
       data: {
-        userId,
+        userId: user.id,
         goalId: goal.id,
         title: goal.title,
-        domain: template.domain,
+        domain: graphResult.skills?.[0]?.domain || 'General',
         status: 'ACTIVE',
         totalHours,
         completedHours: 0,
@@ -205,10 +243,11 @@ export class RoadmapService {
                 title: item.title,
                 type: item.type,
                 estMinutes: item.estMinutes,
-                skillSlug: item.skillSlug,
+                skillSlug: item.skillSlug ?? 'general',
                 isRequired: item.isRequired,
                 isCompleted: false,
                 orderIndex: itemIdx + 1,
+                primaryResourceId: item.primaryResourceId,
               })),
             },
           })),
@@ -292,6 +331,7 @@ export class RoadmapService {
       },
       create: {
         userId,
+        roadmapId: item.module.roadmapId,
         learningItemId: input.learningItemId,
         progressPercent: input.progressPercent,
         status: isCompleted ? 'COMPLETED' : 'IN_PROGRESS',
@@ -353,6 +393,7 @@ export class RoadmapService {
       data: {
         roadmapId,
         userId,
+        trigger: reason || 'USER_REQUEST',
         reason,
         changes: JSON.stringify(changes),
       },

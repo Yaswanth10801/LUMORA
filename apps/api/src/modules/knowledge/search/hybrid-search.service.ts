@@ -67,8 +67,12 @@ export class HybridSearchService {
     const queryVector = this.embeddingsService.generateVectorMock(query)
 
     // Fetch candidate chunks from Prisma DB
+    const isUuid = (val?: string): boolean =>
+      typeof val === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val)
+
     const whereClause: Prisma.ChunkWhereInput = {}
-    if (scope?.resourceId) {
+    if (scope?.resourceId && isUuid(scope.resourceId)) {
       whereClause.resourceId = scope.resourceId
     }
 

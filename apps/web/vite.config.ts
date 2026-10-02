@@ -9,5 +9,11 @@ export default defineConfig({
     port: 5173,
     // Vite must be allowed to serve @lumora/ui source from the workspace.
     fs: { allow: ['..', '../..'] },
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+      },
+    },
   },
 })

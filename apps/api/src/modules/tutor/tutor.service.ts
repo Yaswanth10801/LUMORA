@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common'
+import { BadRequestException, Inject, Injectable } from '@nestjs/common'
 
 import { PrismaService } from '../../infra/prisma/prisma.service'
 import { AiService } from '../ai/ai.service'
@@ -20,26 +20,25 @@ export interface ChatTutorInput {
   userLevel?: 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | undefined
 }
 
-export interface CitationItem {
-  markerIndex: number
-  chunkId: string
-  quote: string
-}
-
 export interface ChatTutorResponse {
   sessionId: string
   reply: string
   mode: TutorMode
-  citations: CitationItem[]
+  citations: {
+    markerIndex: number
+    chunkId: string
+    quote: string
+  }[]
 }
 
 interface DB {
+  user: {
+    findUnique(args: { where: { id: string } }): Promise<{ id: string } | null>
+  }
   tutorSession: {
-    findUnique(args: {
-      where: { id: string }
-    }): Promise<{ id: string; userId: string; mode: string } | null>
+    findUnique(args: { where: { id: string; userId?: string } }): Promise<{ id: string } | null>
     create(args: {
-      data: { userId: string; resourceId: string | null; mode: string; title: string }
+      data: { userId: string; resourceId: string | null; mode: TutorMode; title: string }
     }): Promise<{ id: string }>
     findMany(args: {
       where: { userId: string }
@@ -53,13 +52,13 @@ interface DB {
         sessionId: string
         sender: string
         content: string
-        mode: string
+        mode: TutorMode
         startSec?: number | null
         citations?: unknown
       }
     }): Promise<{ id: string }>
     findMany(args: {
-      where: { sessionId: string }
+      where: { session: { id: string; userId: string } }
       orderBy: { createdAt: 'asc' }
     }): Promise<{ id: string; content: string }[]>
   }
@@ -68,11 +67,11 @@ interface DB {
 @Injectable()
 export class TutorService {
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly aiService: AiService,
-    private readonly hybridSearch: HybridSearchService,
-    private readonly contextBuilder: ContextBuilderService,
-    private readonly citationService: CitationService,
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(AiService) private readonly aiService: AiService,
+    @Inject(HybridSearchService) private readonly hybridSearch: HybridSearchService,
+    @Inject(ContextBuilderService) private readonly contextBuilder: ContextBuilderService,
+    @Inject(CitationService) private readonly citationService: CitationService,
   ) {}
 
   private get db(): DB {
@@ -123,33 +122,47 @@ export class TutorService {
       }
     }
 
-    // 1. Get or create session
-    let session = null
-    if (input.sessionId) {
-      session = await this.db.tutorSession.findUnique({
-        where: { id: input.sessionId },
-      })
+    // 1. Get or create session, scoped to the authenticated learner.
+    let sessionId = input.sessionId ?? `session-${String(Date.now())}`
+    let persistedSessionId: string | null = null
+
+    if (userId) {
+      try {
+        let session = null
+        if (input.sessionId) {
+          session = await this.db.tutorSession.findUnique({
+            where: { id: input.sessionId, userId },
+          })
+        }
+
+        if (!session) {
+          session = await this.db.tutorSession.create({
+            data: {
+              userId,
+              resourceId: resourceId ?? null,
+              mode,
+              title: query.slice(0, 40),
+            },
+          })
+        }
+
+        if (session) {
+          sessionId = session.id
+          persistedSessionId = session.id
+          await this.db.tutorMessage.create({
+            data: {
+              sessionId: session.id,
+              sender: 'USER',
+              content: query,
+              mode,
+              startSec: currentSec ?? null,
+            },
+          })
+        }
+      } catch (err) {
+        console.warn('[TutorService Session Save Notice]', err)
+      }
     }
-
-    session ??= await this.db.tutorSession.create({
-      data: {
-        userId,
-        resourceId: resourceId ?? null,
-        mode,
-        title: query.slice(0, 40),
-      },
-    })
-
-    // Record user message
-    await this.db.tutorMessage.create({
-      data: {
-        sessionId: session.id,
-        sender: 'USER',
-        content: query,
-        mode,
-        startSec: currentSec ?? null,
-      },
-    })
 
     // 2. Perform RAG retrieval from Slice 7 Knowledge Engine
     const searchResults = await this.hybridSearch.search(
@@ -170,7 +183,6 @@ export class TutorService {
     // 3. Assemble Context & Memories
     const assembledContext = await this.contextBuilder.assembleContext(userId, searchResults)
 
-    // Check if query is about something absent from context
     const hasRelevantContext = searchResults.length > 0
 
     // 4. Construct AI System Prompt
@@ -234,28 +246,33 @@ ${hasRelevantContext ? assembledContext.formattedBlocks : 'No specific lesson ch
       assembledContext.citedChunks,
     )
 
-    // Save Tutor message to DB
-    await this.db.tutorMessage.create({
-      data: {
-        sessionId: session.id,
-        sender: 'TUTOR',
-        content: citationResult.cleanedText,
-        mode,
-        citations: citationResult.validCitations,
-      },
-    })
+    if (persistedSessionId) {
+      try {
+        await this.db.tutorMessage.create({
+          data: {
+            sessionId: persistedSessionId,
+            sender: 'TUTOR',
+            content: citationResult.cleanedText,
+            mode,
+            citations: citationResult.validCitations,
+          },
+        })
+      } catch (err) {
+        console.warn('[TutorService Message Save Notice]', err)
+      }
+    }
 
     return {
-      sessionId: session.id,
+      sessionId,
       reply: citationResult.cleanedText,
       mode,
       citations: citationResult.validCitations,
     }
   }
 
-  public async getSessionHistory(sessionId: string) {
+  public async getSessionHistory(userId: string, sessionId: string) {
     return this.db.tutorMessage.findMany({
-      where: { sessionId },
+      where: { session: { id: sessionId, userId } },
       orderBy: { createdAt: 'asc' },
     })
   }

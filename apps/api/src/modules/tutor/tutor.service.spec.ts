@@ -42,8 +42,12 @@ describe('TutorService', () => {
         {
           provide: AiService,
           useValue: {
-            complete: vi.fn().mockResolvedValue({
-              text: 'HTTP GET is idempotent because repeating the request does not change server state. [1]',
+            chat: vi.fn().mockResolvedValue({
+              content:
+                'HTTP GET is idempotent because repeating the request does not change server state. [1]',
+              model: 'test-model',
+              provider: 'test-provider',
+              cacheStatus: 'BYPASS',
             }),
           },
         },

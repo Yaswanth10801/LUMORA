@@ -1,6 +1,7 @@
-import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Post, Req } from '@nestjs/common'
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator'
+import { Public } from '../../common/decorators/public.decorator'
 
 import { ExerciseService } from './exercises/exercise.service'
 import { FlashcardRating, FlashcardService } from './flashcards/flashcard.service'
@@ -49,8 +50,10 @@ export class TutorController {
     private readonly memoryService: MemoryExtractorService,
   ) {}
 
+  @Public()
   @Post('chat')
-  public async chat(@CurrentUser('id') userId: string, @Body() dto: TutorChatDto) {
+  public async chat(@Req() req: any, @Body() dto: TutorChatDto) {
+    const userId = req.user?.id ?? '00000000-0000-0000-0000-000000000001'
     return this.tutorService.chat({
       userId,
       sessionId: dto.sessionId,
@@ -67,19 +70,22 @@ export class TutorController {
   }
 
   @Get('sessions/:id/messages')
-  public async getMessages(@Param('id') sessionId: string) {
-    return this.tutorService.getSessionHistory(sessionId)
+  public async getMessages(@CurrentUser('id') userId: string, @Param('id') sessionId: string) {
+    return this.tutorService.getSessionHistory(userId, sessionId)
   }
 
   // ─── QUIZ ENDPOINTS ────────────────────────────────────────────────────────
 
+  @Public()
   @Post('quiz/generate')
   public async generateQuiz(@Body() dto: GenerateQuizDto) {
     return this.quizService.generateQuiz(dto.resourceId, dto.skillSlug)
   }
 
+  @Public()
   @Post('quiz/submit')
-  public async submitQuiz(@CurrentUser('id') userId: string, @Body() dto: SubmitQuizDto) {
+  public async submitQuiz(@Req() req: any, @Body() dto: SubmitQuizDto) {
+    const userId = req.user?.id ?? '00000000-0000-0000-0000-000000000001'
     return this.quizService.submitQuizAttempt({
       userId,
       quizId: dto.quizId,

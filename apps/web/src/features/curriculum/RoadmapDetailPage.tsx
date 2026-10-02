@@ -1,106 +1,35 @@
 import { Button, Card, ProgressRing } from '@lumora/ui'
-import { ArrowLeft, CheckCircle2, PlayCircle, Lock, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, CheckCircle2, PlayCircle, Lock, Sparkles, Compass } from 'lucide-react'
+import { useState, useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
-
-interface ModuleItem {
-  id: string
-  title: string
-  type: 'VIDEO' | 'READING' | 'EXERCISE'
-  duration: string
-  isCompleted: boolean
-  isCurrent?: boolean
-}
-
-interface RoadmapModule {
-  id: string
-  title: string
-  description: string
-  items: ModuleItem[]
-}
+import { roadmapService, CANONICAL_BACKEND_ROADMAP } from '../../services/roadmap.service'
+import { ApiRoadmap } from './roadmap/roadmapAdapter'
 
 export function RoadmapDetailPage() {
   const { roadmapId } = useParams<{ roadmapId: string }>()
+  const [roadmap, setRoadmap] = useState<ApiRoadmap>(CANONICAL_BACKEND_ROADMAP)
 
-  const [roadmap] = useState({
-    id: roadmapId ?? 'demo-roadmap-1',
-    title: 'Backend Engineer 2026',
-    domain: 'Backend Engineering',
-    description:
-      'Master modern backend infrastructure, distributed systems, networking protocols, database architecture, and NestJS APIs.',
-    totalHours: 32.5,
-    completedHours: 12.0,
-    modules: [
-      {
-        id: 'mod-1',
-        title: 'Module 1: Operating Systems & System Architecture',
-        description: 'Process management, virtual memory, threads, IPC, and system calls.',
-        items: [
-          {
-            id: 'item-1',
-            title: 'Process vs Thread Execution & CPU Scheduling',
-            type: 'VIDEO',
-            duration: '18m',
-            isCompleted: true,
-          },
-          {
-            id: 'item-2',
-            title: 'Virtual Memory, Page Tables & Swap Space',
-            type: 'READING',
-            duration: '12m',
-            isCompleted: true,
-          },
-        ],
-      },
-      {
-        id: 'mod-2',
-        title: 'Module 2: Networking & Application Protocols',
-        description: 'Deep dive into HTTP/1.1, HTTP/2 multiplexing, QUIC/HTTP/3, and TCP sockets.',
-        items: [
-          {
-            id: 'item-3',
-            title: 'HTTP/2 Multiplexing & Binary Framing',
-            type: 'VIDEO',
-            duration: '24m',
-            isCompleted: false,
-            isCurrent: true,
-          },
-          {
-            id: 'item-4',
-            title: 'TCP 3-Way Handshake & Socket Lifecycle',
-            type: 'EXERCISE',
-            duration: '20m',
-            isCompleted: false,
-          },
-        ],
-      },
-      {
-        id: 'mod-3',
-        title: 'Module 3: Database Indexing & Storage Engines',
-        description: 'B-Trees, LSM-Trees, WAL logs, transaction isolation, and query plans.',
-        items: [
-          {
-            id: 'item-5',
-            title: 'B-Tree vs Hash Indexing in PostgreSQL',
-            type: 'VIDEO',
-            duration: '30m',
-            isCompleted: false,
-          },
-          {
-            id: 'item-6',
-            title: 'Write-Ahead Logging & Crash Recovery',
-            type: 'READING',
-            duration: '15m',
-            isCompleted: false,
-          },
-        ],
-      },
-    ] as RoadmapModule[],
-  })
+  useEffect(() => {
+    const targetId = roadmapId || roadmapService.getActiveRoadmapId() || 'demo-roadmap-1'
+    void roadmapService.getRoadmap(targetId).then((rm) => {
+      setRoadmap(rm)
+      roadmapService.setActiveRoadmapId(rm.id)
+    })
+  }, [roadmapId])
 
-  const completedCount = roadmap.modules.flatMap((m) => m.items).filter((i) => i.isCompleted).length
-  const totalCount = roadmap.modules.flatMap((m) => m.items).length
-  const percent = Math.round((completedCount / (totalCount || 1)) * 100)
+  const modules = roadmap.modules || []
+  const allItems = modules.flatMap((m) => m.items || [])
+  const completedCount = allItems.filter((i) => i.isCompleted).length
+  const totalCount = allItems.length
+  const percent =
+    totalCount > 0
+      ? Math.round((completedCount / totalCount) * 100)
+      : roadmap.status === 'COMPLETED'
+        ? 100
+        : 0
+
+  // Find first current/incomplete item for Continue button
+  const currentItem = allItems.find((i) => !i.isCompleted) || allItems[0]
 
   return (
     <div
@@ -138,24 +67,45 @@ export function RoadmapDetailPage() {
             <span>Back to Roadmaps</span>
           </Button>
         </Link>
-        <Link to={`/learn/${roadmap.id}/item/item-3`}>
-          <Button
-            variant="primary"
-            style={{
-              borderRadius: '999px',
-              padding: '12px 26px',
-              fontWeight: 700,
-              fontSize: '0.95rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              boxShadow: '0 8px 24px -4px rgb(var(--bg-brand-primary) / 0.4)',
-            }}
-          >
-            <PlayCircle className="w-4 h-4" />
-            <span>Continue Next Lesson</span>
-          </Button>
-        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <Link to={`/skills?roadmapId=${roadmap.id}`}>
+            <Button
+              variant="secondary"
+              style={{
+                borderRadius: '999px',
+                padding: '12px 22px',
+                fontWeight: 700,
+                fontSize: '0.9rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <Compass className="w-4 h-4 text-brand" />
+              <span>Interactive Skill Graph</span>
+            </Button>
+          </Link>
+          {currentItem && (
+            <Link to={`/learn/${roadmap.id}/item/${currentItem.id || 'item-1'}`}>
+              <Button
+                variant="primary"
+                style={{
+                  borderRadius: '999px',
+                  padding: '12px 26px',
+                  fontWeight: 700,
+                  fontSize: '0.95rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  boxShadow: '0 8px 24px -4px rgb(var(--bg-brand-primary) / 0.4)',
+                }}
+              >
+                <PlayCircle className="w-4 h-4" />
+                <span>Continue Learning</span>
+              </Button>
+            </Link>
+          )}
+        </div>
       </div>
 
       {/* Spacious Hero Card */}
@@ -364,99 +314,105 @@ export function RoadmapDetailPage() {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {mod.items.map((item) => (
-                <div
-                  key={item.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '18px 24px',
-                    borderRadius: '20px',
-                    border: item.isCurrent
-                      ? '1px solid rgb(var(--bg-brand-primary) / 0.6)'
-                      : item.isCompleted
-                        ? '1px solid rgb(var(--border-default) / 0.3)'
-                        : '1px solid rgb(var(--border-default) / 0.4)',
-                    background: item.isCurrent
-                      ? 'rgb(var(--bg-brand-primary) / 0.12)'
-                      : item.isCompleted
-                        ? 'rgb(var(--bg-surface) / 0.4)'
-                        : 'rgb(var(--bg-canvas) / 0.4)',
-                    gap: '20px',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    {item.isCompleted ? (
-                      <CheckCircle2
-                        className="w-6 h-6 flex-shrink-0"
-                        style={{ color: 'rgb(var(--text-success))' }}
-                      />
-                    ) : item.isCurrent ? (
-                      <PlayCircle
-                        className="w-6 h-6 flex-shrink-0 animate-pulse"
-                        style={{ color: 'rgb(var(--text-brand))' }}
-                      />
-                    ) : (
-                      <Lock
-                        className="w-5 h-5 flex-shrink-0"
-                        style={{ color: 'rgb(var(--text-tertiary))' }}
-                      />
-                    )}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <h4
-                        style={{
-                          margin: 0,
-                          fontSize: '1rem',
-                          fontWeight: 800,
-                          color: 'rgb(var(--text-primary))',
-                        }}
-                      >
-                        {item.title}
-                      </h4>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          fontSize: '0.8rem',
-                          color: 'rgb(var(--text-secondary))',
-                        }}
-                      >
-                        <span
+              {(mod.items || []).map((item, itemIdx) => {
+                const isCurrent =
+                  item.isCurrent ??
+                  (!item.isCompleted &&
+                    (itemIdx === 0 || (mod.items || [])[itemIdx - 1]?.isCompleted))
+                const itemId = item.id || `item-${itemIdx + 1}`
+
+                return (
+                  <div
+                    key={itemId}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '18px 24px',
+                      borderRadius: '20px',
+                      border: isCurrent
+                        ? '1px solid rgb(var(--bg-brand-primary) / 0.6)'
+                        : item.isCompleted
+                          ? '1px solid rgb(var(--border-default) / 0.3)'
+                          : '1px solid rgb(var(--border-default) / 0.4)',
+                      background: isCurrent
+                        ? 'rgb(var(--bg-brand-primary) / 0.12)'
+                        : item.isCompleted
+                          ? 'rgb(var(--bg-surface) / 0.4)'
+                          : 'rgb(var(--bg-canvas) / 0.4)',
+                      gap: '20px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                      {item.isCompleted ? (
+                        <CheckCircle2
+                          className="w-6 h-6 flex-shrink-0"
+                          style={{ color: 'rgb(var(--text-success))' }}
+                        />
+                      ) : isCurrent ? (
+                        <PlayCircle
+                          className="w-6 h-6 flex-shrink-0 animate-pulse"
+                          style={{ color: 'rgb(var(--text-brand))' }}
+                        />
+                      ) : (
+                        <Lock
+                          className="w-5 h-5 flex-shrink-0"
+                          style={{ color: 'rgb(var(--text-tertiary))' }}
+                        />
+                      )}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <h4
                           style={{
-                            textTransform: 'uppercase',
-                            fontFamily: 'var(--font-mono)',
-                            fontSize: '0.725rem',
-                            fontWeight: 700,
-                            color: 'rgb(var(--text-brand))',
+                            margin: 0,
+                            fontSize: '1rem',
+                            fontWeight: 800,
+                            color: 'rgb(var(--text-primary))',
                           }}
                         >
-                          {item.type}
-                        </span>
-                        <span>•</span>
-                        <span>{item.duration}</span>
+                          {item.title}
+                        </h4>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            fontSize: '0.8rem',
+                            color: 'rgb(var(--text-secondary))',
+                          }}
+                        >
+                          <span
+                            style={{
+                              textTransform: 'uppercase',
+                              fontFamily: 'var(--font-mono)',
+                              fontSize: '0.725rem',
+                              fontWeight: 700,
+                              color: 'rgb(var(--text-brand))',
+                            }}
+                          >
+                            {item.type}
+                          </span>
+                          <span>•</span>
+                          <span>{item.duration || `${item.estMinutes || 15}m`}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <Link to={`/learn/${roadmap.id}/item/${item.id}`}>
-                    <Button
-                      variant={
-                        item.isCurrent ? 'primary' : item.isCompleted ? 'secondary' : 'ghost'
-                      }
-                      style={{
-                        borderRadius: '999px',
-                        padding: '10px 22px',
-                        fontWeight: 700,
-                        fontSize: '0.875rem',
-                      }}
-                    >
-                      {item.isCompleted ? 'Review' : item.isCurrent ? 'Start' : 'View'}
-                    </Button>
-                  </Link>
-                </div>
-              ))}
+                    <Link to={`/learn/${roadmap.id}/item/${itemId}`}>
+                      <Button
+                        variant={isCurrent ? 'primary' : item.isCompleted ? 'secondary' : 'ghost'}
+                        style={{
+                          borderRadius: '999px',
+                          padding: '10px 22px',
+                          fontWeight: 700,
+                          fontSize: '0.875rem',
+                        }}
+                      >
+                        {item.isCompleted ? 'Review' : isCurrent ? 'Start' : 'View'}
+                      </Button>
+                    </Link>
+                  </div>
+                )
+              })}
             </div>
           </Card>
         ))}

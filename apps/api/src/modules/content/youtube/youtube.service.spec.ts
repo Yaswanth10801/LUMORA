@@ -83,4 +83,58 @@ describe('YouTubeService', () => {
     const empty = await service.searchVideos('new query')
     expect(empty).toEqual([])
   })
+
+  it('fetches and maps real YouTube API video metadata correctly', async () => {
+    const mockSearchResponse = {
+      items: [{ id: { videoId: 'real_vid_123' } }],
+    }
+    const mockVideosResponse = {
+      items: [
+        {
+          id: 'real_vid_123',
+          snippet: {
+            title: 'Real YouTube Video',
+            description: 'Real Description',
+            channelTitle: 'Real Channel',
+            publishedAt: '2026-01-01T00:00:00Z',
+            thumbnails: { high: { url: 'https://img.youtube.com/real.jpg' } },
+          },
+          contentDetails: { duration: 'PT15M30S' },
+          statistics: { viewCount: '12345', likeCount: '678' },
+          status: { embeddable: true },
+        },
+      ],
+    }
+
+    const originalFetch = global.fetch
+    const fetchSpy = vi.fn()
+    fetchSpy
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(mockSearchResponse),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(mockVideosResponse),
+      })
+    global.fetch = fetchSpy as unknown as typeof fetch
+
+    try {
+      const results = await service.fetchRealYouTubeVideos('test query', 'test-api-key', {
+        estimatedMinutes: 15,
+      })
+
+      expect(results).toHaveLength(1)
+      expect(results[0]?.id).toBe('real_vid_123')
+      expect(results[0]?.title).toBe('Real YouTube Video')
+      expect(results[0]?.channelName).toBe('Real Channel')
+      expect(results[0]?.durationSeconds).toBe(930) // 15 * 60 + 30
+      expect(results[0]?.viewCount).toBe(12345)
+      expect(results[0]?.likeCount).toBe(678)
+      expect(results[0]?.embeddable).toBe(true)
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      global.fetch = originalFetch
+    }
+  })
 })

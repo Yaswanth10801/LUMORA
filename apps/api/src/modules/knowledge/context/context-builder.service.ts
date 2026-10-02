@@ -69,18 +69,23 @@ export class ContextBuilderService {
 
     // Ingest up to 3 user memories if userId is provided
     let userMemoriesText = ''
-    if (userId) {
-      const memories = await this.prisma.learningMemory.findMany({
-        where: { userId },
-        take: 3,
-        orderBy: { confidence: 'desc' },
-      })
 
-      if (memories.length > 0) {
-        userMemoriesText =
-          'User Background & Memory:\n' +
-          memories.map((m) => `- [${m.category}] ${m.content}`).join('\n') +
-          '\n'
+    if (userId) {
+      try {
+        const memories = await this.prisma.learningMemory.findMany({
+          where: { userId },
+          take: 3,
+          orderBy: { confidence: 'desc' },
+        })
+
+        if (memories && memories.length > 0) {
+          userMemoriesText =
+            'User Background & Memory:\n' +
+            memories.map((m) => `- [${m.category}] ${m.content}`).join('\n') +
+            '\n'
+        }
+      } catch (err) {
+        console.warn('[ContextBuilder Memory Lookup Notice]', err)
       }
     }
 

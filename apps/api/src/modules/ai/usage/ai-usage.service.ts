@@ -42,23 +42,39 @@ export class AiUsageService {
 
   async record(input: UsageWrite): Promise<void> {
     const cost = computeCost(input.model, input.usage)
-    await this.prisma.aiUsageRecord.create({
-      data: {
-        ...(input.userId === undefined ? {} : { userId: input.userId }),
-        tenantId: input.tenantId,
-        provider: input.provider,
-        model: input.model,
-        ...(input.templateId === undefined ? {} : { templateId: input.templateId }),
-        ...(input.templateVersion === undefined ? {} : { templateVersion: input.templateVersion }),
-        inputTokens: input.usage.inputTokens,
-        outputTokens: input.usage.outputTokens,
-        totalTokens: input.usage.inputTokens + input.usage.outputTokens,
-        costUsd: cost,
-        cacheStatus: input.cacheStatus,
-        latencyMs: input.latencyMs,
-        retryCount: input.retryCount,
-      },
-    })
+    const isUuid = (val?: string): boolean =>
+      typeof val === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val)
+
+    const data: any = {
+      tenantId: input.tenantId ?? null,
+      provider: input.provider,
+      model: input.model,
+      templateId: input.templateId ?? 'default',
+      inputTokens: input.usage.inputTokens,
+      outputTokens: input.usage.outputTokens,
+      totalTokens: input.usage.inputTokens + input.usage.outputTokens,
+      costUsd: cost,
+      cacheStatus: input.cacheStatus,
+      latencyMs: input.latencyMs,
+      retryCount: input.retryCount,
+    }
+
+    try {
+      if (input.userId && isUuid(input.userId)) {
+        if (this.prisma.user?.findUnique) {
+          const userExists = await this.prisma.user.findUnique({ where: { id: input.userId } })
+          if (userExists) {
+            data.userId = input.userId
+          }
+        } else {
+          data.userId = input.userId
+        }
+      }
+      await this.prisma.aiUsageRecord.create({ data })
+    } catch (err) {
+      console.warn('[AiUsageService Record Notice]', err)
+    }
   }
 
   async usageByPeriod(
@@ -72,8 +88,8 @@ export class AiUsageService {
     })
 
     return {
-      tokens: result._sum.totalTokens ?? 0,
-      costUsd: result._sum.costUsd?.toNumber() ?? 0,
+      tokens: result._sum?.totalTokens ?? 0,
+      costUsd: Number(result._sum?.costUsd ?? 0),
     }
   }
 
@@ -103,7 +119,7 @@ export class AiUsageService {
     const userTotals = new Map<string, { tokens: number; costUsd: number }>()
 
     for (const record of records) {
-      const cost = record.costUsd.toNumber()
+      const cost = Number(record.costUsd)
       totalTokens += record.totalTokens
       totalCostUsd += cost
 

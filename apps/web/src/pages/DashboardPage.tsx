@@ -15,29 +15,35 @@ import {
   Button,
   ELEVATION,
   Icon,
-  Input,
   Progress,
   ProgressRing,
   SkillChip,
   XpBar,
 } from '@lumora/ui'
 import {
+  ArrowRight,
   BookOpen,
+  Bot,
   Brain,
   CheckCircle2,
   Clock,
+  Code2,
+  Cpu,
   Database,
   Flame,
+  Globe,
   Layers,
   Lock,
   Play,
-  Send,
+  Server,
   Sparkles,
+  Star,
   Target,
   Zap,
   type LucideIcon,
 } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 interface ModuleInfo {
   icon: LucideIcon
@@ -98,10 +104,122 @@ const STATS: StatInfo[] = [
   { icon: Flame, label: 'Streak', value: '12 d', hint: 'personal best 21' },
 ]
 
-const TUTOR_CHIPS = [
-  { icon: Zap, text: 'Take quick quiz' },
-  { icon: BookOpen, text: 'Review flashcards' },
-  { icon: Sparkles, text: 'Explain a concept' },
+export interface RecommendedCourse {
+  id: string
+  title: string
+  category: 'ai' | 'backend' | 'frontend' | 'cloud'
+  categoryLabel: string
+  icon: LucideIcon
+  level: 'Beginner' | 'Intermediate' | 'Advanced'
+  duration: string
+  rating: number
+  learners: string
+  description: string
+  skills: string[]
+  route: string
+  featured?: boolean
+}
+
+const RECOMMENDED_COURSES: RecommendedCourse[] = [
+  {
+    id: 'course-ai-agentic',
+    title: 'Full-Stack AI & Agentic Systems',
+    category: 'ai',
+    categoryLabel: 'AI & Machine Learning',
+    icon: Bot,
+    level: 'Advanced',
+    duration: '32 hours',
+    rating: 4.95,
+    learners: '2.4k learners',
+    description:
+      'Architect multi-agent orchestration, pgvector hybrid RAG pipelines, and real-time Gemini Flash reasoning engines.',
+    skills: ['pgvector', 'Agent Workflows', 'Gemini Flash', 'RAG Retrieval', 'NestJS'],
+    route: '/learn/demo-roadmap-1',
+    featured: true,
+  },
+  {
+    id: 'course-distributed-systems',
+    title: 'High-Throughput Distributed Systems',
+    category: 'backend',
+    categoryLabel: 'Backend & Systems',
+    icon: Server,
+    level: 'Advanced',
+    duration: '28 hours',
+    rating: 4.92,
+    learners: '1.8k learners',
+    description:
+      'Master event-driven microservices with Kafka, gRPC protocols, distributed consensus, and Redis cluster caching.',
+    skills: ['Kafka', 'gRPC', 'PostgreSQL', 'Redis', 'Distributed Locks'],
+    route: '/learn',
+  },
+  {
+    id: 'course-llm-fine-tuning',
+    title: 'LLM Fine-Tuning & Evaluation',
+    category: 'ai',
+    categoryLabel: 'AI & Machine Learning',
+    icon: Cpu,
+    level: 'Advanced',
+    duration: '36 hours',
+    rating: 4.98,
+    learners: '1.5k learners',
+    description:
+      'Explore transformer attention architectures, parameter-efficient LoRA/QLoRA fine-tuning, and automated guardrail evaluation.',
+    skills: ['Transformers', 'PyTorch', 'LoRA', 'vLLM', 'Model Eval'],
+    route: '/learn',
+  },
+  {
+    id: 'course-react-design-systems',
+    title: 'React 19 & High-Performance UI',
+    category: 'frontend',
+    categoryLabel: 'Frontend & UI',
+    icon: Code2,
+    level: 'Intermediate',
+    duration: '24 hours',
+    rating: 4.89,
+    learners: '3.1k learners',
+    description:
+      'Build ultra-smooth interactive web applications with React 19 Server Components, canvas visualizations, and custom design tokens.',
+    skills: ['React 19', 'TypeScript', 'Tailwind 4', 'Design Systems', 'Micro-interactions'],
+    route: '/learn',
+  },
+  {
+    id: 'course-cloud-kubernetes',
+    title: 'Cloud-Native Platform & Kubernetes',
+    category: 'cloud',
+    categoryLabel: 'Cloud & DevOps',
+    icon: Globe,
+    level: 'Intermediate',
+    duration: '30 hours',
+    rating: 4.91,
+    learners: '1.2k learners',
+    description:
+      'Deploy resilient auto-scaling infrastructure with Kubernetes, Helm charts, Terraform IaC, and OpenTelemetry observability.',
+    skills: ['Kubernetes', 'Docker', 'Terraform', 'OpenTelemetry', 'CI/CD Pipelines'],
+    route: '/learn',
+  },
+  {
+    id: 'course-database-internals',
+    title: 'Database Internals & Storage Engines',
+    category: 'backend',
+    categoryLabel: 'Backend & Systems',
+    icon: Database,
+    level: 'Advanced',
+    duration: '26 hours',
+    rating: 4.94,
+    learners: '1.4k learners',
+    description:
+      'Understand B-Tree indexing, Write-Ahead Logs (WAL), MVCC concurrency control, and query optimizer execution plans.',
+    skills: ['B-Trees', 'WAL Internals', 'MVCC', 'Query Planning', 'LSM Trees'],
+    route: '/learn',
+  },
+]
+
+const CATEGORY_FILTERS = [
+  { id: 'all', label: 'All Recommendations' },
+  { id: 'ai', label: '🤖 AI & Machine Learning' },
+  { id: 'backend', label: '⚡ Systems & Backend' },
+  { id: 'frontend', label: '🎨 Frontend & UI' },
+  { id: 'cloud', label: '☁️ Cloud & DevOps' },
 ] as const
 
 function Hero() {
@@ -121,9 +239,11 @@ function Hero() {
         <div className="dash-hero__xp">
           <XpBar level={5} xp={320} xpMax={500} />
         </div>
-        <Button size="lg" iconStart={<Icon icon={Play} />}>
-          Resume learning
-        </Button>
+        <Link to="/learn/demo-roadmap-1">
+          <Button size="lg" iconStart={<Icon icon={Play} />}>
+            Resume learning
+          </Button>
+        </Link>
       </div>
       <div className="dash-hero__ring">
         <ProgressRing value={68} size={104} strokeWidth={7} label="Roadmap progress" />
@@ -179,90 +299,185 @@ function ModuleCard({ module }: { module: ModuleInfo }) {
   )
 }
 
-interface TutorMessage {
-  from: 'ai' | 'user'
-  text: string
-}
+function RecommendedSection() {
+  const [activeFilter, setActiveFilter] = useState<string>('all')
 
-function TutorWidget() {
-  const [messages, setMessages] = useState<TutorMessage[]>([
-    {
-      from: 'ai',
-      text: 'Welcome back! Yesterday you struggled with HNSW index tuning — want to revisit it with a 3-question warm-up before the next lesson?',
-    },
-  ])
-  const [draft, setDraft] = useState('')
-
-  const send = (text: string) => {
-    const trimmed = text.trim()
-    if (trimmed === '') return
-    setMessages((prev) => [
-      ...prev,
-      { from: 'user', text: trimmed },
-      {
-        from: 'ai',
-        text: 'The real tutor arrives in Slice 8 — for now I can only agree that this is an excellent question.',
-      },
-    ])
-    setDraft('')
-  }
+  const filteredCourses =
+    activeFilter === 'all'
+      ? RECOMMENDED_COURSES
+      : RECOMMENDED_COURSES.filter((c) => c.category === activeFilter)
 
   return (
-    <section className={`dash-tutor ${ELEVATION.raised.className}`} aria-label="AI tutor">
-      <div className="dash-tutor__head">
-        <span className="dash-tutor__status" aria-hidden />
-        <h2 className="dash-tutor__title text-h4">AI Tutor</h2>
-        <Badge variant="ai" pill>
-          <Icon icon={Sparkles} size="sm" /> online
-        </Badge>
-      </div>
-      <div className="dash-tutor__feed" aria-live="polite">
-        {messages.map((message, i) => (
-          <p
-            key={i}
-            className={
-              message.from === 'user'
-                ? 'dash-tutor__bubble dash-tutor__bubble--user'
-                : 'dash-tutor__bubble'
-            }
-          >
-            {message.text}
+    <section aria-label="Preset Recommended Courses and Paths">
+      <div className="dash-section__head">
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+            <Badge variant="brand" pill>
+              <Icon icon={Sparkles} size="sm" /> AI Recommendations
+            </Badge>
+          </div>
+          <h2 className="dash-section__title text-h3">Recommended Learning Paths</h2>
+          <p className="dash-hero__eyebrow text-body-sm" style={{ marginTop: '6px' }}>
+            Curated, industry-aligned roadmaps calibrated to your career ambitions
           </p>
-        ))}
-      </div>
-      <div className="dash-tutor__chips">
-        {TUTOR_CHIPS.map((chip) => (
-          <Button
-            key={chip.text}
-            variant="secondary"
-            size="sm"
-            iconStart={<Icon icon={chip.icon} />}
-            onClick={() => {
-              send(chip.text)
-            }}
-          >
-            {chip.text}
+        </div>
+
+        <Link to="/learn">
+          <Button variant="link" size="sm" iconEnd={<Icon icon={ArrowRight} />}>
+            Explore all tracks
           </Button>
-        ))}
+        </Link>
       </div>
-      <form
-        className="dash-tutor__composer"
-        onSubmit={(event) => {
-          event.preventDefault()
-          send(draft)
+
+      {/* Filter Category Chips */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+          overflowX: 'auto',
+          marginBottom: '24px',
+          paddingBottom: '8px',
         }}
       >
-        <Input
-          value={draft}
-          onChange={(event) => {
-            setDraft(event.target.value)
-          }}
-          placeholder="Ask anything about your current module…"
-          aria-label="Message the AI tutor"
-          prefix={<Icon icon={Sparkles} />}
-        />
-        <Button type="submit" iconStart={<Icon icon={Send} />} aria-label="Send message" />
-      </form>
+        {CATEGORY_FILTERS.map((cat) => {
+          const isSelected = activeFilter === cat.id
+          return (
+            <Button
+              key={cat.id}
+              variant={isSelected ? 'primary' : 'secondary'}
+              size="md"
+              onClick={() => setActiveFilter(cat.id)}
+            >
+              {cat.label}
+            </Button>
+          )
+        })}
+      </div>
+
+      {/* Courses Grid */}
+      <div className="dash-modules">
+        {filteredCourses.map((course) => {
+          return (
+            <article
+              key={course.id}
+              className={`dash-module ${ELEVATION.raised.className}`}
+              style={{ position: 'relative', overflow: 'hidden' }}
+            >
+              {/* Highlight Glow for Featured Courses */}
+              {course.featured && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    right: 0,
+                    left: 0,
+                    height: '4px',
+                    backgroundColor: 'rgb(var(--bg-brand-primary))',
+                  }}
+                />
+              )}
+
+              <div className="dash-module__top" style={{ marginTop: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span className="dash-module__icon">
+                    <Icon icon={course.icon} size="lg" />
+                  </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <span
+                      style={{
+                        color: 'rgb(var(--text-brand))',
+                        fontSize: '0.6875rem',
+                        fontWeight: 600,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      {course.categoryLabel}
+                    </span>
+                    <span
+                      style={{
+                        color: 'rgb(var(--text-tertiary))',
+                        fontSize: '0.65625rem',
+                        fontWeight: 500,
+                      }}
+                    >
+                      {course.level}
+                    </span>
+                  </div>
+                </div>
+
+                {course.featured && (
+                  <Badge variant="brand" pill>
+                    ⭐ Popular
+                  </Badge>
+                )}
+              </div>
+
+              <h3 className="dash-module__title text-h4">{course.title}</h3>
+              <p className="dash-module__desc">{course.description}</p>
+
+              <div className="dash-module__skills">
+                {course.skills.map((skill, i) => (
+                  <SkillChip
+                    key={skill}
+                    label={skill}
+                    level={Math.max(0, 4 - i) as 0 | 1 | 2 | 3 | 4}
+                  />
+                ))}
+              </div>
+
+              <div
+                className="dash-module__foot"
+                style={{
+                  paddingTop: '16px',
+                  marginTop: '4px',
+                  borderTop: '1px solid rgb(var(--border-subtle))',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1 }}>
+                  <span
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 500,
+                      color: 'rgb(var(--text-secondary))',
+                    }}
+                  >
+                    <Icon icon={Clock} size="sm" style={{ color: 'rgb(var(--text-brand))' }} />
+                    {course.duration}
+                  </span>
+                  <span
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 500,
+                      color: 'rgb(var(--text-secondary))',
+                    }}
+                  >
+                    <Icon icon={Star} size="sm" style={{ color: 'rgb(var(--text-warning))' }} />
+                    {course.rating}
+                  </span>
+                </div>
+
+                <Link to={course.route}>
+                  <Button size="sm" iconEnd={<Icon icon={ArrowRight} />}>
+                    Start Path
+                  </Button>
+                </Link>
+              </div>
+            </article>
+          )
+        })}
+      </div>
     </section>
   )
 }
@@ -288,12 +503,19 @@ export function DashboardPage() {
   return (
     <div className="dash">
       <Hero />
+
+      {/* Preset Recommended Courses Section */}
+      <RecommendedSection />
+
+      {/* Active Curriculum Modules */}
       <section aria-label="Active curriculum">
         <div className="dash-section__head">
           <h2 className="dash-section__title text-h3">Active curriculum</h2>
-          <Button variant="link" size="sm">
-            View full roadmap
-          </Button>
+          <Link to="/learn/demo-roadmap-1">
+            <Button variant="link" size="sm">
+              View full roadmap
+            </Button>
+          </Link>
         </div>
         <div className="dash-modules">
           {MODULES.map((module) => (
@@ -301,15 +523,19 @@ export function DashboardPage() {
           ))}
         </div>
       </section>
-      <div className="dash-bottom">
-        <TutorWidget />
-        <section aria-label="Learning analytics">
-          <div className="dash-section__head">
-            <h2 className="dash-section__title text-h3">This week</h2>
+
+      {/* Analytics & Weekly Momentum */}
+      <section aria-label="Learning analytics & weekly momentum">
+        <div className="dash-section__head">
+          <div>
+            <h2 className="dash-section__title text-h3">Weekly Momentum</h2>
+            <p className="text-body-sm text-[rgb(var(--text-secondary))] m-0 mt-1">
+              Your study streaks, review retention, and cognitive accuracy
+            </p>
           </div>
-          <Stats />
-        </section>
-      </div>
+        </div>
+        <Stats />
+      </section>
     </div>
   )
 }

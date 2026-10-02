@@ -26,6 +26,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
   const [inputQuery, setInputQuery] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const requestControllerRef = useRef<AbortController | null>(null)
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -51,6 +52,8 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
     setMessages((prev) => [...prev, userMessage])
     if (!overrideQuery) setInputQuery('')
     setIsGenerating(true)
+    const controller = new AbortController()
+    requestControllerRef.current = controller
 
     try {
       const res = await tutorApiService.chat({
@@ -59,6 +62,7 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
         mode,
         resourceId,
         currentSec,
+        signal: controller.signal,
       })
 
       if (!sessionId) setSessionId(res.sessionId)
@@ -73,23 +77,30 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
       }
 
       setMessages((prev) => [...prev, tutorMessage])
-    } catch {
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
       const errorMessage: TutorMessageItem = {
         id: `err-${String(Date.now())}`,
         sender: 'TUTOR',
-        content: 'I am temporarily unable to respond. Please check your connection and try again.',
+        content:
+          error instanceof TypeError
+            ? 'The local tutor service is unavailable. Start the API server, then try again.'
+            : 'I am temporarily unable to respond. Please try again shortly.',
         mode,
         createdAt: new Date().toISOString(),
       }
       setMessages((prev) => [...prev, errorMessage])
     } finally {
+      if (requestControllerRef.current === controller) requestControllerRef.current = null
       setIsGenerating(false)
     }
   }
 
   const handleStopGenerating = () => {
-    setIsGenerating(false)
+    requestControllerRef.current?.abort()
   }
+
+  useEffect(() => () => requestControllerRef.current?.abort(), [])
 
   const formatMinSec = (sec: number) => {
     const m = Math.floor(sec / 60)
@@ -98,21 +109,21 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
   }
 
   return (
-    <div className="w-full max-w-5xl mx-auto py-4 px-2">
+    <div className="w-full max-w-6xl mx-auto py-6 px-4">
       <div
         className="tutor-panel-card"
         style={{
           display: 'flex',
           flexDirection: 'column',
-          height: 'calc(88vh - 80px)',
-          minHeight: '640px',
-          borderRadius: '28px',
+          height: 'calc(90vh - 60px)',
+          minHeight: '680px',
+          borderRadius: '32px',
           background: 'rgb(var(--glass-tint) / var(--glass-alpha-2))',
-          backdropFilter: 'blur(28px) saturate(200%)',
-          WebkitBackdropFilter: 'blur(28px) saturate(200%)',
-          border: '1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha-soft))',
+          backdropFilter: 'blur(32px) saturate(200%)',
+          WebkitBackdropFilter: 'blur(32px) saturate(200%)',
+          border: '1px solid rgb(var(--glass-edge) / 0.15)',
           boxShadow:
-            '0 24px 60px -12px rgb(var(--glass-shadow) / 0.4), inset 0 1px 0 rgb(var(--glass-highlight) / 0.2)',
+            '0 32px 80px -16px rgb(var(--glass-shadow) / 0.35), inset 0 1px 0 rgb(var(--glass-highlight) / 0.12)',
           overflow: 'hidden',
         }}
       >
@@ -120,27 +131,27 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
         <div
           className="tutor-header"
           style={{
-            padding: '20px 32px',
-            borderBottom: '1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha-soft))',
+            padding: '24px 40px',
+            borderBottom: '1px solid rgb(var(--glass-edge) / 0.12)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            background: 'rgb(var(--bg-elevated) / 0.5)',
+            background: 'rgb(var(--bg-elevated) / 0.45)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
             <div
               style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '14px',
-                background: 'rgb(var(--bg-brand-primary) / 0.2)',
+                width: '48px',
+                height: '48px',
+                borderRadius: '16px',
+                background: 'rgb(var(--bg-brand-primary) / 0.25)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '1.3rem',
-                border: '1px solid rgb(var(--bg-brand-primary) / 0.35)',
-                boxShadow: '0 0 20px rgb(var(--bg-brand-primary) / 0.25)',
+                fontSize: '1.4rem',
+                border: '1px solid rgb(var(--bg-brand-primary) / 0.3)',
+                boxShadow: '0 8px 24px -4px rgb(var(--bg-brand-primary) / 0.25)',
               }}
             >
               ✨
@@ -151,18 +162,19 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
                   margin: 0,
                   color: 'rgb(var(--text-primary))',
                   fontWeight: 800,
-                  fontSize: '1.15rem',
-                  letterSpacing: '-0.01em',
+                  fontSize: '1.25rem',
+                  letterSpacing: '-0.015em',
                 }}
               >
                 Lumora AI Tutor
               </h3>
               <span
                 style={{
-                  fontSize: '0.8rem',
+                  fontSize: '0.85rem',
                   color: 'rgb(var(--text-secondary))',
                   display: 'block',
-                  marginTop: '2px',
+                  marginTop: '4px',
+                  fontWeight: 500,
                 }}
               >
                 Real-time transcript-grounded tutor ({formatMinSec(currentSec)})
@@ -171,21 +183,24 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
           </div>
 
           <select
+            aria-label="Tutor mode"
             value={mode}
             onChange={(e) => {
               setMode(e.target.value as TutorMode)
             }}
             className="select"
             style={{
-              fontSize: '0.85rem',
-              padding: '8px 16px',
+              fontSize: '0.9rem',
+              padding: '10px 22px',
               borderRadius: '999px',
-              background: 'rgb(var(--bg-canvas))',
+              background: 'rgb(var(--bg-canvas) / 0.8)',
               color: 'rgb(var(--text-brand))',
               border: '1px solid rgb(var(--bg-brand-primary) / 0.35)',
               fontWeight: 600,
               cursor: 'pointer',
-              boxShadow: '0 4px 12px rgb(var(--glass-shadow) / 0.15)',
+              boxShadow: '0 4px 16px rgb(var(--glass-shadow) / 0.15)',
+              outline: 'none',
+              transition: 'all 0.2s ease',
             }}
           >
             <option value="EXPLAIN">💡 Direct Explanation</option>
@@ -201,12 +216,13 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
         <div
           className="tutor-quick-actions"
           style={{
-            padding: '12px 32px',
+            padding: '16px 40px',
             display: 'flex',
-            gap: '10px',
+            gap: '14px',
             overflowX: 'auto',
-            background: 'rgb(var(--bg-sunken) / 0.3)',
-            borderBottom: '1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha-soft))',
+            background: 'rgb(var(--bg-sunken) / 0.25)',
+            borderBottom: '1px solid rgb(var(--glass-edge) / 0.12)',
+            alignItems: 'center',
           }}
         >
           <button
@@ -218,9 +234,12 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
             style={{
               whiteSpace: 'nowrap',
               borderRadius: '999px',
-              padding: '6px 14px',
-              fontSize: '0.8rem',
-              border: '1px solid rgb(var(--border-default))',
+              padding: '8px 20px',
+              fontSize: '0.85rem',
+              fontWeight: 500,
+              border: '1px solid rgb(var(--border-default) / 0.6)',
+              background: 'rgb(var(--bg-surface) / 0.5)',
+              transition: 'all 0.2s ease',
             }}
           >
             💡 Explain this
@@ -234,9 +253,12 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
             style={{
               whiteSpace: 'nowrap',
               borderRadius: '999px',
-              padding: '6px 14px',
-              fontSize: '0.8rem',
-              border: '1px solid rgb(var(--border-default))',
+              padding: '8px 20px',
+              fontSize: '0.85rem',
+              fontWeight: 500,
+              border: '1px solid rgb(var(--border-default) / 0.6)',
+              background: 'rgb(var(--bg-surface) / 0.5)',
+              transition: 'all 0.2s ease',
             }}
           >
             📝 Quiz me
@@ -250,9 +272,12 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
             style={{
               whiteSpace: 'nowrap',
               borderRadius: '999px',
-              padding: '6px 14px',
-              fontSize: '0.8rem',
-              border: '1px solid rgb(var(--border-default))',
+              padding: '8px 20px',
+              fontSize: '0.85rem',
+              fontWeight: 500,
+              border: '1px solid rgb(var(--border-default) / 0.6)',
+              background: 'rgb(var(--bg-surface) / 0.5)',
+              transition: 'all 0.2s ease',
             }}
           >
             🎈 Simpler
@@ -266,9 +291,12 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
             style={{
               whiteSpace: 'nowrap',
               borderRadius: '999px',
-              padding: '6px 14px',
-              fontSize: '0.8rem',
-              border: '1px solid rgb(var(--border-default))',
+              padding: '8px 20px',
+              fontSize: '0.85rem',
+              fontWeight: 500,
+              border: '1px solid rgb(var(--border-default) / 0.6)',
+              background: 'rgb(var(--bg-surface) / 0.5)',
+              transition: 'all 0.2s ease',
             }}
           >
             💻 Example
@@ -281,10 +309,10 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
           style={{
             flex: 1,
             overflowY: 'auto',
-            padding: '32px 36px',
+            padding: '40px 48px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '20px',
+            gap: '28px',
           }}
         >
           {messages.length === 0 && (
@@ -293,16 +321,32 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
                 textAlign: 'center',
                 color: 'rgb(var(--text-secondary))',
                 margin: 'auto 0',
-                padding: '60px 24px',
+                padding: '64px 24px',
               }}
             >
-              <div style={{ fontSize: '3rem', marginBottom: '16px' }}>✨</div>
+              <div
+                style={{
+                  width: '64px',
+                  height: '64px',
+                  borderRadius: '24px',
+                  background: 'rgb(var(--bg-brand-primary) / 0.15)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '2rem',
+                  margin: '0 auto 20px auto',
+                  border: '1px solid rgb(var(--bg-brand-primary) / 0.2)',
+                }}
+              >
+                ✨
+              </div>
               <h4
                 style={{
-                  margin: '0 0 8px 0',
-                  fontSize: '1.25rem',
+                  margin: '0 0 10px 0',
+                  fontSize: '1.35rem',
                   color: 'rgb(var(--text-primary))',
                   fontWeight: 800,
+                  letterSpacing: '-0.01em',
                 }}
               >
                 Ask Lumora anything about your lesson!
@@ -310,15 +354,15 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
               <p
                 style={{
                   margin: 0,
-                  fontSize: '0.925rem',
+                  fontSize: '0.975rem',
                   color: 'rgb(var(--text-secondary))',
-                  maxWidth: '440px',
+                  maxWidth: '500px',
                   marginLeft: 'auto',
                   marginRight: 'auto',
-                  lineHeight: 1.6,
+                  lineHeight: 1.65,
                 }}
               >
-                Ask for explanations, generate quizzes, debug code snippets, or ask about video
+                Ask for explanations, generate quizzes, debug code snippets, or explore key video
                 timestamps.
               </p>
             </div>
@@ -329,32 +373,33 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
               key={msg.id}
               style={{
                 alignSelf: msg.sender === 'USER' ? 'flex-end' : 'flex-start',
-                maxWidth: '78%',
-                padding: '16px 22px',
-                borderRadius: msg.sender === 'USER' ? '22px 22px 4px 22px' : '22px 22px 22px 4px',
+                maxWidth: '80%',
+                padding: '20px 28px',
+                borderRadius: msg.sender === 'USER' ? '26px 26px 6px 26px' : '26px 26px 26px 6px',
                 background:
                   msg.sender === 'USER'
                     ? 'rgb(var(--bg-brand-primary))'
-                    : 'rgb(var(--bg-elevated))',
+                    : 'rgb(var(--bg-elevated) / 0.85)',
                 color:
                   msg.sender === 'USER' ? 'rgb(var(--text-on-brand))' : 'rgb(var(--text-primary))',
-                border: msg.sender === 'USER' ? 'none' : '1px solid rgb(var(--border-default))',
+                border:
+                  msg.sender === 'USER' ? 'none' : '1px solid rgb(var(--border-default) / 0.5)',
                 boxShadow:
                   msg.sender === 'USER'
-                    ? '0 10px 28px -6px rgb(var(--bg-brand-primary) / 0.45)'
-                    : '0 6px 20px rgb(var(--glass-shadow) / 0.18)',
-                lineHeight: 1.7,
-                fontSize: '0.925rem',
+                    ? '0 12px 32px -8px rgb(var(--bg-brand-primary) / 0.35)'
+                    : '0 8px 24px rgb(var(--glass-shadow) / 0.15)',
+                lineHeight: 1.75,
+                fontSize: '0.975rem',
               }}
             >
-              <p style={{ margin: 0 }}>{msg.content}</p>
+              <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{msg.content}</p>
 
               {/* Citations */}
               {msg.citations && msg.citations.length > 0 && (
                 <div
                   style={{
-                    marginTop: '12px',
-                    paddingTop: '10px',
+                    marginTop: '16px',
+                    paddingTop: '12px',
                     borderTop: '1px solid rgb(var(--border-default) / 0.3)',
                   }}
                 >
@@ -378,14 +423,16 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '12px',
-                padding: '14px 22px',
-                borderRadius: '20px',
-                background: 'rgb(var(--bg-elevated))',
+                gap: '14px',
+                padding: '16px 26px',
+                borderRadius: '22px',
+                background: 'rgb(var(--bg-elevated) / 0.9)',
                 color: 'rgb(var(--text-brand))',
                 width: 'fit-content',
-                fontSize: '0.9rem',
-                fontWeight: 500,
+                fontSize: '0.925rem',
+                fontWeight: 600,
+                border: '1px solid rgb(var(--bg-brand-primary) / 0.25)',
+                boxShadow: '0 8px 24px rgb(var(--glass-shadow) / 0.15)',
               }}
             >
               <span className="spinner" /> Lumora is thinking...
@@ -393,7 +440,12 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
                 type="button"
                 className="btn btn--secondary btn--xs"
                 onClick={handleStopGenerating}
-                style={{ marginLeft: '16px', borderRadius: '999px', padding: '4px 12px' }}
+                style={{
+                  marginLeft: '16px',
+                  borderRadius: '999px',
+                  padding: '6px 16px',
+                  fontSize: '0.8rem',
+                }}
               >
                 Stop generating
               </button>
@@ -406,9 +458,9 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
         <div
           className="tutor-input-area"
           style={{
-            padding: '20px 32px',
-            borderTop: '1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha-soft))',
-            background: 'rgb(var(--bg-elevated) / 0.7)',
+            padding: '24px 40px',
+            borderTop: '1px solid rgb(var(--glass-edge) / 0.12)',
+            background: 'rgb(var(--bg-elevated) / 0.65)',
           }}
         >
           <form
@@ -416,9 +468,10 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
               e.preventDefault()
               void handleSend()
             }}
-            style={{ display: 'flex', gap: '12px', alignItems: 'center' }}
+            style={{ display: 'flex', gap: '16px', alignItems: 'center' }}
           >
             <input
+              aria-label="Ask Lumora a question"
               type="text"
               className="input"
               value={inputQuery}
@@ -430,11 +483,13 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
               style={{
                 flex: 1,
                 borderRadius: '999px',
-                padding: '14px 24px',
-                fontSize: '0.95rem',
-                background: 'rgb(var(--bg-canvas))',
-                border: '1px solid rgb(var(--border-default))',
-                boxShadow: 'inset 0 2px 4px rgb(var(--glass-shadow) / 0.1)',
+                padding: '16px 28px',
+                fontSize: '0.975rem',
+                background: 'rgb(var(--bg-canvas) / 0.9)',
+                border: '1px solid rgb(var(--border-default) / 0.8)',
+                boxShadow: 'inset 0 2px 6px rgb(var(--glass-shadow) / 0.12)',
+                outline: 'none',
+                color: 'rgb(var(--text-primary))',
               }}
             />
             <button
@@ -443,9 +498,15 @@ export const TutorPanel: React.FC<TutorPanelProps> = ({
               disabled={!inputQuery.trim() || isGenerating}
               style={{
                 borderRadius: '999px',
-                padding: '14px 28px',
+                padding: '16px 32px',
                 fontWeight: 700,
-                fontSize: '0.95rem',
+                fontSize: '0.975rem',
+                background: 'rgb(var(--bg-brand-primary))',
+                border: 'none',
+                boxShadow: '0 8px 24px -4px rgb(var(--bg-brand-primary) / 0.4)',
+                cursor: inputQuery.trim() && !isGenerating ? 'pointer' : 'not-allowed',
+                opacity: inputQuery.trim() && !isGenerating ? 1 : 0.6,
+                transition: 'all 0.2s ease',
               }}
             >
               Send

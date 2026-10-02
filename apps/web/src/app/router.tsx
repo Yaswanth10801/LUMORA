@@ -31,6 +31,11 @@ const LearningItemViewPage = lazy(() =>
     default: m.LearningItemViewPage,
   })),
 )
+const SkillGraphPage = lazy(() =>
+  import('../features/curriculum/SkillGraphPage').then((m) => ({
+    default: m.SkillGraphPage,
+  })),
+)
 const TutorPanel = lazy(() =>
   import('../components/tutor/TutorPanel').then((m) => ({ default: m.TutorPanel })),
 )
@@ -132,6 +137,12 @@ export const router = createBrowserRouter([
       { path: '/learn/new', element: split(<NewRoadmapPage />) },
       { path: '/learn/:roadmapId', element: split(<RoadmapDetailPage />) },
       { path: '/learn/:roadmapId/item/:itemId', element: split(<LearningItemViewPage />) },
+      { path: '/skills', element: split(<SkillGraphPage />) },
+      { path: '/skills/:roadmapId', element: split(<SkillGraphPage />) },
+      { path: '/learn/:roadmapId/skills', element: split(<SkillGraphPage />) },
+      { path: '/curriculum/graph', element: split(<SkillGraphPage />) },
+      { path: '/curriculum/skills', element: split(<SkillGraphPage />) },
+      { path: '/skill-tree', element: split(<SkillGraphPage />) },
       { path: '/tutor', element: split(<TutorPanel />) },
       { path: '/workspace', element: split(<WorkspacePage />) },
       { path: '/analytics', element: split(<ShellPage path="/analytics" />) },

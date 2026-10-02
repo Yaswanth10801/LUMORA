@@ -1,8 +1,8 @@
 # Architecture & Technical Trade-offs (Disadvantages)
 
-**Project:** LUMORA V2  
-**Architecture Pattern:** Modular Monorepo (Monolith-First Client-Server Architecture)  
-**Last Updated:** 2026-08-11  
+**Project:** LUMORA V2
+**Architecture Pattern:** Modular Monorepo (Monolith-First Client-Server Architecture)
+**Last Updated:** 2026-08-11
 
 ---
 
@@ -63,10 +63,11 @@ While this architecture provides developer velocity, unified type safety, and lo
 
 ## Disadvantages vs. Lumora V2 Built-in Mitigations
 
-| Disadvantage / Risk | Mitigation Built Into LUMORA V2 |
-| :--- | :--- |
-| **Monolithic Server Crash** | **Modular NestJS Architecture:** Domain boundaries allow extracting heavy services (e.g., `KnowledgeModule` RAG or transcript processing) into separate worker processes or microservices without refactoring core logic. |
-| **Slow Monorepo Builds** | **Turborepo Caching:** Intelligent task pipelines cache unchanged packages, executing unmodified build steps in `< 0.2s`. |
-| **Type Drift & Contract Mismatches** | **Unified Workspace Packages:** `@lumora/types` and `@lumora/sdk` ensure 100% type agreement between frontend and backend in a single build step. |
-| **SPA Cold-Start Latency** | **CSS Token Architecture:** Zero-runtime CSS design tokens (`@lumora/ui`), glassmorphism GPU layer acceleration, and code-split dynamic imports. |
-| **Code Structure Drift** | **Strict Automated Guardrails:** Automated `pnpm check` script enforces TypeScript `noUncheckedIndexedAccess`, zero ESLint warnings, 100% test coverage, and strict color contrast audits. |
+
+| Disadvantage / Risk                  | Mitigation Built Into LUMORA V2                                                                                                                                                                                           |
+| :------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Monolithic Server Crash**          | **Modular NestJS Architecture:** Domain boundaries allow extracting heavy services (e.g., `KnowledgeModule` RAG or transcript processing) into separate worker processes or microservices without refactoring core logic. |
+| **Slow Monorepo Builds**             | **Turborepo Caching:** Intelligent task pipelines cache unchanged packages, executing unmodified build steps in `< 0.2s`.                                                                                                 |
+| **Type Drift & Contract Mismatches** | **Unified Workspace Packages:** `@lumora/types` and `@lumora/sdk` ensure 100% type agreement between frontend and backend in a single build step.                                                                         |
+| **SPA Cold-Start Latency**           | **CSS Token Architecture:** Zero-runtime CSS design tokens (`@lumora/ui`), glassmorphism GPU layer acceleration, and code-split dynamic imports.                                                                          |
+| **Code Structure Drift**             | **Strict Automated Guardrails:** Automated `pnpm check` script enforces TypeScript `noUncheckedIndexedAccess`, zero ESLint warnings, 100% test coverage, and strict color contrast audits.                                |

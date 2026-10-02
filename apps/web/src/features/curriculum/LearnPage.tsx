@@ -1,50 +1,18 @@
 import { Button, Card, ProgressRing } from '@lumora/ui'
 import { BookOpen, CheckCircle2, Clock, Plus, Sparkles, Award, ArrowRight } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-
-interface RoadmapModuleSummary {
-  id: string
-  title: string
-  isCompleted: boolean
-  items: { id: string; isCompleted: boolean }[]
-}
-
-interface RoadmapSummary {
-  id: string
-  title: string
-  domain: string
-  status: string
-  totalHours: number
-  completedHours: number
-  modules: RoadmapModuleSummary[]
-}
+import { roadmapService } from '../../services/roadmap.service'
+import { ApiRoadmap } from './roadmap/roadmapAdapter'
 
 export function LearnPage() {
-  const [roadmaps] = useState<RoadmapSummary[]>([
-    {
-      id: 'demo-roadmap-1',
-      title: 'Backend Engineer 2026',
-      domain: 'Backend Engineering',
-      status: 'ACTIVE',
-      totalHours: 32.5,
-      completedHours: 12.0,
-      modules: [
-        {
-          id: 'm1',
-          title: 'Computer Science & Operating System Fundamentals',
-          isCompleted: true,
-          items: [{ id: 'i1', isCompleted: true }],
-        },
-        {
-          id: 'm2',
-          title: 'Networking & Application Protocols',
-          isCompleted: false,
-          items: [{ id: 'i2', isCompleted: false }],
-        },
-      ],
-    },
-  ])
+  const [roadmaps, setRoadmaps] = useState<ApiRoadmap[]>([])
+
+  useEffect(() => {
+    void roadmapService.listUserRoadmaps().then((list) => {
+      setRoadmaps(list)
+    })
+  }, [])
 
   return (
     <div
@@ -143,8 +111,10 @@ export function LearnPage() {
         }}
       >
         {roadmaps.map((r) => {
-          const percent = Math.round((r.completedHours / (r.totalHours || 1)) * 100)
-          const completedModules = r.modules.filter((m) => m.isCompleted).length
+          const completedHours = r.completedHours ?? 0
+          const totalHours = r.totalHours ?? 10
+          const percent = Math.min(100, Math.round((completedHours / (totalHours || 1)) * 100))
+          const completedModules = (r.modules || []).filter((m) => m.isCompleted).length
 
           return (
             <Card
