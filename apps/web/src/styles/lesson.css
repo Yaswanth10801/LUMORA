@@ -184,12 +184,16 @@
 .lesson-cinema {
   width: 100%;
   aspect-ratio: 16 / 9;
+  min-height: 480px;
+  max-height: 800px;
   border-radius: 24px;
   overflow: hidden;
   position: relative;
   background: rgb(var(--bg-canvas));
   border: 1px solid rgb(var(--border-subtle));
   box-shadow: 0 20px 50px -10px rgb(var(--glass-shadow) / 0.3);
+  display: flex;
+  flex-direction: column;
 }
 
 .lesson-cinema__glow {
@@ -199,15 +203,46 @@
   filter: blur(28px);
   opacity: 0.35;
   pointer-events: none;
-  z-index: -1;
+  z-index: 0;
   background: radial-gradient(ellipse at top, rgb(var(--bg-brand-primary) / 0.4), transparent 70%);
+}
+
+.lesson-cinema__player,
+.lesson-cinema > div:not(.lesson-cinema__glow) {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1;
 }
 
 .lesson-cinema iframe {
   width: 100%;
   height: 100%;
+  flex: 1;
+  min-height: 480px;
   border: none;
   display: block;
+}
+
+@media (min-width: 1200px) {
+  .lesson-cinema {
+    min-height: 560px;
+  }
+  .lesson-cinema iframe {
+    min-height: 560px;
+  }
+}
+
+@media (max-width: 768px) {
+  .lesson-cinema {
+    min-height: 240px;
+  }
+  .lesson-cinema iframe {
+    min-height: 240px;
+  }
 }
 
 /* ── 4. Chapters Bar ─────────────────────────────────────────── */

@@ -32,7 +32,7 @@ export function LessonVideoSection({
           title={videoTitle}
           videoUrl={videoUrl}
           seekToSeconds={seekSeconds}
-          className="w-full h-full rounded-none border-none aspect-auto shadow-none"
+          className="lesson-cinema__player rounded-none border-none"
         />
       </div>
 

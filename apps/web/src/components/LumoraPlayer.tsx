@@ -84,32 +84,59 @@ export const LumoraPlayer = forwardRef<LumoraPlayerRef, LumoraPlayerProps>(funct
     }
   }, [onProgress])
 
-  const isCustomFrame = className.includes('rounded-none') || className.includes('border-none')
+  const isCustomFrame =
+    className.includes('rounded-none') ||
+    className.includes('border-none') ||
+    className.includes('lesson-cinema')
 
   return (
     <div
-      className={`relative w-full overflow-hidden transition-all duration-300 group ${
-        isCustomFrame ? '' : 'rounded-2xl border shadow-2xl'
-      } ${className || 'aspect-[16/9]'}`}
+      className={`lumora-player ${isCustomFrame ? 'lumora-player--custom' : ''} ${className}`}
       style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
         backgroundColor: 'rgb(var(--bg-canvas))',
-        borderColor: isCustomFrame ? 'transparent' : 'rgb(var(--border-subtle))',
+        borderRadius: isCustomFrame ? '0' : '20px',
+        border: isCustomFrame ? 'none' : '1px solid rgb(var(--border-subtle))',
+        boxShadow: isCustomFrame ? 'none' : '0 20px 50px -10px rgb(var(--glass-shadow) / 0.3)',
       }}
     >
-      {/* Ambient background glow */}
-      <div
-        className="absolute -inset-1 rounded-2xl blur-2xl opacity-40 group-hover:opacity-70 transition duration-500 -z-10 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(ellipse at top, rgb(var(--bg-brand-primary) / 0.25), transparent 70%)',
-        }}
-      />
+      {/* Ambient background glow for standalone player */}
+      {!isCustomFrame && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: '-8px',
+            borderRadius: '28px',
+            filter: 'blur(24px)',
+            opacity: 0.35,
+            pointerEvents: 'none',
+            zIndex: 0,
+            background:
+              'radial-gradient(ellipse at top, rgb(var(--bg-brand-primary) / 0.25), transparent 70%)',
+          }}
+        />
+      )}
 
       <iframe
         ref={iframeRef}
         src={embedUrl}
         title={title}
-        className={`w-full h-full border-0 ${isCustomFrame ? 'rounded-none' : 'rounded-2xl'}`}
+        style={{
+          position: 'relative',
+          zIndex: 1,
+          width: '100%',
+          height: '100%',
+          flex: 1,
+          border: 'none',
+          display: 'block',
+          borderRadius: isCustomFrame ? '0' : '20px',
+        }}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
         allowFullScreen
       />
