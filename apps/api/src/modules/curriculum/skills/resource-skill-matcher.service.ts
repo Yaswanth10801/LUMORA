@@ -1,6 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, Optional } from '@nestjs/common'
 
 import { PrismaService } from '../../../infra/prisma/prisma.service'
+import { ResourceRankingService } from '../../content/ranking/resource-ranking.service'
+import type { VideoCandidate } from '../../content/ranking/video-selection-analysis.types'
 import { YouTubeService } from '../../content/youtube/youtube.service'
 
 export interface MappedResourceItem {
@@ -21,6 +23,9 @@ export class ResourceSkillMatcherService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(YouTubeService) private readonly youtubeService: YouTubeService,
+    @Optional()
+    @Inject(ResourceRankingService)
+    private readonly rankingService?: ResourceRankingService,
   ) {}
 
   /**
@@ -111,10 +116,68 @@ export class ResourceSkillMatcherService {
     // Otherwise, discover candidate YouTube resources on-the-fly
     try {
       const query = `${skill.name} ${skill.subject} tutorial deep dive`
-      const ytResults = await this.youtubeService.searchVideos(query, { maxResults: 4 })
+      const ytResults = await this.youtubeService.searchVideos(query, { maxResults: 6 })
+
+      // Rank candidate videos using multi-factor video selection analysis
+      let orderedResults = ytResults
+      const analysisMap = new Map<
+        string,
+        { coverageScore: number; confidenceScore: number; reason: string }
+      >()
+
+      if (this.rankingService && ytResults.length > 0) {
+        const intent = this.rankingService.extractLearningIntent({
+          skillName: skill.name,
+          skillSubject: skill.subject,
+          skillDescription: skill.description,
+          learningObjectives: (skill.learningObjectives as string[]) || [],
+          domain: skill.domain,
+          availableMinutes: skill.estimatedMinutes,
+        })
+
+        const candidates: VideoCandidate[] = ytResults.map((yt) => ({
+          id: yt.id,
+          title: yt.title,
+          description: yt.description,
+          channelName: yt.channelName,
+          viewCount: yt.viewCount,
+          likeCount: yt.likeCount,
+          durationSeconds: yt.durationSeconds,
+          publishedAt: yt.publishedAt,
+          hasTranscript: true,
+          domain: skill.domain,
+          embeddable: yt.embeddable,
+        }))
+
+        const rankingRes = await this.rankingService.analyzeAndRankCandidates(candidates, intent, {
+          currentSkillName: skill.name,
+          currentSkillSlug: skill.slug,
+          availableMinutes: skill.estimatedMinutes,
+        })
+
+        for (const item of rankingRes.ranked) {
+          analysisMap.set(item.videoId, {
+            coverageScore: Number((item.objectiveCoverage / 100).toFixed(2)),
+            confidenceScore: Number((item.relevanceScore / 100).toFixed(2)),
+            reason: item.reason,
+          })
+        }
+
+        // Reorder ytResults according to ranking
+        orderedResults = rankingRes.ranked
+          .map((r) => ytResults.find((y) => y.id === r.videoId))
+          .filter((y): y is NonNullable<typeof y> => Boolean(y))
+      }
 
       const mapped: MappedResourceItem[] = []
-      for (const yt of ytResults) {
+      for (const yt of orderedResults) {
+        const fallbackReason = `Matches skill objectives for ${skill.name} (${skill.subject})`
+        const analysis = analysisMap.get(yt.id) ?? {
+          coverageScore: 0.88,
+          confidenceScore: 0.85,
+          reason: fallbackReason,
+        }
+
         // Upsert resource in DB to avoid race conditions with parallel execution
         const resource = await this.prisma.resource.upsert({
           where: {
@@ -130,6 +193,8 @@ export class ResourceSkillMatcherService {
             durationSeconds: yt.durationSeconds,
             viewCount: BigInt(yt.viewCount),
             likeCount: BigInt(yt.likeCount),
+            rankScore: analysis.confidenceScore,
+            rankReason: analysis.reason,
           },
           create: {
             type: 'YOUTUBE',
@@ -144,10 +209,12 @@ export class ResourceSkillMatcherService {
             likeCount: BigInt(yt.likeCount),
             publishedAt: yt.publishedAt ? new Date(yt.publishedAt) : null,
             qualityScore: 0.85,
+            rankScore: analysis.confidenceScore,
+            rankReason: analysis.reason,
           },
         })
 
-        // Create mapping
+        // Create mapping with analyzed coverage and confidence
         await this.prisma.resourceSkillMapping.upsert({
           where: {
             resourceId_skillId: {
@@ -155,13 +222,17 @@ export class ResourceSkillMatcherService {
               skillId: skill.id,
             },
           },
-          update: {},
+          update: {
+            coverageScore: analysis.coverageScore,
+            confidenceScore: analysis.confidenceScore,
+            evidence: analysis.reason,
+          },
           create: {
             resourceId: resource.id,
             skillId: skill.id,
-            coverageScore: 0.88,
-            confidenceScore: 0.85,
-            evidence: `Matches skill objectives for ${skill.name} (${skill.subject})`,
+            coverageScore: analysis.coverageScore,
+            confidenceScore: analysis.confidenceScore,
+            evidence: analysis.reason,
           },
         })
 
@@ -173,9 +244,9 @@ export class ResourceSkillMatcherService {
           channelName: resource.channelName,
           durationSeconds: resource.durationSeconds,
           viewCount: Number(resource.viewCount ?? 0),
-          coverageScore: 0.88,
-          confidenceScore: 0.85,
-          evidence: `Matches skill objectives for ${skill.name}`,
+          coverageScore: analysis.coverageScore,
+          confidenceScore: analysis.confidenceScore,
+          evidence: analysis.reason,
         })
       }
 

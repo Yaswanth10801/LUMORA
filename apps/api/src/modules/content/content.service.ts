@@ -75,8 +75,31 @@ export class ContentService {
               domain: roadmap.domain ?? 'General',
             }))
 
-            // Rank candidates
-            const { best } = await this.ranking.rankAndSelectBest(candidates, item.estMinutes)
+            // Formulate rich learner intent & context
+            const intent = this.ranking.extractLearningIntent({
+              userPrompt: `${roadmap.title} - ${item.title}`,
+              skillName: item.title,
+              skillDescription: mod.description,
+              domain: roadmap.domain ?? 'General',
+              targetDifficulty: roadmap.difficultyLevel,
+              availableMinutes: item.estMinutes,
+            })
+
+            const learner = {
+              userId,
+              userLevel: (roadmap.difficultyLevel as any) ?? 'INTERMEDIATE',
+              currentSkillSlug: item.skillSlug,
+              currentSkillName: item.title,
+              availableMinutes: item.estMinutes,
+            }
+
+            // Rank candidates via multi-factor video selection analysis engine
+            const { best } = await this.ranking.rankAndSelectBest(
+              candidates,
+              item.estMinutes,
+              intent,
+              learner,
+            )
 
             const dbResource = await this.prisma.resource.findUnique({
               where: { type_externalId: { type: ResourceType.YOUTUBE_VIDEO, externalId: best.id } },
@@ -134,16 +157,60 @@ export class ContentService {
     }
 
     const searchQuery = item.skillSlug ?? item.title
-    const ytResults = await this.youtube.searchVideos(searchQuery, { maxResults: 5 })
+    const ytResults = await this.youtube.searchVideos(searchQuery, { maxResults: 6 })
 
-    return ytResults.map((v, idx) => ({
+    if (ytResults.length === 0) {
+      return []
+    }
+
+    const intent = this.ranking.extractLearningIntent({
+      userPrompt: `${item.module.roadmap.title} - ${item.title}`,
+      skillName: item.title,
+      domain: item.module.roadmap.domain ?? 'General',
+      targetDifficulty: item.module.roadmap.difficultyLevel,
+      availableMinutes: item.estMinutes,
+    })
+
+    const learner = {
+      userId,
+      userLevel: (item.module.roadmap.difficultyLevel as any) ?? 'INTERMEDIATE',
+      currentSkillSlug: item.skillSlug,
+      currentSkillName: item.title,
+      availableMinutes: item.estMinutes,
+      watchedVideoIds: item.resource?.externalId ? [item.resource.externalId] : [],
+    }
+
+    const candidates = ytResults.map((v) => ({
       id: v.id,
       title: v.title,
+      description: v.description,
       channelName: v.channelName,
-      durationMinutes: Math.round(v.durationSeconds / 60),
-      reason: idx === 0 ? 'Top ranked match' : 'Alternative tutorial with clear explanations',
-      isCurrent: item.resource?.externalId === v.id,
+      viewCount: v.viewCount,
+      likeCount: v.likeCount,
+      durationSeconds: v.durationSeconds,
+      publishedAt: v.publishedAt,
+      hasTranscript: true,
+      domain: item.module.roadmap.domain ?? 'General',
+      embeddable: v.embeddable,
     }))
+
+    const analysisRes = await this.ranking.analyzeAndRankCandidates(candidates, intent, learner)
+
+    return analysisRes.ranked.map((itemAnalysis) => {
+      const v = ytResults.find((y) => y.id === itemAnalysis.videoId)
+      return {
+        id: itemAnalysis.videoId,
+        title: v?.title ?? 'Tutorial',
+        channelName: v?.channelName ?? 'YouTube Creator',
+        durationMinutes: Math.round((v?.durationSeconds ?? 600) / 60),
+        score: itemAnalysis.overallScore,
+        reason: itemAnalysis.reason,
+        coveredTopics: itemAnalysis.coveredTopics,
+        missingTopics: itemAnalysis.missingTopics,
+        resourceType: itemAnalysis.resourceType,
+        isCurrent: item.resource?.externalId === itemAnalysis.videoId,
+      }
+    })
   }
 
   async selectAlternative(

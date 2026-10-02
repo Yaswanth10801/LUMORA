@@ -6,6 +6,7 @@ import { ContentController } from './content.controller'
 import { ContentService } from './content.service'
 import { ContentFetcherService } from './fetcher/content-fetcher.service'
 import { ResourceRankingService } from './ranking/resource-ranking.service'
+import { VideoSelectionAnalysisService } from './ranking/video-selection-analysis.service'
 import { TranscriptService } from './transcript/transcript.service'
 import { YouTubeService } from './youtube/youtube.service'
 
@@ -17,6 +18,7 @@ import { YouTubeService } from './youtube/youtube.service'
     YouTubeService,
     TranscriptService,
     ResourceRankingService,
+    VideoSelectionAnalysisService,
     ContentFetcherService,
   ],
   exports: [
@@ -24,6 +26,7 @@ import { YouTubeService } from './youtube/youtube.service'
     YouTubeService,
     TranscriptService,
     ResourceRankingService,
+    VideoSelectionAnalysisService,
     ContentFetcherService,
   ],
 })

@@ -1,6 +1,17 @@
 import { Injectable } from '@nestjs/common'
 
 import { PrismaService } from '../../../infra/prisma/prisma.service'
+import { IntentAnalyzer } from './intent-analyzer'
+import { VideoSelectionAnalysisService } from './video-selection-analysis.service'
+import {
+  AUTHORIZED_CHANNELS,
+  DEFAULT_RANKING_WEIGHTS,
+  type LearnerContext,
+  type RankingWeights,
+  type UserLearningIntent,
+  type VideoAnalysisResult,
+  type VideoCandidate,
+} from './video-selection-analysis.types'
 
 export interface RankingCandidate {
   id: string
@@ -13,24 +24,18 @@ export interface RankingCandidate {
   publishedAt?: Date | null
   hasTranscript: boolean
   domain?: string
+  tags?: string[]
+  language?: string
+  transcriptText?: string | null
 }
-
-const AUTHORIZED_CHANNELS = [
-  'freecodecamp',
-  'bytebytego',
-  'fireship',
-  'academind',
-  'traversy media',
-  'hussein nasser',
-  'mit opencourseware',
-  'web.dev',
-  'mdn web docs',
-  'postgresql documentation',
-]
 
 @Injectable()
 export class ResourceRankingService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly analysisService: VideoSelectionAnalysisService
+
+  constructor(private readonly prisma: PrismaService) {
+    this.analysisService = new VideoSelectionAnalysisService()
+  }
 
   getDomainHalfLifeYears(domain?: string): number {
     if (!domain) return 5
@@ -39,7 +44,9 @@ export class ResourceRankingService {
       lower.includes('frontend') ||
       lower.includes('react') ||
       lower.includes('javascript') ||
-      lower.includes('framework')
+      lower.includes('framework') ||
+      lower.includes('ai') ||
+      lower.includes('llm')
     ) {
       return 1.5 // High volatility
     }
@@ -47,13 +54,18 @@ export class ResourceRankingService {
       lower.includes('database') ||
       lower.includes('sql') ||
       lower.includes('algorithm') ||
-      lower.includes('cs')
+      lower.includes('cs') ||
+      lower.includes('c++') ||
+      lower.includes('math')
     ) {
       return 10.0 // Low volatility
     }
     return 5.0
   }
 
+  /**
+   * Compatibility scoring method maintained for legacy tests and callers.
+   */
   scoreCandidate(
     candidate: RankingCandidate,
     targetEstMinutes = 20,
@@ -117,14 +129,57 @@ export class ResourceRankingService {
     return { score: totalScore, reason: reasonStr }
   }
 
+  /**
+   * Compatibility rank and select method.
+   */
   async rankAndSelectBest(
     candidates: RankingCandidate[],
     targetEstMinutes = 20,
-  ): Promise<{ best: RankingCandidate; score: number; reason: string }> {
+    intent?: UserLearningIntent,
+    learner?: LearnerContext,
+  ): Promise<{
+    best: RankingCandidate
+    score: number
+    reason: string
+    analysis?: VideoAnalysisResult
+  }> {
     if (candidates.length === 0) {
       throw new Error('No candidate resources provided to rank.')
     }
 
+    // If full intent is available, run multi-factor video selection analysis
+    if (intent) {
+      const videoCandidates: VideoCandidate[] = candidates.map((c) => ({
+        ...c,
+        embeddable: true,
+      }))
+
+      const response = this.analysisService.rankCandidates(
+        videoCandidates,
+        intent,
+        learner ?? {},
+        DEFAULT_RANKING_WEIGHTS,
+      )
+
+      const winnerCand = candidates.find((c) => c.id === response.best.videoId) ?? candidates[0]!
+
+      await this.prisma.resource.updateMany({
+        where: { id: winnerCand.id },
+        data: {
+          rankScore: response.best.overallScore / 100,
+          rankReason: response.best.reason,
+        },
+      })
+
+      return {
+        best: winnerCand,
+        score: response.best.overallScore / 100,
+        reason: response.best.reason,
+        analysis: response.best,
+      }
+    }
+
+    // Default heuristic scoring for legacy compatibility
     const scored = candidates.map((c) => {
       const { score, reason } = this.scoreCandidate(c, targetEstMinutes)
       return { candidate: c, score, reason }
@@ -151,5 +206,45 @@ export class ResourceRankingService {
       score: winner.score,
       reason: winner.reason,
     }
+  }
+
+  /**
+   * Comprehensive Video Selection Analysis Engine.
+   * Analyzes candidates based on learner intent, objective coverage, learner level,
+   * curriculum progression, content quality, transcript depth, duration, and language.
+   */
+  async analyzeAndRankCandidates(
+    candidates: VideoCandidate[],
+    intent: UserLearningIntent,
+    learner: LearnerContext = {},
+    weights?: Partial<RankingWeights>,
+  ) {
+    const result = this.analysisService.rankCandidates(candidates, intent, learner, weights)
+
+    // Persist scores in DB
+    for (const item of result.ranked) {
+      try {
+        await this.prisma.resource.updateMany({
+          where: { id: item.videoId },
+          data: {
+            rankScore: item.overallScore / 100,
+            rankReason: item.reason,
+          },
+        })
+      } catch {
+        // Fallthrough if update fails
+      }
+    }
+
+    return result
+  }
+
+  /**
+   * Helper to extract user learning intent from arbitrary prompts or skill info.
+   */
+  extractLearningIntent(
+    input: Parameters<typeof IntentAnalyzer.extractIntent>[0],
+  ): UserLearningIntent {
+    return IntentAnalyzer.extractIntent(input)
   }
 }
