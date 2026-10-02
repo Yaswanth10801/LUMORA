@@ -510,11 +510,8 @@ export const roadmapService = {
       console.warn('Could not fetch remote roadmaps, using local list:', err)
     }
 
-    // Always include canonical defaults if list is empty
-    if (!result.some((r) => r.id === CANONICAL_FULLSTACK_ROADMAP.id)) {
-      result.push(CANONICAL_FULLSTACK_ROADMAP)
-    }
-    if (!result.some((r) => r.id === CANONICAL_BACKEND_ROADMAP.id)) {
+    // Only include canonical default if user has no roadmaps at all
+    if (result.length === 0) {
       result.push(CANONICAL_BACKEND_ROADMAP)
     }
 
@@ -551,22 +548,38 @@ export const roadmapService = {
       console.warn(`Failed to fetch roadmap ${id} from API`, err)
     }
 
-    // 4. Fallback if not found
-    return CANONICAL_FULLSTACK_ROADMAP
+    // 4. Fallback if not found: dynamically generate a track for this ID/goal instead of returning presets
+    const matchingCustom = customList.find(
+      (r) =>
+        r.id === id || (r as any).goalId === id || r.title.toLowerCase().includes(id.toLowerCase()),
+    )
+    if (matchingCustom) return matchingCustom
+
+    const fallbackTitle = id.startsWith('roadmap-')
+      ? 'Custom Learning Path'
+      : id.replace(/[-_]/g, ' ')
+    return this.createCurriculumForGoal(fallbackTitle)
   },
 
   /**
    * Helper to create a rich curriculum client-side when matching a goal.
    */
-  createCurriculumForGoal(goalTitle: string, domain = 'Technology'): ApiRoadmap {
+  createCurriculumForGoal(
+    goalTitle: string,
+    domain = 'Technology',
+    hours = 10,
+    level = 'BEGINNER',
+  ): ApiRoadmap {
     const cleanGoal = goalTitle.trim()
     const id = `roadmap-${Date.now()}`
+
+    const totalHours = Math.max(12, Math.round(hours * 3))
 
     const modules: ApiRoadmap['modules'] = [
       {
         id: `${id}-mod-1`,
-        title: `${cleanGoal} Fundamentals & Architecture`,
-        description: `Core concepts, system hierarchy, foundational grammar, and mental models for ${cleanGoal}.`,
+        title: `${cleanGoal} Fundamentals & Mental Models`,
+        description: `Essential core principles, terminology, architecture, and environmental setup for ${cleanGoal}.`,
         orderIndex: 1,
         isUnlocked: true,
         isCompleted: false,
@@ -581,7 +594,7 @@ export const roadmapService = {
           {
             id: `${id}-item-2`,
             title: `Core Principles, Mechanics & Setup Guide`,
-            type: 'READING',
+            type: 'ARTICLE',
             estMinutes: 15,
             isCompleted: false,
           },
@@ -596,15 +609,15 @@ export const roadmapService = {
       },
       {
         id: `${id}-mod-2`,
-        title: `${cleanGoal} Hands-On Mechanics & Tooling`,
-        description: `Practical implementation workflows, APIs, standard libraries, and development environments.`,
+        title: `${cleanGoal} Architecture & Tooling`,
+        description: `Project structure conventions, standard libraries, idiomatic patterns, and development workflow for ${cleanGoal}.`,
         orderIndex: 2,
         isUnlocked: true,
         isCompleted: false,
         items: [
           {
             id: `${id}-item-4`,
-            title: `Deep Dive into ${cleanGoal} Implementation`,
+            title: `Deep Dive into ${cleanGoal} Structure & Tooling`,
             type: 'VIDEO',
             estMinutes: 35,
             isCompleted: false,
@@ -620,24 +633,96 @@ export const roadmapService = {
       },
       {
         id: `${id}-mod-3`,
-        title: `Advanced Design Patterns & Production Systems`,
-        description: `Scalability considerations, concurrency/async models, performance profiling, and enterprise trade-offs.`,
+        title: `${cleanGoal} Implementation Mechanics`,
+        description: `Practical implementation workflows, data handling, APIs, and business logic execution.`,
         orderIndex: 3,
         isUnlocked: false,
         isCompleted: false,
         items: [
           {
             id: `${id}-item-6`,
-            title: `Production Patterns, Error Handling & Optimization`,
+            title: `Implementation Workflows & Core Mechanics`,
             type: 'VIDEO',
             estMinutes: 40,
             isCompleted: false,
           },
           {
             id: `${id}-item-7`,
-            title: `Capstone Architecture & Deployment`,
+            title: `Hands-on Project Lab`,
             type: 'EXERCISE',
             estMinutes: 45,
+            isCompleted: false,
+          },
+        ],
+      },
+      {
+        id: `${id}-mod-4`,
+        title: `${cleanGoal} Concurrency & Error Resilience`,
+        description: `Asynchronous execution, failure recovery patterns, and memory safety in ${cleanGoal}.`,
+        orderIndex: 4,
+        isUnlocked: false,
+        isCompleted: false,
+        items: [
+          {
+            id: `${id}-item-8`,
+            title: `Async Workflows & Fault Tolerance`,
+            type: 'VIDEO',
+            estMinutes: 35,
+            isCompleted: false,
+          },
+          {
+            id: `${id}-item-9`,
+            title: `Error Handling Verification Drills`,
+            type: 'QUIZ',
+            estMinutes: 15,
+            isCompleted: false,
+          },
+        ],
+      },
+      {
+        id: `${id}-mod-5`,
+        title: `${cleanGoal} Performance & Production Systems`,
+        description: `Benchmarking, zero-cost abstractions, scaling trade-offs, security, and monitoring for ${cleanGoal}.`,
+        orderIndex: 5,
+        isUnlocked: false,
+        isCompleted: false,
+        items: [
+          {
+            id: `${id}-item-10`,
+            title: `Production Patterns, Error Handling & Optimization`,
+            type: 'VIDEO',
+            estMinutes: 40,
+            isCompleted: false,
+          },
+          {
+            id: `${id}-item-11`,
+            title: `Performance Profiling & Testing`,
+            type: 'EXERCISE',
+            estMinutes: 30,
+            isCompleted: false,
+          },
+        ],
+      },
+      {
+        id: `${id}-mod-6`,
+        title: `${cleanGoal} Capstone Project & Deployment`,
+        description: `End-to-end capstone application integrating automated testing, CI/CD, and live deployment for ${cleanGoal}.`,
+        orderIndex: 6,
+        isUnlocked: false,
+        isCompleted: false,
+        items: [
+          {
+            id: `${id}-item-12`,
+            title: `Capstone Architecture & Deployment Guide`,
+            type: 'VIDEO',
+            estMinutes: 45,
+            isCompleted: false,
+          },
+          {
+            id: `${id}-item-13`,
+            title: `Final Capstone Assessment & Launch`,
+            type: 'EXERCISE',
+            estMinutes: 60,
             isCompleted: false,
           },
         ],
@@ -648,8 +733,8 @@ export const roadmapService = {
       id,
       title: cleanGoal,
       domain,
-      description: `Personalized AI curriculum dynamically synthesized for ${cleanGoal}.`,
-      totalHours: 24.0,
+      description: `Personalized AI curriculum dynamically synthesized for ${cleanGoal} (${level.toLowerCase()}, ${hours} hrs/week).`,
+      totalHours,
       completedHours: 0,
       status: 'ACTIVE',
       modules,

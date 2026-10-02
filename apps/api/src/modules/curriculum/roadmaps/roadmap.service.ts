@@ -14,6 +14,11 @@ import { ResourceSkillMatcherService } from '../skills/resource-skill-matcher.se
 import { AiService } from '../../ai/ai.service'
 import type { AuthenticatedUser } from '../../../common/authenticated-request'
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+function safeUuid(val?: string | null): string | null {
+  return typeof val === 'string' && UUID_REGEX.test(val) ? val : null
+}
+
 export interface CreateGoalInput {
   title: string
   targetDate?: Date
@@ -59,6 +64,7 @@ export class RoadmapService {
     const graphResult = await this.aiSkillGenerator.generateGraph(user, {
       goal: input.title,
       userLevel: currentLevel as any,
+      hoursPerWeek,
     })
 
     const goal = await this.prisma.goal.create({
@@ -105,28 +111,24 @@ export class RoadmapService {
     const knownSkills: string[] =
       typeof goal.knownSkills === 'string' ? JSON.parse(goal.knownSkills) : []
 
-    const modulesData: RoadmapModuleData[] = []
-    let totalEstMinutes = 0
-
-    // Build modules based on the generated skills
+    // Build modules based on the generated skills in parallel for fast execution
     const skills = graphResult.skills || []
 
-    for (let idx = 0; idx < skills.length; idx++) {
-      const skill = skills[idx]
-      const isSkipped = knownSkills.includes(skill.slug)
+    const modulesData: RoadmapModuleData[] = await Promise.all(
+      skills.map(async (skill: any, idx: number) => {
+        const isSkipped = knownSkills.includes(skill.slug)
+        const items: RoadmapModuleData['items'] = []
 
-      const items: RoadmapModuleData['items'] = []
+        if (!isSkipped) {
+          // Fetch a YouTube video via Retriever Agent
+          const resources = await this.resourceMatcher.getResourcesForSkill(skill.slug, skill)
+          const youtubeVideo = resources.find(
+            (r: any) => r.url && (r.url.includes('youtube') || r.url.includes('youtu.be')),
+          )
 
-      if (!isSkipped) {
-        // Fetch a YouTube video via Retriever Agent
-        const resources = await this.resourceMatcher.getResourcesForSkill(skill.slug, skill)
-        const youtubeVideo = resources.find(
-          (r: any) => r.url && (r.url.includes('youtube') || r.url.includes('youtu.be')),
-        )
-
-        if (youtubeVideo) {
-          // Generate notes via Summarizer Agent
-          const systemPrompt = `You are Lumora's Curriculum Notes Agent.
+          if (youtubeVideo) {
+            // Generate notes via Summarizer Agent
+            const systemPrompt = `You are Lumora's Curriculum Notes Agent.
 Write concise, structured markdown notes based on this video to help the user learn.
 Skill: ${skill.name}
 Description: ${skill.description}
@@ -135,97 +137,98 @@ Channel: ${youtubeVideo.channelName || 'YouTube'}
 
 Provide the notes directly in markdown format. No introductory text. Keep it under 250 words.`
 
-          let notes = ''
-          try {
-            const aiResponse = await this.aiService.chat(user, {
-              templateId: 'tutor.chat',
-              templateVersion: 1,
-              variables: { systemPrompt, query: `Write notes for this video.` },
-              cache: false,
-              bypassCache: true,
+            let notes = ''
+            try {
+              const aiResponse = await this.aiService.chat(user, {
+                templateId: 'tutor.chat',
+                templateVersion: 1,
+                variables: { systemPrompt, query: `Write notes for this video.` },
+                cache: false,
+                bypassCache: true,
+              })
+              notes = aiResponse.content
+            } catch (e) {
+              console.warn('[RoadmapService] Failed to generate notes', e)
+              notes = `# Notes for ${skill.name}\n\nBased on ${youtubeVideo.title}. Please review the core concepts in the video.`
+            }
+
+            const notesResource = await this.prisma.resource.create({
+              data: {
+                type: 'ARTICLE',
+                externalId: `notes-${skill.slug}-${Date.now()}-${idx}`,
+                url: `internal://notes/${skill.slug}`,
+                title: `Review Notes: ${skill.name}`,
+                description: notes,
+              },
             })
-            notes = aiResponse.content
-          } catch (e) {
-            console.warn('[RoadmapService] Failed to generate notes', e)
-            notes = `# Notes for ${skill.name}\n\nBased on ${youtubeVideo.title}. Please review the core concepts in the video.`
+
+            items.push({
+              title: `Watch: ${youtubeVideo.title}`,
+              type: LearningItemType.VIDEO,
+              estMinutes: youtubeVideo.durationSeconds
+                ? Math.ceil(youtubeVideo.durationSeconds / 60)
+                : 10,
+              skillSlug: skill.slug,
+              isRequired: true,
+              primaryResourceId: safeUuid(youtubeVideo.id),
+            })
+
+            items.push({
+              title: `Review Notes: ${skill.name}`,
+              type: LearningItemType.ARTICLE,
+              estMinutes: 5,
+              skillSlug: skill.slug,
+              isRequired: true,
+              primaryResourceId: safeUuid(notesResource.id),
+            })
+          } else {
+            // Fallback if no video
+            items.push({
+              title: `Learn: ${skill.name}`,
+              type: LearningItemType.ARTICLE,
+              estMinutes: skill.estimatedMinutes || 30,
+              skillSlug: skill.slug,
+              isRequired: true,
+              primaryResourceId: null,
+            })
           }
 
-          const notesResource = await this.prisma.resource.create({
-            data: {
-              type: 'ARTICLE',
-              externalId: `notes-${skill.slug}-${Date.now()}`,
-              url: `internal://notes/${skill.slug}`,
-              title: `Review Notes: ${skill.name}`,
-              description: notes,
-            },
-          })
-
           items.push({
-            title: `Watch: ${youtubeVideo.title}`,
-            type: LearningItemType.VIDEO,
-            estMinutes: youtubeVideo.durationSeconds
-              ? Math.ceil(youtubeVideo.durationSeconds / 60)
-              : 10,
-            skillSlug: skill.slug,
-            isRequired: true,
-            primaryResourceId: youtubeVideo.id,
-          })
-
-          items.push({
-            title: `Review Notes: ${skill.name}`,
-            type: LearningItemType.ARTICLE,
-            estMinutes: 5,
-            skillSlug: skill.slug,
-            isRequired: true,
-            primaryResourceId: notesResource.id,
-          })
-
-          totalEstMinutes +=
-            (youtubeVideo.durationSeconds ? Math.ceil(youtubeVideo.durationSeconds / 60) : 10) + 5
-        } else {
-          // Fallback if no video
-          items.push({
-            title: `Learn: ${skill.name}`,
-            type: LearningItemType.ARTICLE,
-            estMinutes: skill.estimatedMinutes || 30,
+            title: `Quiz: ${skill.name} Understanding`,
+            type: LearningItemType.QUIZ,
+            estMinutes: 15,
             skillSlug: skill.slug,
             isRequired: true,
             primaryResourceId: null,
           })
-          totalEstMinutes += skill.estimatedMinutes || 30
         }
 
-        items.push({
-          title: `Quiz: ${skill.name} Understanding`,
-          type: LearningItemType.QUIZ,
-          estMinutes: 15,
-          skillSlug: skill.slug,
-          isRequired: true,
-          primaryResourceId: null,
-        })
-        totalEstMinutes += 15
-      }
+        if (items.length === 0) {
+          items.push({
+            title: `Overview of ${skill.name}`,
+            type: LearningItemType.ARTICLE,
+            estMinutes: 20,
+            skillSlug: null,
+            isRequired: false,
+            primaryResourceId: null,
+          })
+        }
 
-      if (items.length === 0) {
-        items.push({
-          title: `Overview of ${skill.name}`,
-          type: LearningItemType.ARTICLE,
-          estMinutes: 20,
-          skillSlug: null,
-          isRequired: false,
-          primaryResourceId: null,
-        })
-        totalEstMinutes += 20
-      }
+        return {
+          title: skill.name,
+          description: skill.description,
+          orderIndex: idx + 1,
+          items,
+        }
+      }),
+    )
 
-      modulesData.push({
-        title: skill.name,
-        description: skill.description,
-        orderIndex: idx + 1,
-        items,
-      })
+    let totalEstMinutes = 0
+    for (const m of modulesData) {
+      for (const it of m.items) {
+        totalEstMinutes += it.estMinutes
+      }
     }
-
     const totalHours = Number((totalEstMinutes / 60).toFixed(1))
 
     const roadmap = await this.prisma.roadmap.create({

@@ -115,34 +115,37 @@ export class ResourceSkillMatcherService {
 
       const mapped: MappedResourceItem[] = []
       for (const yt of ytResults) {
-        // Find or create resource in DB
-        let resource = await this.prisma.resource.findUnique({
+        // Upsert resource in DB to avoid race conditions with parallel execution
+        const resource = await this.prisma.resource.upsert({
           where: {
             type_externalId: {
               type: 'YOUTUBE',
               externalId: yt.id,
             },
           },
+          update: {
+            title: yt.title,
+            thumbnailUrl: yt.thumbnailUrl,
+            channelName: yt.channelName,
+            durationSeconds: yt.durationSeconds,
+            viewCount: BigInt(yt.viewCount),
+            likeCount: BigInt(yt.likeCount),
+          },
+          create: {
+            type: 'YOUTUBE',
+            externalId: yt.id,
+            url: yt.url,
+            title: yt.title,
+            description: yt.description,
+            thumbnailUrl: yt.thumbnailUrl,
+            channelName: yt.channelName,
+            durationSeconds: yt.durationSeconds,
+            viewCount: BigInt(yt.viewCount),
+            likeCount: BigInt(yt.likeCount),
+            publishedAt: yt.publishedAt ? new Date(yt.publishedAt) : null,
+            qualityScore: 0.85,
+          },
         })
-
-        if (!resource) {
-          resource = await this.prisma.resource.create({
-            data: {
-              type: 'YOUTUBE',
-              externalId: yt.id,
-              url: yt.url,
-              title: yt.title,
-              description: yt.description,
-              thumbnailUrl: yt.thumbnailUrl,
-              channelName: yt.channelName,
-              durationSeconds: yt.durationSeconds,
-              viewCount: BigInt(yt.viewCount),
-              likeCount: BigInt(yt.likeCount),
-              publishedAt: yt.publishedAt ? new Date(yt.publishedAt) : null,
-              qualityScore: 0.85,
-            },
-          })
-        }
 
         // Create mapping
         await this.prisma.resourceSkillMapping.upsert({
@@ -179,9 +182,32 @@ export class ResourceSkillMatcherService {
       return mapped
     } catch (err) {
       console.warn('[ResourceSkillMatcher] Fallback mock recommendations:', err)
+      const fallbackResource = await this.prisma.resource
+        .upsert({
+          where: {
+            type_externalId: {
+              type: 'YOUTUBE',
+              externalId: `fallback-${skill.slug}`,
+            },
+          },
+          update: {},
+          create: {
+            type: 'YOUTUBE',
+            externalId: `fallback-${skill.slug}`,
+            url: 'https://www.youtube.com/watch?v=UMwQjFzTQXw',
+            title: `${skill.name} - Complete Architectural Overview`,
+            thumbnailUrl: 'https://i.ytimg.com/vi/UMwQjFzTQXw/hqdefault.jpg',
+            channelName: 'ByteByteGo',
+            durationSeconds: 640,
+            viewCount: BigInt(450000),
+            qualityScore: 0.92,
+          },
+        })
+        .catch(() => null)
+
       return [
         {
-          id: `rec-${skill.slug}`,
+          id: fallbackResource?.id || 'a0000000-0000-0000-0000-000000000001',
           title: `${skill.name} - Complete Architectural Overview`,
           url: 'https://www.youtube.com/watch?v=UMwQjFzTQXw',
           thumbnailUrl: 'https://i.ytimg.com/vi/UMwQjFzTQXw/hqdefault.jpg',

@@ -12,6 +12,7 @@ export interface GenerateGraphRequest {
   domain?: string
   userLevel?: 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED'
   maxSkills?: number
+  hoursPerWeek?: number
 }
 
 export interface GeneratedSkillItem {
@@ -53,44 +54,69 @@ export class AiSkillGeneratorService {
     user: AuthenticatedUser,
     request: GenerateGraphRequest,
   ): Promise<GenerateGraphResult> {
-    const { goal, domain = 'Technology', userLevel = 'INTERMEDIATE', maxSkills = 10 } = request
+    const {
+      goal,
+      domain = 'Technology',
+      userLevel = 'INTERMEDIATE',
+      maxSkills = 10,
+      hoursPerWeek = 10,
+    } = request
 
     if (!goal || goal.trim().length === 0) {
       throw new BadRequestException('Goal prompt cannot be empty')
     }
 
+    const levelGuidance =
+      {
+        BEGINNER:
+          'The user is a BEGINNER. Start from the ground up with foundational concepts, core syntax, elementary mental models, and gentle step-by-step primitives.',
+        INTERMEDIATE:
+          'The user is INTERMEDIATE. Skip basic syntax; focus on architecture, design patterns, state management, idiomatic practices, and real-world tools.',
+        ADVANCED:
+          'The user is ADVANCED. Skip all basics. Focus on systems internals, concurrency, performance optimization, zero-cost abstractions, production scaling, and resilience.',
+      }[userLevel] ?? `The user experience level is ${userLevel}.`
+
     const systemPrompt = `
 You are Lumora's Curriculum & Knowledge Graph Architect.
-Your task is to decompose the user's learning goal into a strict Directed Acyclic Graph (DAG) of prerequisite skills.
+Your task is to decompose the user's specific learning goal into a strict Directed Acyclic Graph (DAG) of prerequisite skills tailored precisely to their background and weekly study commitment.
+
+LEARNER PROFILE:
+- Target Goal: "${goal}"
+- Domain: "${domain}"
+- Experience Level: ${userLevel} (${levelGuidance})
+- Weekly Commitment: ${hoursPerWeek} hours/week
 
 RULES:
-1. Every skill must have a unique alphanumeric slug (e.g. "k8s-pod-networking").
-2. The relationships MUST be a strict DAG without any cycles (A cannot depend on B if B depends on A).
+1. Every skill must have a unique alphanumeric slug (e.g. "${goal
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .slice(0, 10)}-foundations").
+2. The relationships MUST form a strict DAG without any cycles (A cannot depend on B if B depends on A).
 3. Foundational skills must have 0 prerequisites (roots).
 4. Advanced skills build on foundational skills.
-5. Provide between 6 and ${String(Math.max(maxSkills, 12))} skills.
-6. For Full Stack Web Development or web engineering goals, include the canonical progression:
-   HTML -> CSS -> JavaScript -> Git & GitHub -> React -> Node.js -> Express -> Database -> Authentication -> Deployment -> Full Stack Project.
-7. Format your output strictly as a single JSON object matching this schema:
+5. Provide between 6 and ${String(Math.max(maxSkills, 8))} skills strictly relevant to "${goal}".
+6. DO NOT force or output generic web development (like HTML/CSS/React) UNLESS the user explicitly asked for HTML/CSS or React. Focus 100% on the exact topic, language, framework, or tools requested in "${goal}".
+7. Calibrate difficulty (1 to 5) and estimated minutes based on the learner's experience level (${userLevel}) and weekly hours (${hoursPerWeek} hrs/week).
+8. Format your output strictly as a single JSON object matching this schema:
 
 {
-  "summary": "Brief 1-sentence overview of this knowledge graph path",
+  "summary": "Brief 1-sentence overview of this personalized knowledge graph",
   "skills": [
     {
-      "slug": "python-core",
-      "name": "Python Fundamentals",
-      "description": "Core syntax, variables, and logic in Python",
+      "slug": "skill-slug",
+      "name": "Skill Name",
+      "description": "Specific coverage for this skill",
       "domain": "${domain}",
-      "subject": "Programming",
-      "difficulty": 1,
+      "subject": "${goal}",
+      "difficulty": 2,
       "estimatedMinutes": 45,
-      "learningObjectives": ["Understand variables", "Write functions"]
+      "learningObjectives": ["Objective 1", "Objective 2"]
     }
   ],
   "relationships": [
     {
-      "sourceSlug": "python-core",
-      "targetSlug": "ml-basics",
+      "sourceSlug": "prerequisite-slug",
+      "targetSlug": "dependent-slug",
       "type": "PREREQUISITE",
       "strength": 1.0
     }
@@ -110,7 +136,10 @@ DO NOT include markdown fences, thoughts, or text outside the JSON object.
       const response = await this.aiService.chat(user, {
         templateId: 'tutor.chat',
         templateVersion: 1,
-        variables: { systemPrompt, query: `Goal: ${goal}. Learner Level: ${userLevel}.` },
+        variables: {
+          systemPrompt,
+          query: `Generate a personalized curriculum DAG for goal: "${goal}", Level: ${userLevel}, Weekly commitment: ${hoursPerWeek} hours/week. Return only the JSON object.`,
+        },
         cache: false,
         bypassCache: true,
       })
@@ -123,14 +152,14 @@ DO NOT include markdown fences, thoughts, or text outside the JSON object.
       }
     } catch (err) {
       console.warn('[AiSkillGenerator] Fallback synthesis active:', err)
-      generatedJson = this.createCuratedGoalGraph(goal, domain)
+      generatedJson = this.createCuratedGoalGraph(goal, domain, userLevel, hoursPerWeek)
     }
 
     const skills = generatedJson.skills ?? []
     const rawRelationships = generatedJson.relationships ?? []
 
     if (skills.length === 0) {
-      const fallback = this.createCuratedGoalGraph(goal, domain)
+      const fallback = this.createCuratedGoalGraph(goal, domain, userLevel, hoursPerWeek)
       skills.push(...fallback.skills)
       rawRelationships.push(...fallback.relationships)
     }
@@ -178,265 +207,137 @@ DO NOT include markdown fences, thoughts, or text outside the JSON object.
   private createCuratedGoalGraph(
     goal: string,
     domain: string,
+    userLevel = 'INTERMEDIATE',
+    hoursPerWeek = 10,
   ): { summary: string; skills: GeneratedSkillItem[]; relationships: GeneratedRelationshipItem[] } {
-    if (/full\s*stack|web\s*dev|frontend|backend/i.test(goal)) {
-      return {
-        summary: `Comprehensive Full Stack Web Development curriculum from foundational HTML/CSS to deployed applications.`,
-        skills: [
-          {
-            slug: 'html',
-            name: 'HTML',
-            description:
-              'Semantic markup, HTML5 structural elements, accessible forms, and document object hierarchy.',
-            domain: 'Web Development',
-            subject: 'Frontend',
-            difficulty: 1,
-            estimatedMinutes: 60,
-            learningObjectives: [
-              'Semantic HTML tags and document structure',
-              'Forms, inputs, and validation',
-              'Web accessibility principles',
-            ],
-          },
-          {
-            slug: 'css',
-            name: 'CSS',
-            description:
-              'Modern CSS styling, Box Model, Flexbox layout, CSS Grid, responsive media queries, and animations.',
-            domain: 'Web Development',
-            subject: 'Frontend',
-            difficulty: 1,
-            estimatedMinutes: 90,
-            learningObjectives: [
-              'Box model and positioning',
-              'Flexbox and Grid layout systems',
-              'Responsive design and CSS variables',
-            ],
-          },
-          {
-            slug: 'javascript',
-            name: 'JavaScript',
-            description:
-              'Modern ECMAScript (ES6+), async programming, Promises, Fetch API, closures, and DOM manipulation.',
-            domain: 'Web Development',
-            subject: 'Frontend',
-            difficulty: 2,
-            estimatedMinutes: 120,
-            learningObjectives: [
-              'ES6+ syntax and data structures',
-              'Async/await and HTTP requests',
-              'DOM manipulation and event listeners',
-            ],
-          },
-          {
-            slug: 'git-github',
-            name: 'Git & GitHub',
-            description:
-              'Version control fundamentals, branching strategies, merge conflicts, pull requests, and collaboration.',
-            domain: 'Web Development',
-            subject: 'DevOps & Tooling',
-            difficulty: 1,
-            estimatedMinutes: 45,
-            learningObjectives: [
-              'Git commits, branches, and merging',
-              'Remote repositories on GitHub',
-              'Pull request workflows and code review',
-            ],
-          },
-          {
-            slug: 'react',
-            name: 'React',
-            description:
-              'Component architecture, JSX, hooks (useState, useEffect), state management, and modern SPA routing.',
-            domain: 'Web Development',
-            subject: 'Frontend',
-            difficulty: 2,
-            estimatedMinutes: 150,
-            learningObjectives: [
-              'Component lifecycle and JSX',
-              'State and effect hooks',
-              'Context and modular UI patterns',
-            ],
-          },
-          {
-            slug: 'nodejs',
-            name: 'Node.js',
-            description:
-              'Server-side JavaScript runtime, Node event loop, file system, streams, npm packages, and CLI scripting.',
-            domain: 'Web Development',
-            subject: 'Backend',
-            difficulty: 2,
-            estimatedMinutes: 90,
-            learningObjectives: [
-              'Event loop and non-blocking I/O',
-              'Node modules and package.json',
-              'HTTP server and filesystem operations',
-            ],
-          },
-          {
-            slug: 'express',
-            name: 'Express',
-            description:
-              'RESTful API construction, routing, middleware pipeline, request parsing, and error handling.',
-            domain: 'Web Development',
-            subject: 'Backend',
-            difficulty: 2,
-            estimatedMinutes: 90,
-            learningObjectives: [
-              'REST API route handlers',
-              'Middleware pipeline design',
-              'Input validation and error handling',
-            ],
-          },
-          {
-            slug: 'database',
-            name: 'Database',
-            description:
-              'Relational data modeling, SQL queries, PostgreSQL, indexing, migrations, and Prisma ORM.',
-            domain: 'Web Development',
-            subject: 'Backend',
-            difficulty: 2,
-            estimatedMinutes: 120,
-            learningObjectives: [
-              'Relational schema design',
-              'CRUD queries and JOINs',
-              'Prisma ORM integration',
-            ],
-          },
-          {
-            slug: 'authentication',
-            name: 'Authentication',
-            description:
-              'User security, password hashing with bcrypt, JWT tokens, session cookies, and RBAC authorization.',
-            domain: 'Web Development',
-            subject: 'Security',
-            difficulty: 3,
-            estimatedMinutes: 90,
-            learningObjectives: [
-              'Password hashing and salt',
-              'JWT generation and verification',
-              'Protected route authorization',
-            ],
-          },
-          {
-            slug: 'deployment',
-            name: 'Deployment',
-            description:
-              'Containerization with Docker, CI/CD automated deployment pipelines, environment configuration, and cloud hosting.',
-            domain: 'Web Development',
-            subject: 'DevOps',
-            difficulty: 3,
-            estimatedMinutes: 90,
-            learningObjectives: [
-              'Docker container builds',
-              'Cloud hosting deployment',
-              'CI/CD pipeline configuration',
-            ],
-          },
-          {
-            slug: 'full-stack-project',
-            name: 'Full Stack Project',
-            description:
-              'Capstone end-to-end full stack application tying React frontend, Express API, PostgreSQL database, and automated deployment.',
-            domain: 'Web Development',
-            subject: 'Full Stack',
-            difficulty: 3,
-            estimatedMinutes: 180,
-            learningObjectives: [
-              'Full stack architecture integration',
-              'End-to-end testing and validation',
-              'Production deployment and launch',
-            ],
-          },
-        ],
-        relationships: [
-          { sourceSlug: 'html', targetSlug: 'css', type: 'PREREQUISITE', strength: 1.0 },
-          { sourceSlug: 'css', targetSlug: 'javascript', type: 'PREREQUISITE', strength: 1.0 },
-          {
-            sourceSlug: 'javascript',
-            targetSlug: 'git-github',
-            type: 'PREREQUISITE',
-            strength: 1.0,
-          },
-          { sourceSlug: 'git-github', targetSlug: 'react', type: 'PREREQUISITE', strength: 1.0 },
-          { sourceSlug: 'react', targetSlug: 'nodejs', type: 'PREREQUISITE', strength: 1.0 },
-          { sourceSlug: 'nodejs', targetSlug: 'express', type: 'PREREQUISITE', strength: 1.0 },
-          { sourceSlug: 'express', targetSlug: 'database', type: 'PREREQUISITE', strength: 1.0 },
-          {
-            sourceSlug: 'database',
-            targetSlug: 'authentication',
-            type: 'PREREQUISITE',
-            strength: 1.0,
-          },
-          {
-            sourceSlug: 'authentication',
-            targetSlug: 'deployment',
-            type: 'PREREQUISITE',
-            strength: 1.0,
-          },
-          {
-            sourceSlug: 'deployment',
-            targetSlug: 'full-stack-project',
-            type: 'PREREQUISITE',
-            strength: 1.0,
-          },
-        ],
-      }
-    }
+    const slugPrefix =
+      goal
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 15) || 'skill'
 
-    const slugPrefix = goal
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .slice(0, 15)
+    const levelDiff = userLevel === 'BEGINNER' ? 1 : userLevel === 'ADVANCED' ? 3 : 2
+    const estMultiplier = Math.max(30, Math.min(90, Math.round((hoursPerWeek / 5) * 30)))
+
+    const skills: GeneratedSkillItem[] = [
+      {
+        slug: `${slugPrefix}-foundations`,
+        name: `${goal} Core Fundamentals`,
+        description: `Essential mental models, core principles, environment setup, and grammar for ${goal}.`,
+        domain,
+        subject: goal,
+        difficulty: levelDiff,
+        estimatedMinutes: estMultiplier,
+        learningObjectives: [
+          `Understand foundational principles of ${goal}`,
+          `Configure and initialize development workflow`,
+        ],
+      },
+      {
+        slug: `${slugPrefix}-architecture`,
+        name: `${goal} Architecture & Tooling`,
+        description: `Structural conventions, standard libraries, idiomatic patterns, and project design for ${goal}.`,
+        domain,
+        subject: goal,
+        difficulty: levelDiff + 1,
+        estimatedMinutes: estMultiplier + 15,
+        learningObjectives: [
+          `Design robust structure and component boundaries`,
+          `Leverage idiomatic tooling and package ecosystems`,
+        ],
+      },
+      {
+        slug: `${slugPrefix}-mechanics`,
+        name: `${goal} Implementation Mechanics`,
+        description: `Practical implementation workflows, data handling, interfaces, and core operations in ${goal}.`,
+        domain,
+        subject: goal,
+        difficulty: levelDiff + 1,
+        estimatedMinutes: estMultiplier + 20,
+        learningObjectives: [
+          `Implement end-to-end features and business logic`,
+          `Handle input validation and edge cases`,
+        ],
+      },
+      {
+        slug: `${slugPrefix}-async-concurrency`,
+        name: `${goal} Concurrency & Error Resilience`,
+        description: `Asynchronous execution, failure handling, recovery patterns, and memory safety in ${goal}.`,
+        domain,
+        subject: goal,
+        difficulty: Math.min(5, levelDiff + 2),
+        estimatedMinutes: estMultiplier + 30,
+        learningObjectives: [
+          `Implement reliable asynchronous workflows`,
+          `Design fault-tolerant error boundaries`,
+        ],
+      },
+      {
+        slug: `${slugPrefix}-optimization`,
+        name: `${goal} Performance & Production Hardening`,
+        description: `Benchmarking, zero-cost abstractions, scaling trade-offs, security, and monitoring for ${goal}.`,
+        domain,
+        subject: goal,
+        difficulty: Math.min(5, levelDiff + 2),
+        estimatedMinutes: estMultiplier + 25,
+        learningObjectives: [
+          `Profile and eliminate latency bottlenecks`,
+          `Enforce security best practices and resilience`,
+        ],
+      },
+      {
+        slug: `${slugPrefix}-capstone`,
+        name: `${goal} Production Capstone`,
+        description: `Comprehensive real-world project integrating full lifecycle, testing, CI/CD, and deployment for ${goal}.`,
+        domain,
+        subject: goal,
+        difficulty: Math.min(5, levelDiff + 3),
+        estimatedMinutes: estMultiplier + 45,
+        learningObjectives: [
+          `Deploy a production-ready application end-to-end`,
+          `Verify correctness through integration test suites`,
+        ],
+      },
+    ]
+
+    const relationships: GeneratedRelationshipItem[] = [
+      {
+        sourceSlug: `${slugPrefix}-foundations`,
+        targetSlug: `${slugPrefix}-architecture`,
+        type: 'PREREQUISITE',
+        strength: 1.0,
+      },
+      {
+        sourceSlug: `${slugPrefix}-architecture`,
+        targetSlug: `${slugPrefix}-mechanics`,
+        type: 'PREREQUISITE',
+        strength: 1.0,
+      },
+      {
+        sourceSlug: `${slugPrefix}-mechanics`,
+        targetSlug: `${slugPrefix}-async-concurrency`,
+        type: 'PREREQUISITE',
+        strength: 1.0,
+      },
+      {
+        sourceSlug: `${slugPrefix}-async-concurrency`,
+        targetSlug: `${slugPrefix}-optimization`,
+        type: 'PREREQUISITE',
+        strength: 1.0,
+      },
+      {
+        sourceSlug: `${slugPrefix}-optimization`,
+        targetSlug: `${slugPrefix}-capstone`,
+        type: 'PREREQUISITE',
+        strength: 1.0,
+      },
+    ]
 
     return {
-      summary: `Synthesized curriculum path for mastering ${goal}.`,
-      skills: [
-        {
-          slug: `${slugPrefix}-foundations`,
-          name: `${goal} Core Foundations`,
-          description: `Primary conceptual building blocks and initial setup for ${goal}.`,
-          domain,
-          subject: goal,
-          difficulty: 1,
-          estimatedMinutes: 45,
-          learningObjectives: ['Understand core terminology', 'Setup development workspace'],
-        },
-        {
-          slug: `${slugPrefix}-intermediate`,
-          name: `${goal} Architectural Patterns`,
-          description: `Design patterns, best practices, and standard protocols in ${goal}.`,
-          domain,
-          subject: goal,
-          difficulty: 2,
-          estimatedMinutes: 60,
-          learningObjectives: ['Implement modular patterns', 'Handle errors and edge cases'],
-        },
-        {
-          slug: `${slugPrefix}-advanced`,
-          name: `${goal} Production Systems & Optimization`,
-          description: `High performance, reliability engineering, and advanced deployment strategies.`,
-          domain,
-          subject: goal,
-          difficulty: 3,
-          estimatedMinutes: 75,
-          learningObjectives: ['Scale performance', 'Deploy to production environment'],
-        },
-      ],
-      relationships: [
-        {
-          sourceSlug: `${slugPrefix}-foundations`,
-          targetSlug: `${slugPrefix}-intermediate`,
-          type: 'PREREQUISITE',
-          strength: 1.0,
-        },
-        {
-          sourceSlug: `${slugPrefix}-intermediate`,
-          targetSlug: `${slugPrefix}-advanced`,
-          type: 'PREREQUISITE',
-          strength: 1.0,
-        },
-      ],
+      summary: `Tailored ${userLevel.toLowerCase()} curriculum path for ${goal} calibrated for ${hoursPerWeek} hrs/week.`,
+      skills,
+      relationships,
     }
   }
 }

@@ -34,11 +34,15 @@ export function NewRoadmapPage() {
         matchedTemplate: { title: string; domain: string } | null
         confidence: number
         message?: string
-      }>('api/v1/goals', {
-        title,
-        hoursPerWeek: hours,
-        currentLevel: level,
-      })
+      }>(
+        'api/v1/goals',
+        {
+          title,
+          hoursPerWeek: hours,
+          currentLevel: level,
+        },
+        { timeoutMs: 120_000 },
+      )
 
       setGoalId(response.goal.id)
 
@@ -61,13 +65,13 @@ export function NewRoadmapPage() {
         'Failed to contact backend goal engine, using synthesized curriculum planner:',
         err,
       )
-      const localRoadmap = roadmapService.createCurriculumForGoal(title)
+      const localRoadmap = roadmapService.createCurriculumForGoal(title, 'Technology', hours, level)
       setGoalId(localRoadmap.id)
       setMatchResult({
         confidence: 0.99,
         templateTitle: title,
         domain: localRoadmap.domain || 'Technology',
-        message: `Generated a custom ${localRoadmap.modules.length}-step curriculum tailored to ${title}.`,
+        message: `Generated a custom ${localRoadmap.modules.length}-step curriculum tailored to ${title} (${level}, ${hours} hrs/week).`,
       })
       setStep('MATCH')
     }
@@ -77,9 +81,13 @@ export function NewRoadmapPage() {
     if (!goalId) return
     setStep('GENERATING')
     try {
-      const response = await api.post<any>('api/v1/roadmaps/generate', {
-        goalId,
-      })
+      const response = await api.post<any>(
+        'api/v1/roadmaps/generate',
+        {
+          goalId,
+        },
+        { timeoutMs: 180_000 },
+      )
       if (response && response.id) {
         if (response.modules) {
           roadmapService.saveCustomRoadmap(response)
@@ -89,14 +97,14 @@ export function NewRoadmapPage() {
         return
       }
     } catch (err) {
-      console.warn('Backend roadmap generate call note, activating prepared curriculum:', err)
+      console.warn('Backend roadmap generate note, activating prepared curriculum:', err)
     }
 
-    // Ensure client curriculum is active and persisted
-    const prepared = await roadmapService.getRoadmap(goalId)
-    roadmapService.saveCustomRoadmap(prepared)
-    roadmapService.setActiveRoadmapId(goalId)
-    void navigate(`/learn/${goalId}`)
+    // Ensure client curriculum is active and persisted with user's exact goal and parameters
+    const localRoadmap = roadmapService.createCurriculumForGoal(title, 'Technology', hours, level)
+    roadmapService.saveCustomRoadmap(localRoadmap)
+    roadmapService.setActiveRoadmapId(localRoadmap.id)
+    void navigate(`/learn/${localRoadmap.id}`)
   }
 
   return (
