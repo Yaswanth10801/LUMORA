@@ -39,6 +39,7 @@ export const envSchema = z
   .object({
     /* ── Core ── */
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().max(65535).optional(),
     API_PORT: z.coerce.number().int().positive().max(65535).default(3001),
     WEB_URL: z.url({
       protocol: HTTP_PROTOCOL,

@@ -42,7 +42,7 @@ async function bootstrap(): Promise<void> {
 
   const isProduction = env.NODE_ENV === 'production'
   const webUrl = env.WEB_URL
-  const port = env.API_PORT
+  const port = env.PORT ?? env.API_PORT
 
   /* 0. The platform globals, in one call: request correlation (first, so every
         layer after it has an id), validation, the error envelope, request
@@ -97,10 +97,10 @@ async function bootstrap(): Promise<void> {
     SwaggerModule.setup('api/docs', app, document)
   }
 
-  await app.listen(port)
+  await app.listen(port, '0.0.0.0')
 
   const logger = new Logger('Bootstrap')
-  logger.log(`API listening on http://localhost:${String(port)} (CORS origin: ${webUrl})`)
+  logger.log(`API listening on http://0.0.0.0:${String(port)} (CORS origin: ${webUrl})`)
   if (!isProduction) logger.log(`Docs at http://localhost:${String(port)}/api/docs`)
 }
 

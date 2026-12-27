@@ -34,4 +34,4 @@ COPY --from=build /app/apps/api/src/generated ./apps/api/src/generated
 
 WORKDIR /app/apps/api
 EXPOSE 3001
-CMD ["sh", "-c", "pnpm exec prisma migrate deploy && node dist/main.js"]
+CMD ["node", "dist/main.js"]
