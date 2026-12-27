@@ -19,7 +19,7 @@ import { Reflector } from '@nestjs/core'
 import { ROLES_KEY } from '../../common/decorators/roles.decorator'
 
 import type { AuthenticatedRequest } from '../../common/authenticated-request'
-import type { Role } from '../../generated/prisma/enums'
+import type { Role } from '../../generated/prisma'
 import type { CanActivate, ExecutionContext } from '@nestjs/common'
 
 @Injectable()

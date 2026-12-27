@@ -1745,7 +1745,7 @@ ${topicDetailedSections}
       where: { id: roadmapId },
       include: { goal: true },
     })
-    if (roadmap?.userId !== user.id) throw new NotFoundError('roadmap')
+    if (roadmap === null || roadmap.userId !== user.id) throw new NotFoundError('roadmap')
 
     const prereqs = parsePrerequisites(roadmap.prerequisites, true)
 

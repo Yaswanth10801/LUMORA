@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { YoutubeTranscript, type TranscriptResponse } from 'youtube-transcript'
 
-import { TranscriptStatus } from '../../../generated/prisma/enums'
+import { TranscriptStatus } from '../../../generated/prisma'
 import { PrismaService } from '../../../infra/prisma/prisma.service'
 
 export interface TranscriptSegment {

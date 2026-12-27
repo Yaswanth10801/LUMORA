@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common'
 
-import { ResourceType, TranscriptStatus } from '../../../generated/prisma/enums'
+import { ResourceType, TranscriptStatus } from '../../../generated/prisma'
 import { PrismaService } from '../../../infra/prisma/prisma.service'
 
 export interface ArticleFetchResult {

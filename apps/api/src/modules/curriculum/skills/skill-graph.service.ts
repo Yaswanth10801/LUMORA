@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable, OnModuleInit, Optional } from '@nestjs/common'
 
 import { ValidationError } from '../../../common/errors/app-error'
-import { SkillRelationshipType } from '../../../generated/prisma/enums'
+import { SkillRelationshipType } from '../../../generated/prisma'
 import { PrismaService } from '../../../infra/prisma/prisma.service'
 
 import { BACKEND_ENGINEERING_SKILLS } from './backend-skills.seed'

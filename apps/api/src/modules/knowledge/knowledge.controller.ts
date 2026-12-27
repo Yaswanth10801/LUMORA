@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common'
 
 import { Roles } from '../../common/decorators/roles.decorator'
-import { Role } from '../../generated/prisma/enums'
+import { Role } from '../../generated/prisma'
 
 import { KnowledgeService } from './knowledge.service'
 

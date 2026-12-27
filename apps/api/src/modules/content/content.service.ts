@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common'
 
 import { NotFoundError, ValidationError } from '../../common/errors/app-error'
-import { ResourceType } from '../../generated/prisma/enums'
+import { ResourceType } from '../../generated/prisma'
 const LearningItemType = {
   VIDEO: 'VIDEO',
   ARTICLE: 'ARTICLE',

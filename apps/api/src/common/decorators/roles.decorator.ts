@@ -10,7 +10,7 @@
 
 import { SetMetadata, type CustomDecorator } from '@nestjs/common'
 
-import type { Role } from '../../generated/prisma/enums'
+import type { Role } from '../../generated/prisma'
 
 export const ROLES_KEY = 'lumora:roles'
 

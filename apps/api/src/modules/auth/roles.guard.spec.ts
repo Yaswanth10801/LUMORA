@@ -15,7 +15,7 @@ import { Roles } from '../../common/decorators/roles.decorator'
 import { RolesGuard } from './roles.guard'
 
 import type { AuthenticatedRequest, AuthenticatedUser } from '../../common/authenticated-request'
-import type { Role } from '../../generated/prisma/enums'
+import type { Role } from '../../generated/prisma'
 import type { ExecutionContext } from '@nestjs/common'
 
 class TestController {

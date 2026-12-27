@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { YoutubeTranscript } from 'youtube-transcript'
 
-import { TranscriptStatus } from '../../../generated/prisma/enums'
+import { TranscriptStatus } from '../../../generated/prisma'
 import { type PrismaService } from '../../../infra/prisma/prisma.service'
 
 import { TranscriptService } from './transcript.service'

@@ -24,7 +24,7 @@
 import { DENSITIES, ROLES, THEME_PREFERENCES } from '@lumora/types'
 import { describe, expect, it } from 'vitest'
 
-import { AuditAction, Density, Role, Theme } from '../../generated/prisma/enums'
+import { AuditAction, Density, Role, Theme } from '../../generated/prisma'
 
 describe('the generated enums match the shared wire types', () => {
   it('Role is the same set of values as the wire Role', () => {

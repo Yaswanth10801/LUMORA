@@ -15,7 +15,7 @@
  * request is the smaller cost.
  */
 
-import type { UserModel } from '../generated/prisma/models'
+import type { User } from '../generated/prisma'
 import type { Request } from 'express'
 
 /**
@@ -25,7 +25,7 @@ import type { Request } from 'express'
  * `bio`, and it must never be returned from a controller as-is. `AuthService`
  * maps it to the public shape that `@lumora/types` describes.
  */
-export type AuthenticatedUser = UserModel
+export type AuthenticatedUser = User
 
 /** An Express request that has passed `SupabaseAuthGuard`. */
 export interface AuthenticatedRequest extends Request {

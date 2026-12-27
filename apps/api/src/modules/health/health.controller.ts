@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger'
 
 import { Public } from '../../common/decorators/public.decorator'
 import { Roles } from '../../common/decorators/roles.decorator'
-import { Role } from '../../generated/prisma/enums'
+import { Role } from '../../generated/prisma'
 
 import {
   type DeepReport,

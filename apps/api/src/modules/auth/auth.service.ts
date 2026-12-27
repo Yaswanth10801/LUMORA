@@ -26,7 +26,7 @@ import type {
 } from './auth.contract'
 import type { SupabaseIdentity } from './supabase-token.service'
 import type { AuthenticatedUser } from '../../common/authenticated-request'
-import type { UserSettingsModel } from '../../generated/prisma/models'
+import type { UserSettings } from '../../generated/prisma'
 import type { AuditActor } from '../audit/audit.service'
 
 /**
@@ -270,7 +270,7 @@ export class AuthService {
    * Settings are created with the user, so a missing row means someone deleted
    * it by hand. Creating one silently would hide that; a 404 names it.
    */
-  private async settingsFor(user: AuthenticatedUser): Promise<UserSettingsModel> {
+  private async settingsFor(user: AuthenticatedUser): Promise<UserSettings> {
     const settings = await this.prisma.userSettings.findUnique({ where: { userId: user.id } })
 
     if (settings === null) {
@@ -301,7 +301,7 @@ function toPublicUser(user: AuthenticatedUser): PublicUser {
   }
 }
 
-function toPublicSettings(settings: UserSettingsModel): PublicUserSettings {
+function toPublicSettings(settings: UserSettings): PublicUserSettings {
   return {
     theme: settings.theme,
     density: settings.density,

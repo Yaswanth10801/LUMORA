@@ -4,7 +4,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger'
 import { CurrentUser } from '../../common/decorators/current-user.decorator'
 import { Roles } from '../../common/decorators/roles.decorator'
 import { RateLimit } from '../../common/guards/rate-limit.decorator'
-import { Role } from '../../generated/prisma/enums'
+import { Role } from '../../generated/prisma'
 
 import { AiChatDto } from './ai.contract'
 import { AiService, type AdminTestTaskResult } from './ai.service'

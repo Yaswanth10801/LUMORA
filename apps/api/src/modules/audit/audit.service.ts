@@ -21,7 +21,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service'
 
 import type { AuthenticatedRequest } from '../../common/authenticated-request'
 import type { Prisma } from '../../generated/prisma/client'
-import type { AuditAction } from '../../generated/prisma/enums'
+import type { AuditAction } from '../../generated/prisma'
 
 /** `user_agent` strings are unbounded; a malicious one is megabytes. */
 const MAX_USER_AGENT_CHARS = 512
