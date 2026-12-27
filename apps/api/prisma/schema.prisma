@@ -120,6 +120,14 @@ enum AuditAction {
   ROLE_CHANGE
   ADMIN_ACTION
   DATA_EXPORT
+  USER_LOGIN
+  USER_LOGOUT
+  USER_SIGNUP
+  USER_UPDATE
+  USER_DELETE
+  SYSTEM_CONFIG_UPDATE
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_RESET_COMPLETED
 }
 
 model FeatureFlag {
@@ -340,6 +348,11 @@ model Goal {
   templateVersion Int?
   matchConfidence Float?
   generatedGraph  Json?
+  targetOutcome   String?
+  durationWeeks   Int?      @default(12)
+  motivation      String?
+  knowledgeMode   String?   @default("ASSESSMENT")
+  diagnosticData  Json?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -363,6 +376,8 @@ model Roadmap {
   estimatedHours  Float     @default(0)
   difficultyLevel String    @default("INTERMEDIATE")
   prerequisites   Json      @default("[]")
+  durationWeeks   Int?      @default(12)
+  skippedTopics   Json?     @default("[]")
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -376,16 +391,21 @@ model Roadmap {
 }
 
 model RoadmapModule {
-  id          String   @id @default(uuid()) @db.Uuid
-  roadmapId   String   @db.Uuid
-  orderIndex  Int
-  title       String
-  description String
-  skillSlug   String   @default("")
-  isUnlocked  Boolean  @default(false)
-  isCompleted Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String   @id @default(uuid()) @db.Uuid
+  roadmapId      String   @db.Uuid
+  orderIndex     Int
+  title          String
+  description    String
+  skillSlug      String   @default("")
+  isUnlocked     Boolean  @default(false)
+  isCompleted    Boolean  @default(false)
+  reason         String?
+  estimatedHours Float?   @default(0)
+  weekStart      Int?     @default(1)
+  weekEnd        Int?     @default(1)
+  priority       String?  @default("MEDIUM")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   roadmap Roadmap        @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
   items   LearningItem[]
@@ -407,6 +427,8 @@ model LearningItem {
   primaryResourceId      String?  @db.Uuid
   resourceId             String?  @db.Uuid
   alternativeResourceIds Json     @default("[]")
+  completionCriteria     String?
+  reason                 String?
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
 

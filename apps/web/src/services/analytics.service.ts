@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase'
+import { API_BASE, getAuthHeaders } from '../lib/apiBase'
 
 export interface TodayStats {
   todayMinutes: number
@@ -19,9 +19,26 @@ export interface ProgressStats {
   totalHoursInvested: number
   totalLessonsCompleted: number
   totalQuizzesAttempted: number
+  totalXpEarned?: number
   projectedFinishDate: string | null
   estimatedWeeksRemaining: number | null
   projectionBasis: string
+  completedCoursesCount?: number
+  inProgressCoursesCount?: number
+  totalCoursesCount?: number
+}
+
+export interface CourseProgressItem {
+  id: string
+  title: string
+  domain: string
+  status: 'COMPLETED' | 'IN_PROGRESS'
+  progressPercent: number
+  completedItems: number
+  totalItems: number
+  modulesCount: number
+  totalHours: number
+  updatedAt: string
 }
 
 export interface VelocityStats {
@@ -77,6 +94,7 @@ export interface WeeklyReportData {
 export interface DashboardData {
   today: TodayStats
   progress: ProgressStats
+  courses?: CourseProgressItem[]
   velocity: VelocityStats
   weakTopics: WeakTopicItem[]
   dropOffRisk: DropOffRisk
@@ -89,6 +107,10 @@ export interface HeatmapDay {
   minutes: number
   count: number
   intensity: 0 | 1 | 2 | 3 | 4
+  lessonsCompleted?: number
+  quizzesAttempted?: number
+  flashcardsReviewed?: number
+  xpEarned?: number
 }
 
 export interface SkillMasteryItem {
@@ -114,58 +136,73 @@ export interface RetentionPoint {
   retention: number
 }
 
-const API_BASE = '/api/v1'
-
-async function getHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (supabase) {
-    const { data } = await supabase.auth.getSession()
-    if (data.session?.access_token) {
-      headers.Authorization = `Bearer ${data.session.access_token}`
+async function getHeaders(overrideActiveId?: string): Promise<Record<string, string>> {
+  const extra: Record<string, string> = {}
+  try {
+    const activeId = overrideActiveId ?? localStorage.getItem('lumora_active_roadmap_id')
+    if (activeId) {
+      extra['x-active-roadmap-id'] = activeId
     }
+  } catch {
+    // ignore storage access errors
   }
-  return headers
+  return getAuthHeaders(extra)
 }
 
 export const analyticsService = {
-  async getDashboard(): Promise<DashboardData> {
-    const headers = await getHeaders()
-    const res = await fetch(`${API_BASE}/analytics/dashboard`, { headers })
+  async getDashboard(activeRoadmapId?: string): Promise<DashboardData> {
+    const headers = await getHeaders(activeRoadmapId)
+    const url = activeRoadmapId
+      ? `${API_BASE}/analytics/dashboard?roadmapId=${encodeURIComponent(activeRoadmapId)}`
+      : `${API_BASE}/analytics/dashboard`
+    const res = await fetch(url, { headers, cache: 'no-store' })
     if (!res.ok) throw new Error('Failed to fetch dashboard analytics')
     return (await res.json()) as DashboardData
   },
 
   async getHeatmap(days = 365): Promise<HeatmapDay[]> {
     const headers = await getHeaders()
-    const res = await fetch(`${API_BASE}/analytics/heatmap?days=${days}`, { headers })
+    const res = await fetch(`${API_BASE}/analytics/heatmap?days=${String(days)}`, {
+      headers,
+      cache: 'no-store',
+    })
     if (!res.ok) throw new Error('Failed to fetch study heatmap')
     return (await res.json()) as HeatmapDay[]
   },
 
   async getMasteries(): Promise<SkillMasteryItem[]> {
     const headers = await getHeaders()
-    const res = await fetch(`${API_BASE}/analytics/mastery`, { headers })
+    const res = await fetch(`${API_BASE}/analytics/mastery`, { headers, cache: 'no-store' })
     if (!res.ok) throw new Error('Failed to fetch skill masteries')
     return (await res.json()) as SkillMasteryItem[]
   },
 
   async getWeakTopics(limit = 5): Promise<WeakTopicItem[]> {
     const headers = await getHeaders()
-    const res = await fetch(`${API_BASE}/analytics/weak-topics?limit=${limit}`, { headers })
+    const res = await fetch(`${API_BASE}/analytics/weak-topics?limit=${String(limit)}`, {
+      headers,
+      cache: 'no-store',
+    })
     if (!res.ok) throw new Error('Failed to fetch weak topics')
     return (await res.json()) as WeakTopicItem[]
   },
 
   async getRetentionCurve(): Promise<RetentionPoint[]> {
     const headers = await getHeaders()
-    const res = await fetch(`${API_BASE}/analytics/retention-curve`, { headers })
+    const res = await fetch(`${API_BASE}/analytics/retention-curve`, {
+      headers,
+      cache: 'no-store',
+    })
     if (!res.ok) throw new Error('Failed to fetch retention curve')
     return (await res.json()) as RetentionPoint[]
   },
 
   async getWeeklyReport(): Promise<WeeklyReportData> {
     const headers = await getHeaders()
-    const res = await fetch(`${API_BASE}/analytics/weekly-report`, { headers })
+    const res = await fetch(`${API_BASE}/analytics/weekly-report`, {
+      headers,
+      cache: 'no-store',
+    })
     if (!res.ok) throw new Error('Failed to fetch weekly report')
     return (await res.json()) as WeeklyReportData
   },
@@ -191,7 +228,7 @@ export const analyticsService = {
     quizScore?: number | undefined
     flashcardScore?: number | undefined
     trigger?: string | undefined
-  }): Promise<any> {
+  }): Promise<unknown> {
     const headers = await getHeaders()
     const res = await fetch(`${API_BASE}/analytics/mastery/evidence`, {
       method: 'POST',
@@ -199,6 +236,6 @@ export const analyticsService = {
       body: JSON.stringify(payload),
     })
     if (!res.ok) throw new Error('Failed to record mastery evidence')
-    return await res.json()
+    return (await res.json()) as unknown
   },
 }

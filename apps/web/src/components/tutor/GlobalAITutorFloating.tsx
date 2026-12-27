@@ -6,6 +6,7 @@ import {
   type TutorMessageItem,
   type TutorMode,
 } from '../../services/tutor.service'
+
 import { AITutorAvatar } from './AITutorAvatar'
 
 const SUGGESTED_PROMPTS = [
@@ -167,7 +168,7 @@ export function GlobalAITutorFloating() {
               backgroundColor: 'rgb(var(--bg-surface))',
               borderColor: 'rgb(var(--border-brand))',
               boxShadow:
-                '0 10px 25px -4px rgb(var(--glass-shadow) / 0.3), 0 4px 12px rgb(var(--color-brand-primary-base) / 0.2)',
+                '0 10px 25px -4px rgb(var(--glass-shadow) / 0.3), 0 4px 12px rgb(var(--bg-brand-primary) / 0.2)',
             }}
           >
             {/* Ambient Pulse Aura */}
@@ -175,7 +176,7 @@ export function GlobalAITutorFloating() {
               className="absolute -inset-1 rounded-full opacity-50 group-hover:opacity-100 transition-opacity duration-500 animate-pulse pointer-events-none"
               style={{
                 background:
-                  'radial-gradient(circle, rgb(var(--color-brand-primary-base) / 0.35) 0%, transparent 70%)',
+                  'radial-gradient(circle, rgb(var(--bg-brand-primary) / 0.35) 0%, transparent 70%)',
               }}
             />
 

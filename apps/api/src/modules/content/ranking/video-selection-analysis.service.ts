@@ -204,7 +204,7 @@ export class VideoSelectionAnalysisService {
 
     // Transcript analysis for depth vs passing mention (max 35)
     if (transcript.length > 0) {
-      const occurrences = (transcript.match(new RegExp(this.escapeRegExp(concept), 'gi')) || [])
+      const occurrences = (transcript.match(new RegExp(this.escapeRegExp(concept), 'gi')) ?? [])
         .length
       if (occurrences >= 4) {
         score += 35 // Core focus across tutorial
@@ -622,7 +622,7 @@ export class VideoSelectionAnalysisService {
     const totalCount = coveredTopics.length + missingTopics.length
     if (totalCount > 0) {
       parts.push(
-        `covers ${coveredTopics.length} of ${totalCount} requested concepts (${coveredTopics.slice(0, 3).join(', ')})`,
+        `covers ${String(coveredTopics.length)} of ${String(totalCount)} requested concepts (${coveredTopics.slice(0, 3).join(', ')})`,
       )
     }
 

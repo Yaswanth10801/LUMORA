@@ -165,7 +165,9 @@ export class DagValidatorService {
         const path = [v, u]
         let curr = u
         while (parent.has(curr) && parent.get(curr) !== v) {
-          curr = parent.get(curr)!
+          const next = parent.get(curr)
+          if (!next) break
+          curr = next
           path.push(curr)
         }
         path.push(v)

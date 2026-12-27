@@ -6,6 +6,7 @@ import { MockLlmProvider } from '../testing/mock-llm.provider'
 import { AnthropicProvider } from './anthropic.provider'
 import { GeminiProvider } from './gemini.provider'
 import { OpenAiProvider } from './openai.provider'
+import { OpenRouterProvider } from './openrouter.provider'
 
 import type { LlmProvider, LlmProviderName } from './llm-provider'
 
@@ -16,6 +17,7 @@ export class LlmProviderRegistry {
     ['openai', new OpenAiProvider()],
     ['anthropic', new AnthropicProvider()],
     ['gemini', new GeminiProvider()],
+    ['openrouter', new OpenRouterProvider()],
   ])
 
   get(name: LlmProviderName = getEnv().AI_PROVIDER): LlmProvider {

@@ -1,22 +1,30 @@
 import {
-  GraphEdgeItem,
-  PersonalizedGraphPayload,
-  PersonalizedSkillNode,
-  SkillMasteryStatus,
+  type GraphEdgeItem,
+  type PersonalizedGraphPayload,
+  type PersonalizedSkillNode,
+  type SkillMasteryStatus,
 } from '../../../services/skill-graph.service'
+
 import {
-  LearningObjective,
-  ModuleStatus,
-  PracticeTask,
-  RoadmapModule,
-  RoadmapResource,
-  RoadmapTrack,
+  type LearningObjective,
+  type ModuleStatus,
+  type PracticeTask,
+  type RoadmapModule,
+  type RoadmapResource,
+  type RoadmapTrack,
+  type SkippedTopicItem,
+  parseModuleTitleAndPhase,
 } from './types'
+
+export interface ApiRoadmapPrerequisites {
+  isFallback?: boolean | undefined
+  [key: string]: unknown
+}
 
 export interface ApiRoadmapItem {
   id?: string
   title: string
-  type?: 'VIDEO' | 'ARTICLE' | 'EXERCISE' | 'QUIZ' | string
+  type?: 'VIDEO' | 'ARTICLE' | 'EXERCISE' | 'QUIZ' | (string & {})
   estMinutes?: number
   duration?: string
   skillSlug?: string
@@ -37,26 +45,36 @@ export interface ApiRoadmapItem {
 }
 
 export interface ApiRoadmapModule {
-  id?: string
+  id?: string | undefined
   title: string
-  description?: string
-  orderIndex?: number
-  isUnlocked?: boolean
-  isCompleted?: boolean
-  items?: ApiRoadmapItem[]
+  phase?: string | undefined
+  description?: string | undefined
+  reason?: string | undefined
+  estimatedHours?: number | undefined
+  weekStart?: number | undefined
+  weekEnd?: number | undefined
+  priority?: string | undefined
+  orderIndex?: number | undefined
+  isUnlocked?: boolean | undefined
+  isCompleted?: boolean | undefined
+  items?: ApiRoadmapItem[] | undefined
 }
 
 export interface ApiRoadmap {
   id: string
   title: string
-  domain?: string
-  description?: string
-  status?: string
-  totalHours?: number
-  completedHours?: number
+  domain?: string | undefined
+  description?: string | undefined
+  status?: string | undefined
+  totalHours?: number | undefined
+  completedHours?: number | undefined
+  durationWeeks?: number | undefined
+  skippedTopics?: SkippedTopicItem[] | string | null | undefined
+  isFallback?: boolean | undefined
+  prerequisites?: ApiRoadmapPrerequisites | string | null | undefined
   modules: ApiRoadmapModule[]
-  createdAt?: string
-  updatedAt?: string
+  createdAt?: string | undefined
+  updatedAt?: string | undefined
 }
 
 function resolveIconType(title: string): string {
@@ -89,16 +107,51 @@ function resolveIconType(title: string): string {
   return 'code'
 }
 
+export function getRoadmapFallbackFlag(
+  roadmap: Pick<ApiRoadmap, 'isFallback' | 'prerequisites'>,
+): boolean | undefined {
+  if (roadmap.isFallback !== undefined) {
+    return roadmap.isFallback
+  }
+  if (!roadmap.prerequisites) {
+    return undefined
+  }
+  let prereqs: unknown = roadmap.prerequisites
+  if (typeof prereqs === 'string') {
+    try {
+      prereqs = JSON.parse(prereqs)
+    } catch {
+      return undefined
+    }
+  }
+  if (typeof prereqs === 'object' && prereqs !== null && 'isFallback' in prereqs) {
+    const flag = (prereqs as { isFallback?: unknown }).isFallback
+    return typeof flag === 'boolean' ? flag : undefined
+  }
+  return undefined
+}
+
+export function parseSkippedTopics(skippedTopics: ApiRoadmap['skippedTopics']): SkippedTopicItem[] {
+  if (!skippedTopics) {
+    return []
+  }
+  if (typeof skippedTopics === 'string') {
+    const parsed: unknown = JSON.parse(skippedTopics)
+    return Array.isArray(parsed) ? (parsed as SkippedTopicItem[]) : []
+  }
+  return skippedTopics
+}
+
 /**
  * Transforms any API Roadmap or user-created curriculum into a visual interactive RoadmapTrack.
  * Places rectangular modules along an alternating snake/game-progression curve path.
  */
 export function convertRoadmapToTrack(apiRoadmap: ApiRoadmap): RoadmapTrack {
-  const rawModules = apiRoadmap.modules || []
+  const rawModules = apiRoadmap.modules
   const sortedModules = [...rawModules].sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0))
 
   const modules: RoadmapModule[] = sortedModules.map((mod, idx) => {
-    const modId = mod.id || `mod-${idx + 1}`
+    const modId = mod.id ?? `mod-${String(idx + 1)}`
     const iconType = resolveIconType(mod.title)
 
     // Calculate curved snake coordinates: 3 columns per row
@@ -115,14 +168,14 @@ export function convertRoadmapToTrack(apiRoadmap: ApiRoadmap): RoadmapTrack {
     // Connected learning path prerequisites and sequential flow
     const prevMod = sortedModules[idx - 1]
     const nextMod = sortedModules[idx + 1]
-    const prevModId = prevMod ? prevMod.id || `mod-${idx}` : null
-    const nextModId = nextMod ? nextMod.id || `mod-${idx + 2}` : null
+    const prevModId = prevMod ? (prevMod.id ?? `mod-${String(idx)}`) : null
+    const nextModId = nextMod ? (nextMod.id ?? `mod-${String(idx + 2)}`) : null
 
     const prerequisites = prevModId ? [prevModId] : []
     const nextModules = nextModId ? [nextModId] : []
 
     // Progress calculation
-    const items = mod.items || []
+    const items = mod.items ?? []
     const completedItems = items.filter((it) => it.isCompleted).length
     const progress =
       items.length > 0
@@ -135,11 +188,11 @@ export function convertRoadmapToTrack(apiRoadmap: ApiRoadmap): RoadmapTrack {
     let status: ModuleStatus = 'LOCKED'
     if (mod.isCompleted || progress === 100) {
       status = 'COMPLETED'
-    } else if (mod.isUnlocked || idx === 0 || (prevMod && prevMod.isCompleted)) {
+    } else if (mod.isUnlocked || idx === 0 || prevMod?.isCompleted) {
       const firstIncompleteIdx = sortedModules.findIndex(
         (m) =>
           !m.isCompleted &&
-          (m.items || []).filter((it) => it.isCompleted).length < (m.items || []).length,
+          (m.items ?? []).filter((it) => it.isCompleted).length < (m.items ?? []).length,
       )
       status =
         idx === (firstIncompleteIdx === -1 ? 0 : firstIncompleteIdx) ? 'CURRENT' : 'AVAILABLE'
@@ -148,7 +201,7 @@ export function convertRoadmapToTrack(apiRoadmap: ApiRoadmap): RoadmapTrack {
     const objectives: LearningObjective[] =
       items.length > 0
         ? items.map((it, itIdx) => ({
-            id: `${modId}-obj-${itIdx + 1}`,
+            id: `${modId}-obj-${String(itIdx + 1)}`,
             text: it.title,
             completed: !!it.isCompleted,
           }))
@@ -168,12 +221,12 @@ export function convertRoadmapToTrack(apiRoadmap: ApiRoadmap): RoadmapTrack {
     const resources: RoadmapResource[] = items
       .filter((it) => it.type === 'VIDEO' || it.type === 'ARTICLE')
       .map((it, itIdx) => ({
-        id: it.primaryResource?.id || it.id || `${modId}-res-${itIdx + 1}`,
-        title: it.primaryResource?.title || it.title,
-        type: (it.type === 'VIDEO' ? 'video' : 'article') as 'video' | 'article',
+        id: it.primaryResource?.id ?? it.id ?? `${modId}-res-${String(itIdx + 1)}`,
+        title: it.primaryResource?.title ?? it.title,
+        type: it.type === 'VIDEO' ? 'video' : 'article',
         duration: it.primaryResource?.durationSeconds
-          ? `${Math.ceil(it.primaryResource.durationSeconds / 60)} min`
-          : `${it.estMinutes || 15} min`,
+          ? `${String(Math.ceil(it.primaryResource.durationSeconds / 60))} min`
+          : `${String(it.estMinutes ?? 15)} min`,
         matchScore: 95,
         url: it.primaryResource?.url,
         thumbnailUrl: it.primaryResource?.thumbnailUrl,
@@ -192,7 +245,7 @@ export function convertRoadmapToTrack(apiRoadmap: ApiRoadmap): RoadmapTrack {
     const practiceTasks: PracticeTask[] = items
       .filter((it) => it.type === 'EXERCISE' || it.type === 'QUIZ')
       .map((it, itIdx) => ({
-        id: it.id || `${modId}-task-${itIdx + 1}`,
+        id: it.id ?? `${modId}-task-${String(itIdx + 1)}`,
         title: it.title,
         difficulty: 'Medium',
         points: 80,
@@ -209,15 +262,20 @@ export function convertRoadmapToTrack(apiRoadmap: ApiRoadmap): RoadmapTrack {
       })
     }
 
-    const totalMinutes = items.reduce((acc, it) => acc + (it.estMinutes || 20), 0)
-    const estimatedTime = `${Math.max(1, Math.round((totalMinutes / 60) * 10) / 10)} hrs`
+    const totalMinutes = items.reduce((acc, it) => acc + (it.estMinutes ?? 20), 0)
+    const estimatedTime = `${String(Math.max(1, Math.round((totalMinutes / 60) * 10) / 10))} hrs`
+
+    const { phaseName } = parseModuleTitleAndPhase(mod.title)
+    const fallbackPhase = mod.weekStart
+      ? `Phase ${String(Math.max(1, Math.ceil(mod.weekStart / 3)))}`
+      : `Phase ${String(Math.max(1, Math.floor(idx / 3) + 1))}`
 
     return {
       id: modId,
       number: idx + 1,
       title: mod.title,
       shortDescription:
-        mod.description ||
+        mod.description ??
         `Core concepts, architecture, and practical implementation for ${mod.title}.`,
       iconType,
       status,
@@ -225,22 +283,34 @@ export function convertRoadmapToTrack(apiRoadmap: ApiRoadmap): RoadmapTrack {
       position: { x, y },
       prerequisites,
       nextModules,
-      estimatedTime,
+      estimatedTime: mod.estimatedHours ? `${String(mod.estimatedHours)} hrs` : estimatedTime,
       objectives,
       resources,
       practiceTasks,
-      notes: [mod.description || `Key concepts and production best practices for ${mod.title}.`],
+      notes: [mod.description ?? `Key concepts and production best practices for ${mod.title}.`],
+      reason: mod.reason,
+      weekStart: mod.weekStart,
+      weekEnd: mod.weekEnd,
+      priority: mod.priority,
+      phase: phaseName ?? fallbackPhase,
     }
   })
 
+  const parsedSkippedTopics = parseSkippedTopics(apiRoadmap.skippedTopics)
+  const isFallback = Boolean(getRoadmapFallbackFlag(apiRoadmap))
+
   return {
     id: apiRoadmap.id,
-    title: apiRoadmap.title,
-    category: apiRoadmap.domain || 'Curriculum',
+    title: apiRoadmap.title.replace(/^personalized\s*:\s*/i, '').trim(),
+    category: apiRoadmap.domain ?? 'Curriculum',
     subtitle: 'Follow the connected learning path, complete modules, and build mastery.',
     description:
-      apiRoadmap.description ||
+      apiRoadmap.description ??
       `Comprehensive customized learning roadmap for ${apiRoadmap.title}.`,
+    durationWeeks: apiRoadmap.durationWeeks,
+    totalHours: apiRoadmap.totalHours,
+    skippedTopics: parsedSkippedTopics,
+    isFallback,
     modules,
   }
 }
@@ -302,8 +372,8 @@ export function convertTrackToGraphPayload(track: RoadmapTrack): PersonalizedGra
 
   const currentMod = track.modules.find((m) => m.status === 'CURRENT')
   const nextRecommendedSkill = currentMod
-    ? nodes.find((n) => n.id === currentMod.id) || null
-    : nodes[0] || null
+    ? (nodes.find((n) => n.id === currentMod.id) ?? null)
+    : (nodes[0] ?? null)
 
   const totalProgress =
     track.modules.length > 0

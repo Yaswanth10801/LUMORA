@@ -1,10 +1,22 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
+
 import { PredictionsService } from './predictions.service'
+
+import type { DailyStatsService } from './daily-stats.service'
+import type { PrismaService } from '../../../infra/prisma/prisma.service'
 
 describe('PredictionsService', () => {
   let service: PredictionsService
-  let mockPrisma: any
-  let mockDailyStats: any
+  let mockPrisma: {
+    skillMastery: { findMany: ReturnType<typeof vi.fn> }
+    dailyStat: { findMany: ReturnType<typeof vi.fn> }
+    quizAttempt: { findMany: ReturnType<typeof vi.fn> }
+    tutorSession: { findMany: ReturnType<typeof vi.fn> }
+  }
+  let mockDailyStats: {
+    getStreakAndTotals: ReturnType<typeof vi.fn>
+    toDateString: ReturnType<typeof vi.fn>
+  }
 
   beforeEach(() => {
     mockPrisma = {
@@ -28,7 +40,10 @@ describe('PredictionsService', () => {
       }),
       toDateString: vi.fn().mockReturnValue('2026-08-30'),
     }
-    service = new PredictionsService(mockPrisma, mockDailyStats)
+    service = new PredictionsService(
+      mockPrisma as unknown as PrismaService,
+      mockDailyStats as unknown as DailyStatsService,
+    )
   })
 
   describe('getVelocity & getProjectedCompletion', () => {
@@ -73,11 +88,14 @@ describe('PredictionsService', () => {
         { createdAt: new Date('2026-08-21T20:30:00Z') }, // 8 PM
         { createdAt: new Date('2026-08-22T20:45:00Z') }, // 8 PM
       ])
+      mockPrisma.quizAttempt.findMany.mockResolvedValue([])
+      mockPrisma.dailyStat.findMany.mockResolvedValue([{ studyMinutes: 30 }, { studyMinutes: 40 }])
 
       const optimal = await service.getOptimalStudyTime('user-1')
 
       expect(optimal.peakPerformanceHour).toBeDefined()
       expect(optimal.optimalTimeWindow).toContain(':00')
+      expect(optimal.averageSessionMinutes).toBe(35)
     })
   })
 })

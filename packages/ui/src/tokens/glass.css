@@ -31,6 +31,7 @@
 
   /* Edge opacity */
   --glass-edge-alpha: 0.7;
+  --glass-edge-alpha-medium: 0.55;
   --glass-edge-alpha-soft: 0.4;
 
   /* Specular highlight strength (the 1px top rim) */
@@ -52,6 +53,7 @@
 
   /* A whisper, not a stripe */
   --glass-edge-alpha: 0.14;
+  --glass-edge-alpha-medium: 0.11;
   --glass-edge-alpha-soft: 0.08;
 
   --glass-highlight-alpha: 0.18;

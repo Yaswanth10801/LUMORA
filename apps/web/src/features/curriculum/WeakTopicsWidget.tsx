@@ -1,5 +1,6 @@
 import { AlertTriangle, RotateCw, TrendingUp, ChevronRight, Target } from 'lucide-react'
-import { PersonalizedSkillNode } from '../../services/skill-graph.service'
+
+import { type PersonalizedSkillNode } from '../../services/skill-graph.service'
 
 interface WeakTopicsWidgetProps {
   nodes: PersonalizedSkillNode[]
@@ -69,7 +70,9 @@ export function WeakTopicsWidget({ nodes, onSelectSkill, onReviewSkill }: WeakTo
           return (
             <div
               key={skill.slug}
-              onClick={() => onSelectSkill(skill)}
+              onClick={() => {
+                onSelectSkill(skill)
+              }}
               className="p-3 rounded-xl flex flex-col gap-2.5 cursor-pointer transition-all"
               style={{
                 backgroundColor: 'rgb(var(--bg-surface))',
@@ -109,7 +112,7 @@ export function WeakTopicsWidget({ nodes, onSelectSkill, onReviewSkill }: WeakTo
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{
-                    width: `${Math.max(4, masteryPct)}%`,
+                    width: `${String(Math.max(4, masteryPct))}%`,
                     backgroundColor: 'rgb(var(--text-warning))',
                   }}
                 />

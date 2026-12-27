@@ -18,7 +18,6 @@ const RoadmapDetailPage = lazy(() =>
     default: m.RoadmapDetailPage,
   })),
 )
-const ShellPage = lazy(() => import('../pages/RoutePages').then((m) => ({ default: m.ShellPage })))
 
 const LearnPage = lazy(() =>
   import('../features/curriculum/LearnPage').then((m) => ({ default: m.LearnPage })),
@@ -94,6 +93,9 @@ const NotificationSettingsPage = lazy(() =>
   })),
 )
 
+const AnalyticsPage = lazy(() =>
+  import('../pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })),
+)
 const WorkspacePage = lazy(() =>
   import('../pages/WorkspacePage').then((m) => ({ default: m.WorkspacePage })),
 )
@@ -145,7 +147,7 @@ export const router = createBrowserRouter([
       { path: '/skill-tree', element: split(<SkillGraphPage />) },
       { path: '/tutor', element: split(<TutorPanel />) },
       { path: '/workspace', element: split(<WorkspacePage />) },
-      { path: '/analytics', element: split(<ShellPage path="/analytics" />) },
+      { path: '/analytics', element: split(<AnalyticsPage />) },
 
       {
         element: split(<SettingsLayout />),

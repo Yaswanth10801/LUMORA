@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, NotFoundException } from '@nestjs/common'
 
 import { PrismaService } from '../../../infra/prisma/prisma.service'
 
@@ -29,6 +29,16 @@ export class BookmarksService {
   }
 
   async createBookmark(dto: CreateBookmarkDto) {
+    if (dto.collectionId) {
+      const collection = await this.client.collection.findFirst({
+        where: { id: dto.collectionId, userId: dto.userId },
+        select: { id: true },
+      })
+      if (!collection) {
+        throw new NotFoundException('Collection not found')
+      }
+    }
+
     return this.client.bookmark.create({
       data: {
         userId: dto.userId,
@@ -72,7 +82,10 @@ export class BookmarksService {
     return this.client.collection.findMany({
       where: { userId },
       include: {
-        bookmarks: true,
+        bookmarks: {
+          where: { userId },
+          orderBy: { createdAt: 'desc' },
+        },
       },
       orderBy: { updatedAt: 'desc' },
     })

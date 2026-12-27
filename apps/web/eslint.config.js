@@ -2,6 +2,7 @@ import config from '@lumora/config/eslint'
 import reactHooks from 'eslint-plugin-react-hooks'
 
 export default [
+  { ignores: ['scripts/**'] },
   ...config,
   {
     files: ['src/**/*.{ts,tsx}'],

@@ -1,4 +1,4 @@
-import { Handle, Position, NodeProps, Node } from '@xyflow/react'
+import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
 import {
   CheckCircle2,
   Lock,
@@ -24,7 +24,8 @@ import {
   Palette,
   FileCode,
 } from 'lucide-react'
-import { RoadmapModule } from './types'
+
+import { type RoadmapModule, parseModuleTitleAndPhase } from './types'
 
 export interface RoadmapNodeData extends Record<string, unknown> {
   module: RoadmapModule
@@ -104,6 +105,7 @@ function renderModuleIcon(iconType: RoadmapModule['iconType']) {
 
 export function RoadmapNodeCard({ data, selected }: NodeProps<RoadmapNodeType>) {
   const mod = data.module
+  const { cleanTitle, phaseName } = parseModuleTitleAndPhase(mod.title)
   const isCompleted = mod.status === 'COMPLETED'
   const isCurrent = mod.status === 'CURRENT'
   const isLocked = mod.status === 'LOCKED'
@@ -136,7 +138,7 @@ export function RoadmapNodeCard({ data, selected }: NodeProps<RoadmapNodeType>) 
       onClick={() => data.onSelect?.(mod)}
       role="button"
       tabIndex={0}
-      aria-label={`${mod.number}. ${mod.title}, ${mod.status}, ${mod.progress}% complete`}
+      aria-label={`${String(mod.number)}. ${cleanTitle}, ${phaseName ?? ''}, ${mod.status}, ${String(mod.progress)}% complete`}
     >
       {/* Target Handles for incoming connections (Left and Top) */}
       <Handle type="target" position={Position.Left} id="target-left" className="roadmap-handle" />
@@ -148,8 +150,12 @@ export function RoadmapNodeCard({ data, selected }: NodeProps<RoadmapNodeType>) 
 
         {/* Info & Progress */}
         <div className="roadmap-node-info">
-          <h3 className="roadmap-node-title">
-            {mod.number}. {mod.title}
+          <div className="roadmap-node-header-row">
+            <span className="roadmap-node-number">{mod.number}</span>
+            {phaseName && <span className="roadmap-node-phase-tag">{phaseName}</span>}
+          </div>
+          <h3 className="roadmap-node-title" title={`${String(mod.number)}. ${cleanTitle}`}>
+            {cleanTitle}
           </h3>
 
           <div className="roadmap-node-progress-row">
@@ -158,7 +164,7 @@ export function RoadmapNodeCard({ data, selected }: NodeProps<RoadmapNodeType>) 
               <div
                 className="roadmap-node-progress-fill"
                 style={{
-                  width: `${mod.progress}%`,
+                  width: `${String(mod.progress)}%`,
                   backgroundColor: progressFillColor,
                 }}
               />

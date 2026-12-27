@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 
 import { PrismaService } from '../../../infra/prisma/prisma.service'
+
 import { IntentAnalyzer } from './intent-analyzer'
 import { VideoSelectionAnalysisService } from './video-selection-analysis.service'
 import {
@@ -161,7 +162,10 @@ export class ResourceRankingService {
         DEFAULT_RANKING_WEIGHTS,
       )
 
-      const winnerCand = candidates.find((c) => c.id === response.best.videoId) ?? candidates[0]!
+      const winnerCand = candidates.find((c) => c.id === response.best.videoId) ?? candidates[0]
+      if (!winnerCand) {
+        throw new Error('No candidate resources provided to rank.')
+      }
 
       await this.prisma.resource.updateMany({
         where: { id: winnerCand.id },
@@ -225,7 +229,7 @@ export class ResourceRankingService {
     for (const item of result.ranked) {
       try {
         await this.prisma.resource.updateMany({
-          where: { id: item.videoId },
+          where: { externalId: item.videoId },
           data: {
             rankScore: item.overallScore / 100,
             rankReason: item.reason,

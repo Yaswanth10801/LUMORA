@@ -54,21 +54,42 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+}
+
+.dash-hero__ring-circle-wrapper {
   position: relative;
+  width: 104px;
+  height: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dash-hero__ring-value-container {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
 }
 
 .dash-hero__ring-value {
-  position: absolute;
-  top: 34px;
-  font-weight: 600;
-  font-size: 1.25rem;
+  font-weight: 700;
+  font-size: 1.375rem;
+  line-height: 1;
+  color: rgb(var(--text-primary));
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  text-align: center;
 }
 
 .dash-hero__ring-caption {
   color: rgb(var(--text-tertiary));
   font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
 }
 
 /* ── Section headings ───────────────────────────────────────────── */

@@ -52,6 +52,13 @@ export interface ProgressRingProps extends Omit<SVGProps<SVGSVGElement>, 'ref'> 
   size?: number
   strokeWidth?: number
   label?: string
+  gradient?:
+    | {
+        id?: string
+        from?: string
+        to?: string
+      }
+    | boolean
 }
 
 export function ProgressRing({
@@ -59,6 +66,7 @@ export function ProgressRing({
   size = 48,
   strokeWidth = 4,
   label = 'Progress',
+  gradient,
   className,
   ...rest
 }: ProgressRingProps) {
@@ -67,6 +75,16 @@ export function ProgressRing({
   const circumference = 2 * Math.PI * radius
   const offset = circumference * (1 - v / 100)
   const classes = ['progress-ring', className ?? ''].filter(Boolean).join(' ')
+
+  const gradConfig =
+    typeof gradient === 'object'
+      ? gradient
+      : gradient
+        ? { from: 'rgb(var(--info-400))', to: 'rgb(var(--brand-500))' }
+        : null
+  const gradId = gradConfig?.id ?? `progress-ring-grad-${String(size)}`
+  const gradFrom = gradConfig?.from ?? 'rgb(var(--info-400))'
+  const gradTo = gradConfig?.to ?? 'rgb(var(--brand-500))'
 
   return (
     <svg
@@ -81,6 +99,14 @@ export function ProgressRing({
       className={classes}
       {...rest}
     >
+      {gradConfig && (
+        <defs>
+          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={gradFrom} />
+            <stop offset="100%" stopColor={gradTo} />
+          </linearGradient>
+        </defs>
+      )}
       <circle
         className="progress-ring__track"
         cx={size / 2}
@@ -95,10 +121,16 @@ export function ProgressRing({
         cy={size / 2}
         r={radius}
         fill="none"
+        stroke={gradConfig ? `url(#${gradId})` : undefined}
         strokeWidth={strokeWidth}
-        strokeLinecap="round"
+        strokeLinecap={v > 0 ? 'round' : undefined}
         strokeDasharray={circumference}
         strokeDashoffset={offset}
+        style={{
+          stroke: gradConfig ? `url(#${gradId})` : undefined,
+          opacity: v > 0 ? 1 : 0,
+          transition: 'stroke-dashoffset 400ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease',
+        }}
       />
     </svg>
   )

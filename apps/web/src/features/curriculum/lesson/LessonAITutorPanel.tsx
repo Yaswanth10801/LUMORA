@@ -1,7 +1,9 @@
 import { Play, Send, User } from 'lucide-react'
-import type { RefObject } from 'react'
+
 import { AITutorAvatar } from '../../../components/tutor/AITutorAvatar'
+
 import type { TutorMessageItem, TutorMode } from '../../../services/tutor.service'
+import type { RefObject } from 'react'
 
 export interface LessonAITutorPanelProps {
   tutorMode: TutorMode
@@ -43,7 +45,8 @@ export function LessonAITutorPanel({
     },
     {
       label: '⚡ Real-world example',
-      query: 'Give me a concrete real-world engineering scenario where this topic makes a difference',
+      query:
+        'Give me a concrete real-world engineering scenario where this topic makes a difference',
     },
     {
       label: '🔬 Deep dive',
@@ -55,7 +58,14 @@ export function LessonAITutorPanel({
     <div className="lesson-tutor-card">
       {/* Header Bar */}
       <div className="lesson-tutor-header">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <AITutorAvatar size="sm" showStatus isOnline />
             <div>
@@ -78,6 +88,7 @@ export function LessonAITutorPanel({
 
           {/* Mode Selector */}
           <select
+            aria-label="Tutor explanation mode"
             value={tutorMode}
             onChange={(e) => {
               setTutorMode(e.target.value as TutorMode)
@@ -91,7 +102,6 @@ export function LessonAITutorPanel({
               backgroundColor: 'rgb(var(--bg-surface))',
               color: 'rgb(var(--text-brand))',
               cursor: 'pointer',
-              outline: 'none',
             }}
           >
             <option value="EXPLAIN">💡 Explain</option>
@@ -115,7 +125,14 @@ export function LessonAITutorPanel({
             fontSize: '0.75rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '6px',
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflow: 'hidden' }}>
               <span style={{ color: 'rgb(var(--text-tertiary))' }}>Target:</span>
               <span
@@ -162,7 +179,13 @@ export function LessonAITutorPanel({
       </div>
 
       {/* Message Stream */}
-      <div className="lesson-tutor-feed">
+      <div
+        className="lesson-tutor-feed"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        aria-busy={tutorLoading}
+      >
         {tutorMessages.map((msg) => {
           const isUser = msg.sender === 'USER'
           return (
@@ -185,9 +208,7 @@ export function LessonAITutorPanel({
                   justifyContent: 'center',
                   flexShrink: 0,
                   border: '1px solid rgb(var(--border-subtle))',
-                  backgroundColor: isUser
-                    ? 'rgb(var(--bg-sunken))'
-                    : 'rgb(var(--bg-brand-subtle))',
+                  backgroundColor: isUser ? 'rgb(var(--bg-sunken))' : 'rgb(var(--bg-brand-subtle))',
                   color: isUser ? 'rgb(var(--text-primary))' : 'rgb(var(--text-brand))',
                 }}
               >
@@ -225,6 +246,7 @@ export function LessonAITutorPanel({
                       <button
                         key={cite.chunkId}
                         type="button"
+                        aria-label={`Jump to citation: ${cite.quote.slice(0, 45)}`}
                         onClick={() => {
                           onSeekToTimestamp(80)
                         }}
@@ -243,10 +265,19 @@ export function LessonAITutorPanel({
                           gap: '6px',
                         }}
                       >
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <span
+                          style={{
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
                           📍 &ldquo;{cite.quote.slice(0, 36)}...&rdquo;
                         </span>
-                        <Play className="w-2.5 h-2.5 flex-shrink-0 fill-current" />
+                        <Play
+                          className="w-2.5 h-2.5 flex-shrink-0 fill-current"
+                          aria-hidden="true"
+                        />
                       </button>
                     ))}
                   </div>
@@ -330,6 +361,7 @@ export function LessonAITutorPanel({
           <input
             type="text"
             value={tutorInput}
+            aria-label="Ask Lumora Tutor a question"
             onChange={(e) => {
               setTutorInput(e.target.value)
             }}
@@ -338,6 +370,7 @@ export function LessonAITutorPanel({
           />
           <button
             type="submit"
+            aria-label="Send message"
             disabled={!tutorInput.trim() || tutorLoading}
             style={{
               position: 'absolute',
@@ -355,7 +388,7 @@ export function LessonAITutorPanel({
             }}
             title="Send prompt"
           >
-            <Send className="w-3.5 h-3.5" />
+            <Send className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </form>
       </div>

@@ -38,6 +38,12 @@
 }
 
 /* Sizes */
+.btn--xs {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.75rem;
+  border-radius: 6px;
+}
 .btn--sm {
   height: 36px;
   padding: 0 16px;
@@ -93,6 +99,24 @@
 }
 .btn--danger:hover:not(:disabled) {
   background: rgb(var(--bg-danger-primary-hover));
+}
+
+.btn--warning {
+  background: rgb(var(--bg-warning-subtle));
+  border-color: rgb(var(--border-warning));
+  color: rgb(var(--text-warning));
+}
+.btn--warning:hover:not(:disabled) {
+  background: rgb(var(--warning-500) / 0.22);
+}
+
+.btn--success {
+  background: rgb(var(--bg-success-subtle));
+  border-color: rgb(var(--border-success));
+  color: rgb(var(--text-success));
+}
+.btn--success:hover:not(:disabled) {
+  background: rgb(var(--success-500) / 0.22);
 }
 
 .btn--link {

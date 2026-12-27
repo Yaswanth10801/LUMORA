@@ -1,7 +1,9 @@
 import { Play } from 'lucide-react'
-import type { RefObject } from 'react'
+
 import { LumoraPlayer, type LumoraPlayerRef } from '../../../components/LumoraPlayer'
+
 import type { ChapterItem } from './types'
+import type { RefObject } from 'react'
 
 export interface LessonVideoSectionProps {
   playerRef: RefObject<LumoraPlayerRef | null>

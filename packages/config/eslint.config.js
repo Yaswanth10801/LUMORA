@@ -18,7 +18,16 @@ import globals from 'globals'
  * @type {import('eslint').Linter.Config[]}
  */
 const config = tseslint.config(
-  { ignores: ['dist/**', 'build/**', 'coverage/**', '.turbo/**', 'node_modules/**'] },
+  {
+    ignores: [
+      'dist/**',
+      'build/**',
+      'coverage/**',
+      '.turbo/**',
+      'node_modules/**',
+      '**/src/generated/**',
+    ],
+  },
 
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,

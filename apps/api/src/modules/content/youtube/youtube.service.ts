@@ -91,18 +91,21 @@ export class YouTubeService {
     searchUrl.searchParams.set('type', 'video')
     searchUrl.searchParams.set('videoEmbeddable', 'true')
     searchUrl.searchParams.set('relevanceLanguage', 'en')
-    searchUrl.searchParams.set('q', query)
+    searchUrl.searchParams.set('lr', 'lang_en')
+
+    // Ensure English search intent
+    const searchQuery = /\benglish\b/i.test(query) ? query : `${query} English`
+    searchUrl.searchParams.set('q', searchQuery)
     searchUrl.searchParams.set('maxResults', String(Math.min(maxResults, 50)))
     searchUrl.searchParams.set('key', apiKey)
 
-    if (options.estimatedMinutes) {
-      if (options.estimatedMinutes <= 4) {
-        searchUrl.searchParams.set('videoDuration', 'short')
-      } else if (options.estimatedMinutes <= 20) {
-        searchUrl.searchParams.set('videoDuration', 'medium')
-      } else {
-        searchUrl.searchParams.set('videoDuration', 'long')
-      }
+    const estMin = options.estimatedMinutes ?? 25
+    if (estMin <= 4) {
+      searchUrl.searchParams.set('videoDuration', 'short')
+    } else if (estMin < 20) {
+      searchUrl.searchParams.set('videoDuration', 'medium')
+    } else {
+      searchUrl.searchParams.set('videoDuration', 'long')
     }
 
     const searchRes = await fetch(searchUrl.toString())
@@ -164,7 +167,7 @@ export class YouTubeService {
       }[]
     }
 
-    return (videosData.items ?? []).map((item) => ({
+    const mapped = (videosData.items ?? []).map((item) => ({
       id: item.id,
       title: item.snippet?.title ?? '',
       description: item.snippet?.description ?? '',
@@ -181,6 +184,64 @@ export class YouTubeService {
       publishedAt: new Date(item.snippet?.publishedAt ?? Date.now()),
       embeddable: item.status?.embeddable ?? true,
     }))
+
+    // Helper to detect non-English titles/channels (scripts & foreign language indicators)
+    const isNonLatinChar = (ch: string): boolean => {
+      const cp = ch.codePointAt(0) ?? 0
+      return (
+        (cp >= 0x0900 && cp <= 0x097f) || // Devanagari
+        (cp >= 0x0600 && cp <= 0x06ff) || // Arabic
+        (cp >= 0x0400 && cp <= 0x04ff) || // Cyrillic
+        (cp >= 0x4e00 && cp <= 0x9fff) || // CJK Unified Ideographs
+        (cp >= 0x3040 && cp <= 0x30ff) || // Hiragana & Katakana
+        (cp >= 0x0b80 && cp <= 0x0bff) || // Tamil
+        (cp >= 0x0c00 && cp <= 0x0c7f) // Telugu
+      )
+    }
+    const isNonEnglishText = (text: string) => {
+      // Matches non-Latin scripts: Devanagari, Arabic, Cyrillic, Chinese, Japanese, Korean, Tamil, Telugu, etc.
+      if (Array.from(text).some(isNonLatinChar)) return true
+      // Non-English language indicator keywords
+      const foreignTagRegex =
+        /\b(?:hindi|urdu|tamil|telugu|bengali|marathi|gujarati|kannada|malayalam|punjabi|spanish|espanol|español|french|francais|français|russian|portuguese|portugues|português|arabic|german|deutsch|italian|italiano|turkish|turkce|türkçe|indonesian|vietnamese)\b/i
+      return foreignTagRegex.test(text)
+    }
+
+    // Helper to detect movie recaps, anime, clickbait, and non-educational entertainment
+    const isJunkOrClickbait = (title: string, description: string) => {
+      const junkRegex =
+        /\b(?:full movie|movie recap|film recap|anime recap|manhwa recap|manga recap|boy get system|umbrella corp|kdrama|k-drama|c-drama|chinese drama|official trailer|teaser trailer|official mv|music video|gameplay walkthrough|playthrough part|speedrun|reaction video|asmr sleep|meme compilation|tiktok compilation|movie explained)\b/i
+      return junkRegex.test(title) || junkRegex.test(description)
+    }
+
+    const minAllowedSec =
+      options.estimatedMinutes && options.estimatedMinutes < 20
+        ? Math.max(240, options.estimatedMinutes * 60)
+        : 1200 // Default: strictly 20+ minutes for module lectures
+
+    // Filter: strictly English, no Shorts, meets minAllowedSec, no junk/recap clickbait
+    const englishValidVideos = mapped.filter((v) => {
+      const isTooShort = v.durationSeconds > 0 && v.durationSeconds < minAllowedSec
+      const hasShortTag = /#(?:shorts?|tiktok|reels?)\b/i.test(v.title)
+      const isForeign = isNonEnglishText(v.title) || isNonEnglishText(v.channelName)
+      const isJunk = isJunkOrClickbait(v.title, v.description)
+      return !isTooShort && !hasShortTag && !isForeign && !isJunk
+    })
+
+    if (englishValidVideos.length > 0) {
+      return englishValidVideos
+    }
+
+    // Fallback: If no >= 20m video found, relax duration down to 15 min (900s), but KEEP STRICT ENGLISH & NO JUNK
+    const english15MinFallback = mapped.filter((v) => {
+      const isUnder15 = v.durationSeconds > 0 && v.durationSeconds < 900
+      const hasShortTag = /#(?:shorts?|tiktok|reels?)\b/i.test(v.title)
+      const isForeign = isNonEnglishText(v.title) || isNonEnglishText(v.channelName)
+      const isJunk = isJunkOrClickbait(v.title, v.description)
+      return !isUnder15 && !hasShortTag && !isForeign && !isJunk
+    })
+
+    return english15MinFallback
   }
 
   async searchVideos(query: string, options: SearchOptions = {}): Promise<YouTubeVideoMetadata[]> {
@@ -229,15 +290,31 @@ export class YouTubeService {
 
     // Fallback to mock generator if no API key or if API failed / returned no results
     if (results.length === 0) {
+      const cleanSubject =
+        query
+          .replace(
+            /(?:tutorial|guide|deep dive|step by step|fundamentals|for beginners|basics)/gi,
+            '',
+          )
+          .trim() || query
+      const channelNames = [
+        `${cleanSubject} Academy`,
+        `Masterclass: ${cleanSubject}`,
+        `The ${cleanSubject} Institute`,
+        `Practical ${cleanSubject} Channel`,
+        `OpenCourseware: ${cleanSubject}`,
+      ]
+
       results = Array.from({ length: maxResults }).map((_, idx) => {
         const videoId = `yt_vid_${String(Math.abs(this.hashCode(query)))}_${String(idx + 1)}`
+        const channelName = channelNames[idx % channelNames.length] ?? `${cleanSubject} Academy`
         return {
           id: videoId,
           title: `${query} - Comprehensive Tutorial Part ${String(idx + 1)}`,
-          description: `Learn everything about ${query} with hands-on code examples and best practices.`,
+          description: `Educational masterclass covering core principles, practical workflows, and real-world applications of ${query}.`,
           url: `https://www.youtube.com/watch?v=${videoId}`,
           thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-          channelName: 'ByteByteGo / FreeCodeCamp',
+          channelName,
           viewCount: 150000 + idx * 25000,
           likeCount: 8500 + idx * 1200,
           durationSeconds: (options.estimatedMinutes ?? 20) * 60,

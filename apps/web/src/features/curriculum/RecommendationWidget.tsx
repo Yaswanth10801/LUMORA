@@ -1,5 +1,6 @@
 import { Play, RotateCw, Sparkles, Brain, Clock, ChevronRight, Zap } from 'lucide-react'
-import { PersonalizedSkillNode } from '../../services/skill-graph.service'
+
+import { type PersonalizedSkillNode } from '../../services/skill-graph.service'
 
 interface RecommendationWidgetProps {
   nodes: PersonalizedSkillNode[]
@@ -135,7 +136,9 @@ export function RecommendationWidget({
                 backgroundColor: 'rgb(var(--bg-elevated))',
                 border: '1px solid rgb(var(--border-subtle))',
               }}
-              onClick={() => onSelectSkill(skill)}
+              onClick={() => {
+                onSelectSkill(skill)
+              }}
             >
               {/* Subtle index badge */}
               <div

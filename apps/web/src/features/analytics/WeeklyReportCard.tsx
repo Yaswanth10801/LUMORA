@@ -1,4 +1,5 @@
 import { Sparkles, AlertTriangle, CheckCircle2 } from 'lucide-react'
+
 import type { WeeklyReportData } from '../../services/analytics.service'
 
 interface WeeklyReportCardProps {
@@ -30,12 +31,12 @@ export function WeeklyReportCard({ report }: WeeklyReportCardProps) {
               <h3 className="study-heatmap__title">AI Weekly Report</h3>
               <span
                 style={{
-                  fontSize: '0.625rem',
-                  fontWeight: 700,
+                  fontSize: '0.6875rem',
+                  fontWeight: 600,
                   padding: '2px 8px',
                   borderRadius: '9999px',
                   textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
+                  letterSpacing: '0.06em',
                   background: 'rgb(var(--bg-ai-subtle))',
                   color: 'rgb(var(--text-ai))',
                   border: '1px solid rgb(var(--border-ai-subtle))',
@@ -73,9 +74,9 @@ export function WeeklyReportCard({ report }: WeeklyReportCardProps) {
           <span
             style={{
               fontSize: '0.6875rem',
-              fontWeight: 700,
+              fontWeight: 600,
               textTransform: 'uppercase',
-              letterSpacing: '0.05em',
+              letterSpacing: '0.06em',
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
@@ -93,7 +94,7 @@ export function WeeklyReportCard({ report }: WeeklyReportCardProps) {
                 </span>
               ))
             ) : (
-              <span style={{ fontSize: '0.6875rem', color: 'rgb(var(--text-tertiary))' }}>
+              <span style={{ fontSize: '0.75rem', color: 'rgb(var(--text-tertiary))' }}>
                 No significant jumps this week
               </span>
             )}
@@ -105,9 +106,9 @@ export function WeeklyReportCard({ report }: WeeklyReportCardProps) {
           <span
             style={{
               fontSize: '0.6875rem',
-              fontWeight: 700,
+              fontWeight: 600,
               textTransform: 'uppercase',
-              letterSpacing: '0.05em',
+              letterSpacing: '0.06em',
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
@@ -125,7 +126,7 @@ export function WeeklyReportCard({ report }: WeeklyReportCardProps) {
                 </span>
               ))
             ) : (
-              <span style={{ fontSize: '0.6875rem', color: 'rgb(var(--text-tertiary))' }}>
+              <span style={{ fontSize: '0.75rem', color: 'rgb(var(--text-tertiary))' }}>
                 Zero skills decayed
               </span>
             )}

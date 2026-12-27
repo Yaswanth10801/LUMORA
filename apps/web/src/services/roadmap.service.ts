@@ -1,23 +1,22 @@
-import { ApiRoadmap } from '../features/curriculum/roadmap/roadmapAdapter'
-import { supabase } from '../lib/supabase'
+import { analyzeGoalDomain } from '../features/curriculum/goalDomainAnalyzer'
+import { type ApiRoadmap, type ApiRoadmapItem } from '../features/curriculum/roadmap/roadmapAdapter'
+import { resolveTopicVideo } from '../features/curriculum/topicVideos'
+import { API_BASE, getAuthHeaders } from '../lib/apiBase'
 
-const API_BASE = '/api/v1'
 const ACTIVE_ROADMAP_KEY = 'lumora_active_roadmap_id'
 const CUSTOM_ROADMAPS_KEY = 'lumora_custom_roadmaps'
 
 async function getHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (supabase) {
-    try {
-      const { data } = await supabase.auth.getSession()
-      if (data.session?.access_token) {
-        headers.Authorization = `Bearer ${data.session.access_token}`
-      }
-    } catch {
-      // Fallback if supabase session call fails
+  const extra: Record<string, string> = {}
+  try {
+    const activeId = localStorage.getItem(ACTIVE_ROADMAP_KEY)
+    if (activeId) {
+      extra['x-active-roadmap-id'] = activeId
     }
+  } catch {
+    // ignore storage access errors
   }
-  return headers
+  return getAuthHeaders(extra)
 }
 
 export const CANONICAL_FULLSTACK_ROADMAP: ApiRoadmap = {
@@ -447,6 +446,13 @@ export const roadmapService = {
           detail: { roadmapId: id },
         }),
       )
+      // Inform backend so database updatedAt and active status reflect this selection
+      void getHeaders().then((headers) => {
+        fetch(`${API_BASE}/roadmaps/${encodeURIComponent(id)}/select`, {
+          method: 'POST',
+          headers,
+        }).catch(() => undefined)
+      })
     } catch (e) {
       console.warn('Failed to set active roadmap ID in storage', e)
     }
@@ -459,8 +465,8 @@ export const roadmapService = {
     try {
       const stored = localStorage.getItem(CUSTOM_ROADMAPS_KEY)
       if (!stored) return []
-      const list = JSON.parse(stored)
-      return Array.isArray(list) ? list : []
+      const list = JSON.parse(stored) as unknown
+      return Array.isArray(list) ? (list as ApiRoadmap[]) : []
     } catch {
       return []
     }
@@ -469,7 +475,7 @@ export const roadmapService = {
   /**
    * Saves a generated or updated roadmap locally to ensure it is immediately available across views.
    */
-  saveCustomRoadmap(roadmap: ApiRoadmap): void {
+  saveCustomRoadmap(roadmap: ApiRoadmap, makeActive = false): void {
     try {
       const current = this.getSavedCustomRoadmaps()
       const existingIdx = current.findIndex((r) => r.id === roadmap.id)
@@ -481,7 +487,9 @@ export const roadmapService = {
         updated = [roadmap, ...current]
       }
       localStorage.setItem(CUSTOM_ROADMAPS_KEY, JSON.stringify(updated))
-      this.setActiveRoadmapId(roadmap.id)
+      if (makeActive || !this.getActiveRoadmapId()) {
+        this.setActiveRoadmapId(roadmap.id)
+      }
     } catch (e) {
       console.warn('Failed to save custom roadmap', e)
     }
@@ -491,55 +499,63 @@ export const roadmapService = {
    * Lists all roadmaps for the learner (from backend API and local store).
    */
   async listUserRoadmaps(): Promise<ApiRoadmap[]> {
-    const customList = this.getSavedCustomRoadmaps()
-    const result: ApiRoadmap[] = [...customList]
-
     try {
       const headers = await getHeaders()
-      const res = await fetch(`${API_BASE}/roadmaps`, { headers })
+      const res = await fetch(`${API_BASE}/roadmaps`, { headers, cache: 'no-store' })
       if (res.ok) {
-        const json = await res.json()
-        const backendRoadmaps: ApiRoadmap[] = json.data || json || []
-        backendRoadmaps.forEach((br) => {
-          if (!result.some((r) => r.id === br.id)) {
-            result.push(br)
+        const json = (await res.json()) as { data?: ApiRoadmap[] } | ApiRoadmap[]
+        const backendRoadmaps: ApiRoadmap[] = Array.isArray(json) ? json : (json.data ?? [])
+        try {
+          localStorage.setItem(CUSTOM_ROADMAPS_KEY, JSON.stringify(backendRoadmaps))
+          const activeId = this.getActiveRoadmapId()
+          if (
+            activeId &&
+            activeId !== CANONICAL_FULLSTACK_ROADMAP.id &&
+            activeId !== CANONICAL_BACKEND_ROADMAP.id &&
+            activeId !== 'demo-roadmap-1' &&
+            !backendRoadmaps.some((r) => r.id === activeId)
+          ) {
+            localStorage.removeItem(ACTIVE_ROADMAP_KEY)
           }
-        })
+        } catch {
+          // ignore storage errors
+        }
+        return backendRoadmaps
       }
     } catch (err) {
       console.warn('Could not fetch remote roadmaps, using local list:', err)
     }
 
-    // Only include canonical default if user has no roadmaps at all
-    if (result.length === 0) {
-      result.push(CANONICAL_BACKEND_ROADMAP)
-    }
-
-    return result
+    return this.getSavedCustomRoadmaps()
   },
 
   /**
    * Retrieves a full roadmap with modules and items.
+   * If the cached version is marked isFallback, it always fetches fresh from backend to pick up the AI replacement.
    */
-  async getRoadmap(id: string): Promise<ApiRoadmap> {
-    // 1. Check local storage
-    const customList = this.getSavedCustomRoadmaps()
-    const foundCustom = customList.find((r) => r.id === id)
-    if (foundCustom) return foundCustom
-
-    // 2. Check canonical constants
+  async getRoadmap(id: string, bypassCache = false): Promise<ApiRoadmap> {
+    // 1. Check canonical constants
     if (id === CANONICAL_FULLSTACK_ROADMAP.id) return CANONICAL_FULLSTACK_ROADMAP
     if (id === CANONICAL_BACKEND_ROADMAP.id || id === 'demo-roadmap-1')
       return CANONICAL_BACKEND_ROADMAP
+
+    // 2. Check local storage
+    const customList = this.getSavedCustomRoadmaps()
+    const foundCustom = customList.find((r) => r.id === id)
+    // If not bypassing cache, and we have a custom roadmap that is NOT a fallback waiting for AI refinement, return it
+    if (foundCustom && !bypassCache && foundCustom.isFallback === false) {
+      return foundCustom
+    }
 
     // 3. Try backend API
     try {
       const headers = await getHeaders()
       const res = await fetch(`${API_BASE}/roadmaps/${encodeURIComponent(id)}`, { headers })
       if (res.ok) {
-        const json = await res.json()
-        const rm = json.data || json
-        if (rm && rm.id) {
+        const json = (await res.json()) as { data?: ApiRoadmap | undefined }
+        const candidate = json.data ?? (json as Partial<ApiRoadmap>)
+        if (typeof candidate.id === 'string' && candidate.id.length > 0) {
+          const rm = candidate as ApiRoadmap
           this.saveCustomRoadmap(rm)
           return rm
         }
@@ -548,10 +564,15 @@ export const roadmapService = {
       console.warn(`Failed to fetch roadmap ${id} from API`, err)
     }
 
-    // 4. Fallback if not found: dynamically generate a track for this ID/goal instead of returning presets
+    // 4. Return cached version if backend is unreachable
+    if (foundCustom) return foundCustom
+
+    // 5. Fallback if not found: dynamically generate a track for this ID/goal instead of returning presets
     const matchingCustom = customList.find(
       (r) =>
-        r.id === id || (r as any).goalId === id || r.title.toLowerCase().includes(id.toLowerCase()),
+        r.id === id ||
+        (r as ApiRoadmap & { goalId?: string }).goalId === id ||
+        r.title.toLowerCase().includes(id.toLowerCase()),
     )
     if (matchingCustom) return matchingCustom
 
@@ -562,19 +583,37 @@ export const roadmapService = {
   },
 
   /**
+   * Manually triggers or queries the AI model refinement cycle for a fallback roadmap.
+   */
+  async refineRoadmap(id: string): Promise<{ status: string; message: string }> {
+    try {
+      const headers = await getHeaders()
+      const res = await fetch(`${API_BASE}/roadmaps/${encodeURIComponent(id)}/refine`, {
+        method: 'POST',
+        headers,
+      })
+      if (res.ok) {
+        const json = (await res.json()) as {
+          data?: { status: string; message: string } | undefined
+        }
+        return json.data ?? (json as { status: string; message: string })
+      }
+    } catch (err) {
+      console.warn('Failed to call refineRoadmap endpoint', err)
+    }
+    return { status: 'ERROR', message: 'Failed to trigger AI refinement.' }
+  },
+
+  /**
    * Updates an item's completion status locally and dispatches to the backend.
    */
-  async updateItemProgress(
-    roadmapId: string,
-    itemId: string,
-    isCompleted: boolean,
-  ): Promise<void> {
+  async updateItemProgress(roadmapId: string, itemId: string, isCompleted: boolean): Promise<void> {
     try {
       const roadmaps = this.getSavedCustomRoadmaps()
       const rm = roadmaps.find((r) => r.id === roadmapId)
       if (rm) {
-        for (const m of rm.modules || []) {
-          for (const it of m.items || []) {
+        for (const m of rm.modules) {
+          for (const it of m.items ?? []) {
             if (it.id === itemId) {
               it.isCompleted = isCompleted
             }
@@ -587,7 +626,7 @@ export const roadmapService = {
       }
 
       const headers = await getHeaders()
-      await fetch(`${API_BASE}/progress`, {
+      const res = await fetch(`${API_BASE}/progress`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -595,8 +634,60 @@ export const roadmapService = {
           progressPercent: isCompleted ? 100 : 0,
         }),
       })
+      if (res.ok) {
+        window.dispatchEvent(
+          new CustomEvent('lumora:analytics-updated', {
+            detail: { roadmapId, itemId, isCompleted },
+          }),
+        )
+      }
     } catch (e) {
       console.warn('Failed to update progress', e)
+    }
+  },
+
+  /**
+   * Deletes a roadmap both locally and on the backend.
+   */
+  async deleteRoadmap(id: string): Promise<boolean> {
+    try {
+      // 1. Remove from local custom storage
+      const current = this.getSavedCustomRoadmaps()
+      const filtered = current.filter((r) => r.id !== id)
+      localStorage.setItem(CUSTOM_ROADMAPS_KEY, JSON.stringify(filtered))
+
+      // 2. Clear active ID if this was active
+      if (this.getActiveRoadmapId() === id) {
+        const nextActive = filtered[0]?.id ?? null
+        if (nextActive) {
+          this.setActiveRoadmapId(nextActive)
+        } else {
+          try {
+            localStorage.removeItem(ACTIVE_ROADMAP_KEY)
+          } catch {
+            // ignore
+          }
+        }
+      }
+
+      // 3. Delete from backend API
+      const headers = await getHeaders()
+      await fetch(`${API_BASE}/roadmaps/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers,
+      }).catch(() => null)
+
+      // 4. Dispatch event so all views update immediately
+      window.dispatchEvent(
+        new CustomEvent('lumora:roadmap-deleted', {
+          detail: { roadmapId: id },
+        }),
+      )
+
+      return true
+    } catch (e) {
+      console.warn('Failed to delete roadmap', e)
+      return false
     }
   },
 
@@ -605,174 +696,210 @@ export const roadmapService = {
    */
   createCurriculumForGoal(
     goalTitle: string,
-    domain = 'Technology',
+    explicitDomain?: string,
     hours = 10,
     level = 'BEGINNER',
   ): ApiRoadmap {
     const cleanGoal = goalTitle.trim()
-    const id = `roadmap-${Date.now()}`
+    const id = `roadmap-${String(Date.now())}`
+
+    if (cleanGoal.toLowerCase().includes('full stack')) {
+      const fullstackCopy: ApiRoadmap = {
+        ...CANONICAL_FULLSTACK_ROADMAP,
+        id,
+        title: cleanGoal,
+        modules: CANONICAL_FULLSTACK_ROADMAP.modules.map((m, idx) => ({
+          ...m,
+          id: `${id}-mod-${String(idx + 1)}`,
+          items: m.items?.map((it, itIdx) => ({
+            ...it,
+            id: `${id}-item-${String(idx + 1)}-${String(itIdx + 1)}`,
+          })),
+        })),
+      }
+      this.saveCustomRoadmap(fullstackCopy)
+      this.setActiveRoadmapId(id)
+      return fullstackCopy
+    }
 
     const totalHours = Math.max(12, Math.round(hours * 3))
 
-    const modules: ApiRoadmap['modules'] = [
-      {
-        id: `${id}-mod-1`,
-        title: `${cleanGoal} Fundamentals & Mental Models`,
-        description: `Essential core principles, terminology, architecture, and environmental setup for ${cleanGoal}.`,
-        orderIndex: 1,
-        isUnlocked: true,
+    const createVideoItem = (
+      itemId: string,
+      itemTitle: string,
+      modIndex: number,
+      estMinutes: number,
+    ): ApiRoadmapItem => {
+      const vid = resolveTopicVideo(cleanGoal, modIndex, itemTitle)
+      return {
+        id: itemId,
+        title: itemTitle,
+        type: 'VIDEO',
+        estMinutes,
         isCompleted: false,
-        items: [
-          {
-            id: `${id}-item-1`,
-            title: `Introduction & Conceptual Overview of ${cleanGoal}`,
-            type: 'VIDEO',
-            estMinutes: 25,
-            isCompleted: false,
-          },
-          {
-            id: `${id}-item-2`,
-            title: `Core Principles, Mechanics & Setup Guide`,
-            type: 'ARTICLE',
-            estMinutes: 15,
-            isCompleted: false,
-          },
-          {
-            id: `${id}-item-3`,
-            title: `Check for Understanding: Foundations Quiz`,
-            type: 'QUIZ',
-            estMinutes: 10,
-            isCompleted: false,
-          },
-        ],
+        primaryResource: {
+          id: `res-vid-${itemId}`,
+          url: vid.url,
+          title: vid.title,
+          channelName: vid.channel,
+          durationSeconds: vid.durationSec,
+          thumbnailUrl: vid.thumbnailUrl,
+          description: `Curated lesson video by ${vid.channel}: ${vid.title}.`,
+        },
+      }
+    }
+
+    const createArticleItem = (
+      itemId: string,
+      itemTitle: string,
+      modTitle: string,
+      estMinutes: number,
+    ): ApiRoadmapItem => ({
+      id: itemId,
+      title: itemTitle,
+      type: 'ARTICLE',
+      estMinutes,
+      isCompleted: false,
+      primaryResource: {
+        id: `res-art-${itemId}`,
+        url: `internal://notes/${itemId}`,
+        title: itemTitle,
+        channelName: 'Lumora Curriculum',
+        description: `### ${modTitle} — Architectural Notes\n\n- **Foundations**: Core principles, mental models, and lifecycle mechanics.\n- **Design Conventions**: Idiomatic patterns and production best practices.\n- **Verification**: Diagnostics, performance profiling, and test assertions.`,
       },
-      {
-        id: `${id}-mod-2`,
-        title: `${cleanGoal} Architecture & Tooling`,
-        description: `Project structure conventions, standard libraries, idiomatic patterns, and development workflow for ${cleanGoal}.`,
-        orderIndex: 2,
-        isUnlocked: true,
+    })
+
+    const createQuizItem = (
+      itemId: string,
+      itemTitle: string,
+      modTitle: string,
+      estMinutes: number,
+    ): ApiRoadmapItem => ({
+      id: itemId,
+      title: itemTitle,
+      type: 'QUIZ',
+      estMinutes,
+      isCompleted: false,
+      primaryResource: {
+        id: `res-quiz-${itemId}`,
+        url: `internal://quiz/${itemId}`,
+        title: itemTitle,
+        channelName: 'Lumora Diagnostics',
+        description: `Knowledge check asserting comprehension of ${modTitle}.`,
+      },
+    })
+
+    const createExerciseItem = (
+      itemId: string,
+      itemTitle: string,
+      modTitle: string,
+      estMinutes: number,
+    ): ApiRoadmapItem => ({
+      id: itemId,
+      title: itemTitle,
+      type: 'EXERCISE',
+      estMinutes,
+      isCompleted: false,
+      primaryResource: {
+        id: `res-ex-${itemId}`,
+        url: `internal://exercise/${itemId}`,
+        title: itemTitle,
+        channelName: 'Lumora Labs',
+        description: `Hands-on practical implementation challenge for ${modTitle}.`,
+      },
+    })
+
+    const domainAnalysis = analyzeGoalDomain(cleanGoal)
+    const effectiveDomain =
+      explicitDomain && explicitDomain !== 'Technology' ? explicitDomain : domainAnalysis.domain
+
+    const modules: ApiRoadmap['modules'] = domainAnalysis.sampleModules.map((sm, mIdx) => {
+      const modId = `${id}-mod-${String(mIdx + 1)}`
+      const modItems: ApiRoadmapItem[] = [
+        createVideoItem(
+          `${modId}-item-1`,
+          sm.topics[0] ? `Lecture: ${sm.topics[0]}` : `Core Concepts in ${sm.title}`,
+          mIdx + 1,
+          30,
+        ),
+        createArticleItem(
+          `${modId}-item-2`,
+          sm.topics[1] ? `Guide: ${sm.topics[1]}` : `Study Guide for ${sm.title}`,
+          sm.title,
+          15,
+        ),
+      ]
+
+      if (domainAnalysis.activityTone === 'CLINICAL') {
+        modItems.push(
+          createQuizItem(
+            `${modId}-item-3`,
+            sm.topics[2] ? `Diagnostic Check: ${sm.topics[2]}` : `Anatomical Checkpoint Quiz`,
+            sm.title,
+            15,
+          ),
+        )
+      } else if (domainAnalysis.activityTone === 'CREATIVE') {
+        modItems.push(
+          createExerciseItem(
+            `${modId}-item-3`,
+            sm.topics[2] ? `Field Practice: ${sm.topics[2]}` : `Creative Technique Drill`,
+            sm.title,
+            35,
+          ),
+        )
+      } else if (domainAnalysis.activityTone === 'BUSINESS') {
+        modItems.push(
+          createExerciseItem(
+            `${modId}-item-3`,
+            sm.topics[2] ? `Campaign Drill: ${sm.topics[2]}` : `Strategy Case Drill`,
+            sm.title,
+            30,
+          ),
+        )
+        modItems.push(
+          createQuizItem(`${modId}-item-4`, `Knowledge Check: ${sm.title}`, sm.title, 10),
+        )
+      } else if (domainAnalysis.activityTone === 'DATA') {
+        modItems.push(
+          createExerciseItem(
+            `${modId}-item-3`,
+            sm.topics[2] ? `Query Challenge: ${sm.topics[2]}` : `Interactive SQL Lab`,
+            sm.title,
+            30,
+          ),
+        )
+        modItems.push(
+          createQuizItem(`${modId}-item-4`, `Query Logic Check: ${sm.title}`, sm.title, 10),
+        )
+      } else {
+        modItems.push(
+          createExerciseItem(
+            `${modId}-item-3`,
+            sm.topics[2] ? `Hands-on Lab: ${sm.topics[2]}` : `Interactive Lab Challenge`,
+            sm.title,
+            30,
+          ),
+        )
+        modItems.push(createQuizItem(`${modId}-item-4`, `Mastery Check: ${sm.title}`, sm.title, 10))
+      }
+
+      return {
+        id: modId,
+        title: sm.title,
+        description: sm.desc,
+        orderIndex: mIdx + 1,
+        isUnlocked: mIdx === 0,
         isCompleted: false,
-        items: [
-          {
-            id: `${id}-item-4`,
-            title: `Deep Dive into ${cleanGoal} Structure & Tooling`,
-            type: 'VIDEO',
-            estMinutes: 35,
-            isCompleted: false,
-          },
-          {
-            id: `${id}-item-5`,
-            title: `Interactive Coding Challenge: Building with ${cleanGoal}`,
-            type: 'EXERCISE',
-            estMinutes: 30,
-            isCompleted: false,
-          },
-        ],
-      },
-      {
-        id: `${id}-mod-3`,
-        title: `${cleanGoal} Implementation Mechanics`,
-        description: `Practical implementation workflows, data handling, APIs, and business logic execution.`,
-        orderIndex: 3,
-        isUnlocked: false,
-        isCompleted: false,
-        items: [
-          {
-            id: `${id}-item-6`,
-            title: `Implementation Workflows & Core Mechanics`,
-            type: 'VIDEO',
-            estMinutes: 40,
-            isCompleted: false,
-          },
-          {
-            id: `${id}-item-7`,
-            title: `Hands-on Project Lab`,
-            type: 'EXERCISE',
-            estMinutes: 45,
-            isCompleted: false,
-          },
-        ],
-      },
-      {
-        id: `${id}-mod-4`,
-        title: `${cleanGoal} Concurrency & Error Resilience`,
-        description: `Asynchronous execution, failure recovery patterns, and memory safety in ${cleanGoal}.`,
-        orderIndex: 4,
-        isUnlocked: false,
-        isCompleted: false,
-        items: [
-          {
-            id: `${id}-item-8`,
-            title: `Async Workflows & Fault Tolerance`,
-            type: 'VIDEO',
-            estMinutes: 35,
-            isCompleted: false,
-          },
-          {
-            id: `${id}-item-9`,
-            title: `Error Handling Verification Drills`,
-            type: 'QUIZ',
-            estMinutes: 15,
-            isCompleted: false,
-          },
-        ],
-      },
-      {
-        id: `${id}-mod-5`,
-        title: `${cleanGoal} Performance & Production Systems`,
-        description: `Benchmarking, zero-cost abstractions, scaling trade-offs, security, and monitoring for ${cleanGoal}.`,
-        orderIndex: 5,
-        isUnlocked: false,
-        isCompleted: false,
-        items: [
-          {
-            id: `${id}-item-10`,
-            title: `Production Patterns, Error Handling & Optimization`,
-            type: 'VIDEO',
-            estMinutes: 40,
-            isCompleted: false,
-          },
-          {
-            id: `${id}-item-11`,
-            title: `Performance Profiling & Testing`,
-            type: 'EXERCISE',
-            estMinutes: 30,
-            isCompleted: false,
-          },
-        ],
-      },
-      {
-        id: `${id}-mod-6`,
-        title: `${cleanGoal} Capstone Project & Deployment`,
-        description: `End-to-end capstone application integrating automated testing, CI/CD, and live deployment for ${cleanGoal}.`,
-        orderIndex: 6,
-        isUnlocked: false,
-        isCompleted: false,
-        items: [
-          {
-            id: `${id}-item-12`,
-            title: `Capstone Architecture & Deployment Guide`,
-            type: 'VIDEO',
-            estMinutes: 45,
-            isCompleted: false,
-          },
-          {
-            id: `${id}-item-13`,
-            title: `Final Capstone Assessment & Launch`,
-            type: 'EXERCISE',
-            estMinutes: 60,
-            isCompleted: false,
-          },
-        ],
-      },
-    ]
+        items: modItems,
+      }
+    })
 
     const newRoadmap: ApiRoadmap = {
       id,
       title: cleanGoal,
-      domain,
-      description: `Personalized AI curriculum dynamically synthesized for ${cleanGoal} (${level.toLowerCase()}, ${hours} hrs/week).`,
+      domain: effectiveDomain,
+      description: `Personalized AI curriculum dynamically synthesized for ${cleanGoal} (${level.toLowerCase()}, ${String(hours)} hrs/week).`,
       totalHours,
       completedHours: 0,
       status: 'ACTIVE',
@@ -780,6 +907,7 @@ export const roadmapService = {
     }
 
     this.saveCustomRoadmap(newRoadmap)
+    this.setActiveRoadmapId(id)
     return newRoadmap
   },
 }

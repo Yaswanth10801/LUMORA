@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common'
+
 import { PrismaService } from '../../../infra/prisma/prisma.service'
+
 import { DailyStatsService } from './daily-stats.service'
 import { SkillMasteryService } from './skill-mastery.service'
 
@@ -63,15 +65,16 @@ export class WeeklyReportService {
 
     const skillsSlipping = masteries
       .filter((m) => m.decayDays >= 14 && m.score > 0)
-      .map((m) => `${m.skillName} (${m.decayDays}d untouched)`)
+      .map((m) => `${m.skillName} (${String(m.decayDays)}d untouched)`)
 
     const focusNextWeek = masteries
       .filter((m) => m.score > 0 && m.score < 75)
       .slice(0, 3)
       .map((m) => m.skillName)
 
-    if (focusNextWeek.length === 0 && masteries.length > 0) {
-      focusNextWeek.push(masteries[0]!.skillName)
+    const firstMastery = masteries[0]
+    if (focusNextWeek.length === 0 && firstMastery) {
+      focusNextWeek.push(firstMastery.skillName)
     }
 
     // Generate specific, non-generic summary
@@ -79,16 +82,18 @@ export class WeeklyReportService {
     let encouragement = ''
 
     if (hoursInvested >= 4) {
-      summary = `Dedicated study week: ${hoursInvested} hours invested across ${weekStats.length} active days. You practiced ${skillsLearned.length} skills with a ${quizAccuracy || 80}% quiz assessment accuracy.`
+      const quizPhrase =
+        weekQuizzes.length > 0 ? ` with a ${String(quizAccuracy)}% quiz assessment accuracy` : ''
+      summary = `Dedicated study week: ${String(hoursInvested)} hours invested across ${String(weekStats.length)} active days. You practiced ${String(skillsLearned.length)} skills${quizPhrase}.`
       encouragement =
         skillsImproved.length > 0
-          ? `Strong retention shown in ${skillsImproved[0]}. Next week, tackle ${focusNextWeek[0] || 'your next milestone'} to sustain momentum.`
+          ? `Strong retention shown in ${skillsImproved[0] ?? ''}. Next week, tackle ${focusNextWeek[0] && focusNextWeek[0].length > 0 ? focusNextWeek[0] : 'your next milestone'} to sustain momentum.`
           : 'High focus and steady study consistency this week. Keep up this disciplined cadence.'
     } else if (hoursInvested > 0) {
-      summary = `Moderate pace: ${hoursInvested} hours invested over ${weekStats.length} active sessions. Progress made on ${skillsLearned.join(', ') || 'foundation modules'}.`
+      summary = `Moderate pace: ${String(hoursInvested)} hours invested over ${String(weekStats.length)} active sessions. Progress made on ${skillsLearned.join(', ') || 'foundation modules'}.`
       encouragement =
         skillsSlipping.length > 0
-          ? `Notice that ${skillsSlipping[0]} is starting to fade. Spend 10 minutes on review cards next week.`
+          ? `Notice that ${skillsSlipping[0] ?? ''} is starting to fade. Spend 10 minutes on review cards next week.`
           : 'Consistent steps beat sporadic cramming. Aim for three 30-minute blocks next week.'
     } else {
       summary = `Light week with zero recorded study sessions. No skills advanced between ${weekStartDate.toLocaleDateString()} and ${now.toLocaleDateString()}.`
@@ -125,11 +130,23 @@ export class WeeklyReportService {
       orderBy: { createdAt: 'desc' },
     })
 
+    const masteries = await this.masteryService.getUserMasteries(userId)
+    const validSkillNames = new Set(masteries.map((m) => m.skillName.toLowerCase()))
+
     if (existing) {
-      return existing
+      const hasOrphanMockSkills =
+        existing.skillsLearned.some((s) => !validSkillNames.has(s.toLowerCase())) ||
+        existing.focusNextWeek.some((s) => !validSkillNames.has(s.toLowerCase()))
+
+      if (!hasOrphanMockSkills) {
+        return existing
+      }
+
+      // Delete stale weekly report holding mock skills
+      await this.prisma.weeklyReport.delete({ where: { id: existing.id } }).catch(() => null)
     }
 
-    // Auto-generate initial report if none exists
+    // Auto-generate fresh report based on user's actual course skills
     return this.generateWeeklyReport(userId)
   }
 

@@ -39,3 +39,27 @@ export interface AlternativeResourceItem {
   coverage: number
   description: string
 }
+
+export interface LabPlatformLink {
+  name: string
+  url: string
+  description: string
+  badge?: string
+  domainCategory?: string
+}
+
+export interface LabTaskStep {
+  stepNumber: number
+  instruction: string
+  commandSnippet?: string
+}
+
+export interface LabDetails {
+  title: string
+  scenario: string
+  phaseLabel?: string
+  steps: LabTaskStep[]
+  verificationChecklist: string[]
+  externalPlatforms?: LabPlatformLink[]
+  directLaunchUrl?: string
+}

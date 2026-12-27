@@ -1,9 +1,17 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
+
 import { DailyStatsService } from './daily-stats.service'
+
+import type { PrismaService } from '../../../infra/prisma/prisma.service'
 
 describe('DailyStatsService', () => {
   let service: DailyStatsService
-  let mockPrisma: any
+  let mockPrisma: {
+    dailyStat: {
+      upsert: ReturnType<typeof vi.fn>
+      findMany: ReturnType<typeof vi.fn>
+    }
+  }
 
   beforeEach(() => {
     mockPrisma = {
@@ -12,7 +20,7 @@ describe('DailyStatsService', () => {
         findMany: vi.fn(),
       },
     }
-    service = new DailyStatsService(mockPrisma)
+    service = new DailyStatsService(mockPrisma as unknown as PrismaService)
   })
 
   describe('recordActivity', () => {

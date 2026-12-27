@@ -248,6 +248,19 @@ describe('Spinner / Progress', () => {
       '68',
     )
   })
+
+  it('progress ring renders defs when gradient is configured', () => {
+    const { container } = render(
+      <ProgressRing
+        value={45}
+        label="Gradient Module"
+        gradient={{ id: 'test-grad-id', from: '#38bdf8', to: '#818cf8' }}
+      />,
+    )
+    expect(container.querySelector('#test-grad-id')).toBeInTheDocument()
+    const bar = container.querySelector('.progress-ring__bar')
+    expect(bar).toHaveAttribute('stroke', 'url(#test-grad-id)')
+  })
 })
 
 describe('Skeleton', () => {

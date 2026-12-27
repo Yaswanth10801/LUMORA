@@ -1,6 +1,7 @@
 import { Button } from '@lumora/ui'
 import { ArrowRight, CheckCircle2, GitFork, Lock, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
+
 import type { LessonSkillItem } from './types'
 
 export interface LessonSkillSectionProps {
@@ -39,7 +40,14 @@ export function LessonSkillSection({
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '16px' }}>
       {/* Section Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+        }}
+      >
         <div>
           <h2
             style={{
@@ -107,7 +115,14 @@ export function LessonSkillSection({
                 boxShadow: '0 4px 14px rgb(var(--glass-shadow) / 0.08)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                }}
+              >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                   <h3
                     style={{

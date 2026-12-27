@@ -1,5 +1,3 @@
-import { useState, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
 import {
   X,
   CheckCircle2,
@@ -17,9 +15,12 @@ import {
   Zap,
   Video,
 } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
+
 import {
-  PersonalizedSkillNode,
-  MappedResourceItem,
+  type PersonalizedSkillNode,
+  type MappedResourceItem,
   skillGraphService,
 } from '../../services/skill-graph.service'
 
@@ -66,7 +67,7 @@ export function SkillNodeModal({
           setLoadingResources(false)
         }
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         if (!isCancelled) {
           console.error('Failed to load skill resources:', err)
           setLoadingResources(false)
@@ -88,13 +89,13 @@ export function SkillNodeModal({
 
       if (unlocked.length > 0) {
         setFeedbackMessage(
-          `🎉 Great job! Mastery increased to ${Math.round(res.mastery * 100)}% and unlocked ${unlocked.length} new concept(s): ${unlocked.join(', ')}!`,
+          `🎉 Great job! Mastery increased to ${String(Math.round(res.mastery * 100))}% and unlocked ${String(unlocked.length)} new concept(s): ${unlocked.join(', ')}!`,
         )
       } else {
         setFeedbackMessage(
           isCorrect
-            ? `Mastery updated to ${Math.round(res.mastery * 100)}% (${res.status}).`
-            : `Review logged. Current mastery: ${Math.round(res.mastery * 100)}%.`,
+            ? `Mastery updated to ${String(Math.round(res.mastery * 100))}% (${res.status}).`
+            : `Review logged. Current mastery: ${String(Math.round(res.mastery * 100))}%.`,
         )
       }
       onMasteryUpdated?.(unlocked)
@@ -119,7 +120,7 @@ export function SkillNodeModal({
 
   const handleStartLearning = () => {
     onClose()
-    navigate('/learn/demo-roadmap-1/item/item-3')
+    void navigate('/learn/demo-roadmap-1/item/item-3')
   }
 
   const handleOverlayClick = (e: React.MouseEvent) => {
@@ -130,10 +131,10 @@ export function SkillNodeModal({
 
   const formatDuration = (seconds: number) => {
     const mins = Math.floor(seconds / 60)
-    if (mins < 60) return `${mins}m`
+    if (mins < 60) return `${String(mins)}m`
     const hrs = Math.floor(mins / 60)
     const remMins = mins % 60
-    return `${hrs}h ${remMins}m`
+    return `${String(hrs)}h ${String(remMins)}m`
   }
 
   const formatViews = (count: number) => {
@@ -149,7 +150,7 @@ export function SkillNodeModal({
       case 'MASTERED':
         return {
           icon: CheckCircle2,
-          label: `Mastered (${masteryPct}%)`,
+          label: `Mastered (${String(masteryPct)}%)`,
           bg: 'rgb(var(--bg-success-subtle))',
           text: 'rgb(var(--text-success))',
           border: 'rgb(var(--border-success))',
@@ -157,7 +158,7 @@ export function SkillNodeModal({
       case 'PROFICIENT':
         return {
           icon: Award,
-          label: `Proficient (${masteryPct}%)`,
+          label: `Proficient (${String(masteryPct)}%)`,
           bg: 'rgb(var(--bg-brand-subtle))',
           text: 'rgb(var(--text-brand))',
           border: 'rgb(var(--border-subtle))',
@@ -166,7 +167,7 @@ export function SkillNodeModal({
       case 'DEVELOPING':
         return {
           icon: Flame,
-          label: `In Progress (${masteryPct}%)`,
+          label: `In Progress (${String(masteryPct)}%)`,
           bg: 'rgb(var(--bg-warning-subtle))',
           text: 'rgb(var(--text-warning))',
           border: 'rgb(var(--border-warning))',
@@ -310,7 +311,7 @@ export function SkillNodeModal({
               </h4>
               <p className="text-xs" style={{ color: 'rgb(var(--text-secondary))' }}>
                 {skill.status === 'LOCKED'
-                  ? `Complete ${skill.missingPrerequisites.length} prerequisite(s) to unlock.`
+                  ? `Complete ${String(skill.missingPrerequisites.length)} prerequisite(s) to unlock.`
                   : 'Interactive lesson with curated video, AI tutor & quiz.'}
               </p>
             </div>
@@ -431,7 +432,7 @@ export function SkillNodeModal({
               <div
                 className="h-full rounded-full transition-all duration-500"
                 style={{
-                  width: `${Math.max(3, masteryPct)}%`,
+                  width: `${String(Math.max(3, masteryPct))}%`,
                   backgroundColor: getMasteryColor(),
                 }}
               />
@@ -460,7 +461,9 @@ export function SkillNodeModal({
                 </p>
               </div>
               <button
-                onClick={() => setShowDiagnostic(!showDiagnostic)}
+                onClick={() => {
+                  setShowDiagnostic(!showDiagnostic)
+                }}
                 className="text-[11px] font-semibold py-1.5 px-3 rounded-lg transition-all"
                 style={{
                   backgroundColor: 'rgb(var(--bg-sunken))',
@@ -491,7 +494,9 @@ export function SkillNodeModal({
                       <button
                         key={idx}
                         disabled={quizSubmitted}
-                        onClick={() => setQuizSelectedOption(idx)}
+                        onClick={() => {
+                          setQuizSelectedOption(idx)
+                        }}
                         className="w-full text-left p-3 rounded-lg text-xs transition-all flex items-start gap-2.5 leading-relaxed"
                         style={{
                           backgroundColor: isCorrect
@@ -539,7 +544,9 @@ export function SkillNodeModal({
                 {!quizSubmitted ? (
                   <button
                     disabled={quizSelectedOption === null || updatingMastery}
-                    onClick={handleDiagnosticSubmit}
+                    onClick={() => {
+                      void handleDiagnosticSubmit()
+                    }}
                     className="w-full py-2.5 px-3 rounded-lg text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2"
                     style={{
                       backgroundColor: 'rgb(var(--bg-brand-primary))',
@@ -590,7 +597,9 @@ export function SkillNodeModal({
               <div className="flex gap-2 pt-1">
                 <button
                   disabled={updatingMastery}
-                  onClick={() => handleTestMastery(true)}
+                  onClick={() => {
+                    void handleTestMastery(true)
+                  }}
                   className="flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-all shadow-sm flex items-center justify-center gap-1.5"
                   style={{
                     backgroundColor: 'rgb(var(--bg-brand-primary))',
@@ -602,7 +611,9 @@ export function SkillNodeModal({
                 </button>
                 <button
                   disabled={updatingMastery}
-                  onClick={() => handleTestMastery(false)}
+                  onClick={() => {
+                    void handleTestMastery(false)
+                  }}
                   className="py-2 px-3 rounded-lg text-xs font-medium transition-all"
                   style={{
                     backgroundColor: 'rgb(var(--bg-sunken))',
@@ -668,7 +679,7 @@ export function SkillNodeModal({
           </div>
 
           {/* Downstream Unlocked Skills */}
-          {skill.dependents && skill.dependents.length > 0 && (
+          {skill.dependents.length > 0 && (
             <div className="space-y-2.5">
               <h4
                 className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5"

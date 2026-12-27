@@ -1,4 +1,4 @@
-export type LlmProviderName = 'mock' | 'openai' | 'anthropic' | 'gemini'
+export type LlmProviderName = 'mock' | 'openai' | 'anthropic' | 'gemini' | 'openrouter'
 
 export class LlmProviderError extends Error {
   constructor(

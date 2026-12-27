@@ -1,5 +1,6 @@
-import { AlertCircle, Zap, Brain } from 'lucide-react'
+import { AlertCircle, Zap, Brain, CheckCircle2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+
 import type { WeakTopicItem } from '../../services/analytics.service'
 
 interface WeakTopicsCardProps {
@@ -11,28 +12,165 @@ export function WeakTopicsCard({ topics }: WeakTopicsCardProps) {
 
   const handlePractice = (topic: WeakTopicItem) => {
     // Navigate to tutor with targeted query or to practice page
-    navigate(`/tutor?skill=${encodeURIComponent(topic.skillSlug)}&mode=REVIEW`)
+    void navigate(`/tutor?skill=${encodeURIComponent(topic.skillSlug)}&mode=REVIEW`)
   }
 
-  if (!topics || topics.length === 0) {
+  if (topics.length === 0) {
     return (
       <section className="weak-topics" aria-label="Priority revision topics">
-        <div className="weak-topics__head">
-          <div className="weak-topics__title-group">
-            <div
-              className="weak-topics__icon"
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            height: '100%',
+            justifyContent: 'space-between',
+            gap: '20px',
+          }}
+        >
+          <div className="weak-topics__head">
+            <div className="weak-topics__title-group">
+              <div
+                className="weak-topics__icon"
+                style={{
+                  backgroundColor: 'rgb(var(--bg-success-subtle))',
+                  color: 'rgb(var(--text-success))',
+                  border: '1px solid rgb(var(--border-success-subtle))',
+                }}
+              >
+                <Brain style={{ width: 18, height: 18 }} />
+              </div>
+              <div>
+                <h3 className="study-heatmap__title">Weak Topics & Priority Revision</h3>
+                <p className="study-heatmap__desc">
+                  Ranked by mastery gap and spaced retention decay
+                </p>
+              </div>
+            </div>
+
+            <span
               style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '4px 10px',
+                borderRadius: '9999px',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                fontVariantNumeric: 'tabular-nums',
                 backgroundColor: 'rgb(var(--bg-success-subtle))',
+                color: 'rgb(var(--text-success))',
+                border: '1px solid rgb(var(--border-success-subtle))',
+              }}
+            >
+              ✦ 0 Critical Gaps
+            </span>
+          </div>
+
+          <div
+            style={{
+              padding: '28px 24px',
+              borderRadius: '16px',
+              background:
+                'linear-gradient(135deg, rgb(var(--bg-success-subtle) / 0.55) 0%, rgb(var(--bg-info-subtle) / 0.35) 100%)',
+              border: '1px solid rgb(var(--border-success-subtle))',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+              gap: '14px',
+            }}
+          >
+            <div
+              style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '16px',
+                backgroundColor: 'rgb(var(--bg-success-subtle))',
+                border: '1px solid rgb(var(--border-success))',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 color: 'rgb(var(--text-success))',
               }}
             >
-              <Brain style={{ width: 18, height: 18 }} />
+              <CheckCircle2 style={{ width: '24px', height: '24px' }} />
             </div>
+
             <div>
-              <h3 className="study-heatmap__title">Weak Topics & Priority Revision</h3>
-              <p className="study-heatmap__desc">
-                No critical weak areas detected. All active skills are proficient!
+              <h4
+                style={{
+                  fontSize: '1.0625rem',
+                  lineHeight: '1.5rem',
+                  fontWeight: 600,
+                  color: 'rgb(var(--text-primary))',
+                  margin: '0 0 6px 0',
+                }}
+              >
+                All Tracked Skills Are Proficient
+              </h4>
+              <p
+                style={{
+                  fontSize: '0.8125rem',
+                  color: 'rgb(var(--text-secondary))',
+                  margin: 0,
+                  maxWidth: '380px',
+                  lineHeight: 1.5,
+                }}
+              >
+                Your cognitive learner model has detected zero critical forgetting triggers. All
+                active curriculum skills are meeting or exceeding mastery thresholds.
               </p>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                gap: '8px',
+                flexWrap: 'wrap',
+                justifyContent: 'center',
+                marginTop: '4px',
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '0.75rem',
+                  fontWeight: 500,
+                  fontVariantNumeric: 'tabular-nums',
+                  padding: '4px 10px',
+                  borderRadius: '8px',
+                  backgroundColor: 'rgb(var(--bg-sunken))',
+                  border: '1px solid rgb(var(--border-subtle))',
+                  color: 'rgb(var(--text-secondary))',
+                }}
+              >
+                100% Health
+              </span>
+              <span
+                style={{
+                  fontSize: '0.75rem',
+                  fontWeight: 500,
+                  padding: '4px 10px',
+                  borderRadius: '8px',
+                  backgroundColor: 'rgb(var(--bg-sunken))',
+                  border: '1px solid rgb(var(--border-subtle))',
+                  color: 'rgb(var(--text-secondary))',
+                }}
+              >
+                Zero Retention Blockers
+              </span>
+              <span
+                style={{
+                  fontSize: '0.75rem',
+                  fontWeight: 500,
+                  padding: '4px 10px',
+                  borderRadius: '8px',
+                  backgroundColor: 'rgb(var(--bg-sunken))',
+                  border: '1px solid rgb(var(--border-subtle))',
+                  color: 'rgb(var(--text-secondary))',
+                }}
+              >
+                Spaced Recall Ready
+              </span>
             </div>
           </div>
         </div>
@@ -92,7 +230,7 @@ export function WeakTopicsCard({ topics }: WeakTopicsCardProps) {
                       <div
                         className="weak-topics__bar-fill"
                         style={{
-                          width: `${Math.max(5, t.score)}%`,
+                          width: `${String(Math.max(5, t.score))}%`,
                           backgroundColor: barColor,
                         }}
                       />
@@ -102,7 +240,10 @@ export function WeakTopicsCard({ topics }: WeakTopicsCardProps) {
                 </div>
 
                 <button
-                  onClick={() => handlePractice(t)}
+                  type="button"
+                  onClick={() => {
+                    handlePractice(t)
+                  }}
                   className="weak-topics__btn"
                   title="Start a focused review session"
                 >

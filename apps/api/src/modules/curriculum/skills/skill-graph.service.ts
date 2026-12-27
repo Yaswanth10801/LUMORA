@@ -1,11 +1,14 @@
 import { BadRequestException, Inject, Injectable, OnModuleInit, Optional } from '@nestjs/common'
 
 import { ValidationError } from '../../../common/errors/app-error'
+import { SkillRelationshipType } from '../../../generated/prisma/enums'
 import { PrismaService } from '../../../infra/prisma/prisma.service'
 
 import { BACKEND_ENGINEERING_SKILLS } from './backend-skills.seed'
 import { DagValidatorService } from './dag-validator.service'
 import { COMPREHENSIVE_KNOWLEDGE_GRAPH_SEEDS, type SeedSkillItem } from './knowledge-graph.seed'
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 export interface GraphSkillNode {
   id: string
@@ -70,6 +73,30 @@ export interface PersonalizedGraphPayload {
     overallMasteryPct: number
   }
   nextRecommendedSkill: PersonalizedSkillNode | null
+}
+
+interface SkillWithRelations {
+  id: string
+  slug: string
+  name: string
+  description: string
+  domain: string
+  subject?: string | null
+  skillType?: string | null
+  difficulty: number
+  estimatedMinutes: number
+  learningObjectives: unknown
+  incomingRelations?: {
+    relationshipType: string
+    sourceSkill?: { slug: string } | null
+  }[]
+  outgoingRelations?: {
+    id?: string
+    relationshipType: string
+    strength: number
+    targetSkill?: { slug: string } | null
+  }[]
+  prerequisites?: (string | { prerequisite?: { slug: string } | null })[]
 }
 
 @Injectable()
@@ -196,7 +223,7 @@ export class SkillGraphService implements OnModuleInit {
             include: { targetSkill: true },
           },
         },
-      } as any)) as any[]
+      })) as unknown as SkillWithRelations[]
 
       if (skills.length === 0) {
         this.populateInMemorySeeds()
@@ -209,18 +236,20 @@ export class SkillGraphService implements OnModuleInit {
       for (const s of skills) {
         const prereqs: string[] = s.incomingRelations
           ? s.incomingRelations
-              .filter((r: any) => r.relationshipType === 'PREREQUISITE')
-              .map((r: any) => r.sourceSkill?.slug)
-              .filter(Boolean)
+              .filter((r) => r.relationshipType === 'PREREQUISITE')
+              .map((r) => r.sourceSkill?.slug)
+              .filter((slug): slug is string => Boolean(slug))
           : Array.isArray(s.prerequisites)
-            ? s.prerequisites.map((p: any) => p.prerequisite?.slug ?? p).filter(Boolean)
+            ? s.prerequisites
+                .map((p) => (typeof p === 'string' ? p : p.prerequisite?.slug))
+                .filter((slug): slug is string => Boolean(slug))
             : []
 
         const dependents: string[] = s.outgoingRelations
           ? s.outgoingRelations
-              .filter((r: any) => r.relationshipType === 'PREREQUISITE')
-              .map((r: any) => r.targetSkill?.slug)
-              .filter(Boolean)
+              .filter((r) => r.relationshipType === 'PREREQUISITE')
+              .map((r) => r.targetSkill?.slug)
+              .filter((slug): slug is string => Boolean(slug))
           : []
 
         this.nodesBySlug.set(s.slug, {
@@ -242,10 +271,11 @@ export class SkillGraphService implements OnModuleInit {
 
         if (s.outgoingRelations) {
           for (const rel of s.outgoingRelations) {
+            if (!rel.targetSkill?.slug) continue
             this.edges.push({
-              id: rel.id,
+              ...(rel.id ? { id: rel.id } : {}),
               source: s.slug,
-              target: rel.targetSkill?.slug,
+              target: rel.targetSkill.slug,
               relationshipType: rel.relationshipType,
               strength: rel.strength,
             })
@@ -262,15 +292,10 @@ export class SkillGraphService implements OnModuleInit {
         }
       }
 
-      if (this.dagValidator) {
-        const nodeSlugs = [...this.nodesBySlug.keys()]
-        const validation = this.dagValidator.validateDag(nodeSlugs, this.edges)
-        if (validation.hasCycle) {
-          console.error(
-            '[SkillGraphService] Cycle detected in database graph:',
-            validation.cyclePath,
-          )
-        }
+      const nodeSlugs = [...this.nodesBySlug.keys()]
+      const validation = this.dagValidator.validateDag(nodeSlugs, this.edges)
+      if (validation.hasCycle) {
+        console.error('[SkillGraphService] Cycle detected in database graph:', validation.cyclePath)
       }
 
       this.assertAcyclic()
@@ -286,8 +311,8 @@ export class SkillGraphService implements OnModuleInit {
     const adj = new Map<string, string[]>()
 
     for (const [slug, node] of this.nodesBySlug.entries()) {
-      inDegree.set(slug, (node.prerequisites ?? []).length)
-      for (const pre of node.prerequisites ?? []) {
+      inDegree.set(slug, node.prerequisites.length)
+      for (const pre of node.prerequisites) {
         const list = adj.get(pre) ?? []
         list.push(slug)
         adj.set(pre, list)
@@ -324,8 +349,8 @@ export class SkillGraphService implements OnModuleInit {
     const adj = new Map<string, string[]>()
 
     for (const [slug, node] of this.nodesBySlug.entries()) {
-      inDegree.set(slug, (node.prerequisites ?? []).length)
-      for (const pre of node.prerequisites ?? []) {
+      inDegree.set(slug, node.prerequisites.length)
+      for (const pre of node.prerequisites) {
         const list = adj.get(pre) ?? []
         list.push(slug)
         adj.set(pre, list)
@@ -362,7 +387,7 @@ export class SkillGraphService implements OnModuleInit {
     for (const node of this.nodesBySlug.values()) {
       if (masteredSet.has(node.slug)) continue
 
-      const allPrereqsMet = (node.prerequisites ?? []).every((pre) => masteredSet.has(pre))
+      const allPrereqsMet = node.prerequisites.every((pre) => masteredSet.has(pre))
       if (allPrereqsMet) {
         ready.push(node)
       }
@@ -387,7 +412,7 @@ export class SkillGraphService implements OnModuleInit {
       const node = this.nodesBySlug.get(slug)
       if (!node) return
 
-      for (const pre of node.prerequisites ?? []) {
+      for (const pre of node.prerequisites) {
         collectNeeded(pre)
       }
     }
@@ -676,10 +701,10 @@ export class SkillGraphService implements OnModuleInit {
     isSuccess: boolean,
     scorePct?: number,
   ) {
-    const whereClause =
-      skillSlugOrId.length === 36
-        ? { OR: [{ id: skillSlugOrId }, { slug: skillSlugOrId }] }
-        : { slug: skillSlugOrId }
+    const isId = UUID_REGEX.test(skillSlugOrId)
+    const whereClause = isId
+      ? { OR: [{ id: skillSlugOrId }, { slug: skillSlugOrId }] }
+      : { slug: skillSlugOrId }
 
     let skill = await this.prisma.skill.findFirst({
       where: whereClause,
@@ -817,19 +842,20 @@ export class SkillGraphService implements OnModuleInit {
       )
     }
 
+    const resolvedType = relationshipType as SkillRelationshipType
     const created = await this.prisma.skillRelationship.upsert({
       where: {
         sourceSkillId_targetSkillId_relationshipType: {
           sourceSkillId: source.id,
           targetSkillId: target.id,
-          relationshipType: relationshipType as any,
+          relationshipType: resolvedType,
         },
       },
       update: {},
       create: {
         sourceSkillId: source.id,
         targetSkillId: target.id,
-        relationshipType: relationshipType as any,
+        relationshipType: resolvedType,
         strength: 1.0,
       },
     })

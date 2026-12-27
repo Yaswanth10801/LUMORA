@@ -28,23 +28,12 @@ export function ProtectedRoute({
 
   if (isLoading) return <RouteSkeleton />
 
-  const isDemo =
-    import.meta.env.MODE !== 'test' &&
-    (location.pathname.includes('/demo-') ||
-      location.pathname.startsWith('/skills') ||
-      location.pathname.startsWith('/dashboard') ||
-      location.pathname.startsWith('/learn') ||
-      location.pathname.startsWith('/tutor') ||
-      location.pathname.startsWith('/workspace') ||
-      import.meta.env.DEV)
-
   if (user === null) {
-    if (isDemo) return <>{children}</>
     const next = `${location.pathname}${location.search}`
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />
   }
 
-  if (requireOnboarded && !isDemo) {
+  if (requireOnboarded) {
     if (!isHydrated) return <RouteSkeleton />
     if (!isOnboarded) return <Navigate to="/onboarding" replace />
   }

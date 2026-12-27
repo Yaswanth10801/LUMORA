@@ -6,6 +6,7 @@ import {
   GitFork,
   LayoutDashboard,
   LogOut,
+  Menu,
   Moon,
   NotebookPen,
   Search,
@@ -13,13 +14,14 @@ import {
   Sparkles,
   Sun,
   User,
+  X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 
 import { CommandPalette } from '../components/CommandPalette'
-import { GlobalAITutorFloating } from '../components/tutor/GlobalAITutorFloating'
 import { useAuth } from '../features/auth/AuthProvider'
+import { analyticsService } from '../services/analytics.service'
 
 const NAVIGATION = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -38,6 +40,32 @@ export function AppLayout() {
   const navigate = useNavigate()
 
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [navigationOpen, setNavigationOpen] = useState(false)
+  const [streakDays, setStreakDays] = useState(0)
+
+  useEffect(() => {
+    if (!user?.id) {
+      setStreakDays(0)
+      return
+    }
+    let active = true
+    const loadStreak = () => {
+      void analyticsService
+        .getDashboard()
+        .then((dash) => {
+          if (active) setStreakDays(dash.today.currentStreak)
+        })
+        .catch(() => undefined)
+    }
+    loadStreak()
+    window.addEventListener('lumora:analytics-updated', loadStreak)
+    window.addEventListener('focus', loadStreak)
+    return () => {
+      active = false
+      window.removeEventListener('lumora:analytics-updated', loadStreak)
+      window.removeEventListener('focus', loadStreak)
+    }
+  }, [user?.id])
 
   // ⌘K / Ctrl+K keyboard shortcut anywhere in the app
   useEffect(() => {
@@ -101,15 +129,22 @@ export function AppLayout() {
             <span className="island-brand-text">Lumora</span>
           </NavLink>
 
-          <div className="island-divider hidden md:block" />
+          <div className="island-divider island-divider--navigation" />
 
           {/* Navigation Links */}
-          <nav className="island-links hidden md:flex" aria-label="Main Navigation">
+          <nav
+            id="app-navigation"
+            className={`island-links${navigationOpen ? ' is-open' : ''}`}
+            aria-label="Main navigation"
+          >
             {NAVIGATION.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) => `island-link${isActive ? ' is-active' : ''}`}
+                onClick={() => {
+                  setNavigationOpen(false)
+                }}
               >
                 <Icon icon={item.icon} size="sm" />
                 <span>{item.label}</span>
@@ -117,7 +152,7 @@ export function AppLayout() {
             ))}
           </nav>
 
-          <div className="island-divider hidden md:block" />
+          <div className="island-divider island-divider--actions" />
 
           {/* Right Action Icons */}
           <div className="island-actions">
@@ -125,6 +160,7 @@ export function AppLayout() {
             <button
               type="button"
               className="island-action-btn island-search-btn"
+              aria-label="Search Lumora"
               onClick={() => {
                 setPaletteOpen(true)
               }}
@@ -135,14 +171,15 @@ export function AppLayout() {
             </button>
 
             {/* Streak Counter */}
-            <div className="hidden sm:block">
-              <StreakFlame days={12} className="island-streak" />
+            <div className="island-streak-wrap">
+              <StreakFlame days={streakDays} className="island-streak" />
             </div>
 
             {/* Notifications */}
             <button
               type="button"
-              className="island-action-btn hidden sm:flex"
+              className="island-action-btn island-notifications-btn"
+              aria-label="Notification settings"
               title="Notifications"
               onClick={() => {
                 void navigate('/settings/notifications')
@@ -155,6 +192,7 @@ export function AppLayout() {
             <button
               type="button"
               className="island-action-btn"
+              aria-label={resolved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={resolved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               onClick={() => {
                 setMode(resolved === 'dark' ? 'light' : 'dark')
@@ -177,6 +215,18 @@ export function AppLayout() {
                 </button>
               )}
             />
+            <button
+              type="button"
+              className="island-action-btn island-menu-btn"
+              aria-label={navigationOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-controls="app-navigation"
+              aria-expanded={navigationOpen}
+              onClick={() => {
+                setNavigationOpen((open) => !open)
+              }}
+            >
+              <Icon icon={navigationOpen ? X : Menu} size="sm" />
+            </button>
           </div>
         </div>
       </header>
@@ -187,7 +237,7 @@ export function AppLayout() {
       </main>
 
       {/* Mobile Tab Bar */}
-      <nav className="app-tabbar md:hidden" aria-label="Mobile Navigation">
+      <nav className="app-tabbar" aria-label="Mobile navigation">
         {MOBILE_TABS.map((item) => (
           <NavLink
             key={item.to}
@@ -206,9 +256,6 @@ export function AppLayout() {
           setPaletteOpen(false)
         }}
       />
-
-      {/* Floating AI Tutor Dialog for universal access */}
-      <GlobalAITutorFloating />
     </div>
   )
 }

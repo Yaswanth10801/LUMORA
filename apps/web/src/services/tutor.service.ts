@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase'
+import { API_BASE, getAuthHeaders } from '../lib/apiBase'
 
 export type TutorMode = 'EXPLAIN' | 'SOCRATIC' | 'ELI5' | 'DEEP_DIVE' | 'DEBUG' | 'REVIEW'
 
@@ -9,6 +9,7 @@ export interface ChatTutorParams {
   resourceId?: string | undefined
   currentSec?: number | undefined
   signal?: AbortSignal | undefined
+  courseContext?: string | undefined
 }
 
 export interface CitationItem {
@@ -24,6 +25,13 @@ export interface ChatTutorResponse {
   citations: CitationItem[]
 }
 
+export interface TutorAttachmentItem {
+  id: string
+  name: string
+  size: number
+  type: string
+}
+
 export interface TutorMessageItem {
   id: string
   sender: 'USER' | 'TUTOR'
@@ -32,6 +40,18 @@ export interface TutorMessageItem {
   startSec?: number | undefined
   citations?: CitationItem[] | undefined
   createdAt: string
+  attachments?: TutorAttachmentItem[] | undefined
+  savedNoteId?: string | undefined
+  savedNoteTitle?: string | undefined
+}
+
+export interface TutorSessionItem {
+  id: string
+  title: string
+  mode?: TutorMode | undefined
+  resourceId?: string | null | undefined
+  createdAt: string
+  updatedAt: string
 }
 
 export interface QuizQuestionItem {
@@ -81,17 +101,8 @@ export interface LearningMemoryItem {
   createdAt: string
 }
 
-const API_BASE = '/api/v1'
-
 async function getHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (supabase) {
-    const { data } = await supabase.auth.getSession()
-    if (data.session?.access_token) {
-      headers.Authorization = `Bearer ${data.session.access_token}`
-    }
-  }
-  return headers
+  return getAuthHeaders()
 }
 
 export const tutorApiService = {
@@ -113,6 +124,30 @@ export const tutorApiService = {
     const res = await fetch(`${API_BASE}/tutor/sessions/${sessionId}/messages`, { headers })
     if (!res.ok) throw new Error('Failed to fetch session messages')
     return (await res.json()) as TutorMessageItem[]
+  },
+
+  async getSessions(): Promise<TutorSessionItem[]> {
+    try {
+      const headers = await getHeaders()
+      const res = await fetch(`${API_BASE}/tutor/sessions`, { headers })
+      if (!res.ok) return []
+      return (await res.json()) as TutorSessionItem[]
+    } catch {
+      return []
+    }
+  },
+
+  async deleteSession(sessionId: string): Promise<boolean> {
+    try {
+      const headers = await getHeaders()
+      const res = await fetch(`${API_BASE}/tutor/sessions/${encodeURIComponent(sessionId)}`, {
+        method: 'DELETE',
+        headers,
+      })
+      return res.ok
+    } catch {
+      return false
+    }
   },
 
   async generateQuiz(resourceId: string): Promise<QuizResponse> {

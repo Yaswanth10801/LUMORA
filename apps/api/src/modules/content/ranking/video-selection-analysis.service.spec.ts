@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { IntentAnalyzer } from './intent-analyzer'
 import { VideoSelectionAnalysisService } from './video-selection-analysis.service'
+
 import type {
   LearnerContext,
   UserLearningIntent,

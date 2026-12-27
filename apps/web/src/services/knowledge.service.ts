@@ -1,3 +1,5 @@
+import { API_BASE, getAuthHeaders } from '../lib/apiBase'
+
 export interface SearchKnowledgeParams {
   query: string
   scope?: {
@@ -24,13 +26,12 @@ export interface IndexingStatusResult {
   chunkCount: number
 }
 
-const API_BASE = '/api/v1'
-
 export const knowledgeService = {
   async search(params: SearchKnowledgeParams): Promise<HybridSearchResultItem[]> {
+    const headers = await getAuthHeaders()
     const res = await fetch(`${API_BASE}/knowledge/search`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(params),
     })
     if (!res.ok) throw new Error('Search failed')
@@ -38,15 +39,17 @@ export const knowledgeService = {
   },
 
   async getStatus(resourceId: string): Promise<IndexingStatusResult> {
-    const res = await fetch(`${API_BASE}/knowledge/status/${resourceId}`)
+    const headers = await getAuthHeaders()
+    const res = await fetch(`${API_BASE}/knowledge/status/${resourceId}`, { headers })
     if (!res.ok) throw new Error('Failed to get indexing status')
     return (await res.json()) as IndexingStatusResult
   },
 
   async reindex(resourceId: string): Promise<{ createdCount: number }> {
+    const headers = await getAuthHeaders()
     const res = await fetch(`${API_BASE}/knowledge/admin/reindex`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ resourceId }),
     })
     if (!res.ok) throw new Error('Failed to reindex resource')

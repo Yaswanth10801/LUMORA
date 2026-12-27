@@ -1,4 +1,4 @@
-import { RoadmapTrack } from './types'
+import { type RoadmapTrack } from './types'
 
 export const AI_ENGINEER_TRACK: RoadmapTrack = {
   id: 'ai-engineer',

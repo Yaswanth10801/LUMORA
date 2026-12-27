@@ -12,7 +12,9 @@
  * corresponding option in `SupabaseTokenService` were dropped.
  */
 
-import { SignJWT, UnsecuredJWT } from 'jose'
+import { createServer } from 'node:http'
+
+import { exportJWK, generateKeyPair, SignJWT, UnsecuredJWT } from 'jose'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { loadEnv, resetEnvForTesting } from '../../config/env.config'
@@ -208,5 +210,92 @@ describe('SupabaseTokenService with a trailing slash on SUPABASE_URL', () => {
     const service = new SupabaseTokenService()
 
     await expect(service.verify(await mintToken())).resolves.toMatchObject({ id: USER_ID })
+  })
+})
+
+describe('SupabaseTokenService with asymmetric ES256 JWKS tokens', () => {
+  afterAll(() => {
+    resetEnvForTesting()
+  })
+
+  it('verifies a valid ES256 token signed by the project JWKS key', async () => {
+    const { publicKey, privateKey } = await generateKeyPair('ES256')
+    const { privateKey: otherPrivateKey } = await generateKeyPair('ES256')
+    const publicJwk = await exportJWK(publicKey)
+    const kid = 'test-es256-kid'
+    const jwksBody = JSON.stringify({
+      keys: [{ ...publicJwk, kid, alg: 'ES256', use: 'sig' }],
+    })
+
+    const server = createServer((req, res) => {
+      if (req.url === '/auth/v1/.well-known/jwks.json') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(jwksBody)
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve)
+    })
+
+    try {
+      const address = server.address()
+      const port = typeof address === 'object' && address !== null ? address.port : 0
+      const localUrl = `http://127.0.0.1:${String(port)}`
+      const localIssuer = `${localUrl}/auth/v1`
+
+      installEnv({ SUPABASE_URL: localUrl })
+      const service = new SupabaseTokenService()
+
+      const validToken = await new SignJWT({
+        sub: USER_ID,
+        email: 'google-user@example.com',
+        user_metadata: { name: 'Google User', picture: 'https://cdn/pic.png' },
+      })
+        .setProtectedHeader({ alg: 'ES256', kid })
+        .setIssuedAt()
+        .setIssuer(localIssuer)
+        .setAudience('authenticated')
+        .setExpirationTime('1h')
+        .sign(privateKey)
+
+      await expect(service.verify(validToken)).resolves.toEqual({
+        id: USER_ID,
+        email: 'google-user@example.com',
+        name: 'Google User',
+        avatarUrl: 'https://cdn/pic.png',
+      })
+
+      const forgedToken = await new SignJWT({ sub: USER_ID })
+        .setProtectedHeader({ alg: 'ES256', kid })
+        .setIssuedAt()
+        .setIssuer(localIssuer)
+        .setAudience('authenticated')
+        .setExpirationTime('1h')
+        .sign(otherPrivateKey)
+
+      await expect(service.verify(forgedToken)).rejects.toBeInstanceOf(InvalidTokenError)
+
+      const { privateKey: rsaKey } = await generateKeyPair('RS256')
+      const disallowedAlgToken = await new SignJWT({ sub: USER_ID })
+        .setProtectedHeader({ alg: 'RS256', kid })
+        .setIssuedAt()
+        .setIssuer(localIssuer)
+        .setAudience('authenticated')
+        .setExpirationTime('1h')
+        .sign(rsaKey)
+
+      await expect(service.verify(disallowedAlgToken)).rejects.toBeInstanceOf(InvalidTokenError)
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        server.close((err) => {
+          if (err) reject(err)
+          else resolve()
+        })
+      })
+    }
   })
 })

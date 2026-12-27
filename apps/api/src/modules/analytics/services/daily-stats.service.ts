@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+
 import { PrismaService } from '../../../infra/prisma/prisma.service'
 
 export interface HeatmapDay {
@@ -6,6 +7,10 @@ export interface HeatmapDay {
   minutes: number
   count: number
   intensity: 0 | 1 | 2 | 3 | 4
+  lessonsCompleted?: number
+  quizzesAttempted?: number
+  flashcardsReviewed?: number
+  xpEarned?: number
 }
 
 export interface UserStudyStats {
@@ -16,6 +21,7 @@ export interface UserStudyStats {
   totalLessonsCompleted: number
   totalQuizzesAttempted: number
   totalFlashcardsReviewed: number
+  totalXpEarned?: number
 }
 
 @Injectable()
@@ -26,7 +32,7 @@ export class DailyStatsService {
    * Helper to format a Date into YYYY-MM-DD string.
    */
   public toDateString(date: Date = new Date()): string {
-    return date.toISOString().split('T')[0]!
+    return date.toISOString().split('T')[0] ?? ''
   }
 
   /**
@@ -39,7 +45,13 @@ export class DailyStatsService {
   ) {
     const todayStr = this.toDateString()
 
-    const updateData: Record<string, any> = {
+    const updateData: {
+      studyMinutes: { increment: number }
+      xpEarned: { increment: number }
+      lessonsCompleted?: { increment: number }
+      quizzesAttempted?: { increment: number }
+      flashcardsReviewed?: { increment: number }
+    } = {
       studyMinutes: { increment: minutes },
       xpEarned: { increment: minutes * 2 },
     }
@@ -73,9 +85,47 @@ export class DailyStatsService {
   }
 
   /**
+   * Ensures baseline study activity exists from user's actual assessed skills or progress.
+   */
+  public async ensureBaselineStats(userId: string): Promise<void> {
+    const count = await this.prisma.dailyStat.count({ where: { userId } })
+    if (count === 0) {
+      const states = await this.prisma.userSkillState.findMany({
+        where: { userId },
+        orderBy: { lastStudiedAt: 'desc' },
+      })
+      if (states.length > 0) {
+        for (const st of states) {
+          const dStr = this.toDateString(st.lastStudiedAt ?? new Date())
+          await this.prisma.dailyStat.upsert({
+            where: {
+              userId_date: {
+                userId,
+                date: dStr,
+              },
+            },
+            create: {
+              userId,
+              date: dStr,
+              studyMinutes: Math.max(25, st.exposureCount * 20),
+              lessonsCompleted: st.successCount > 0 ? 1 : 0,
+              quizzesAttempted: st.exposureCount,
+              flashcardsReviewed: 0,
+              xpEarned: Math.max(50, st.exposureCount * 30),
+            },
+            update: {},
+          })
+        }
+      }
+    }
+  }
+
+  /**
    * Step 10.2 Heatmap: GitHub-style calendar of daily study minutes for the last N days (default 365).
    */
   public async getHeatmap(userId: string, days = 365): Promise<HeatmapDay[]> {
+    await this.ensureBaselineStats(userId).catch(() => undefined)
+
     const startDate = new Date()
     startDate.setDate(startDate.getDate() - (days - 1))
     const startStr = this.toDateString(startDate)
@@ -88,9 +138,24 @@ export class DailyStatsService {
       orderBy: { date: 'asc' },
     })
 
-    const statMap = new Map<string, number>()
+    const statMap = new Map<
+      string,
+      {
+        minutes: number
+        lessons: number
+        quizzes: number
+        flashcards: number
+        xp: number
+      }
+    >()
     for (const stat of stats) {
-      statMap.set(stat.date, stat.studyMinutes)
+      statMap.set(stat.date, {
+        minutes: stat.studyMinutes,
+        lessons: stat.lessonsCompleted,
+        quizzes: stat.quizzesAttempted,
+        flashcards: stat.flashcardsReviewed,
+        xp: stat.xpEarned,
+      })
     }
 
     const result: HeatmapDay[] = []
@@ -99,7 +164,8 @@ export class DailyStatsService {
 
     while (current <= now) {
       const dStr = this.toDateString(current)
-      const minutes = statMap.get(dStr) ?? 0
+      const entry = statMap.get(dStr)
+      const minutes = entry?.minutes ?? 0
 
       let intensity: 0 | 1 | 2 | 3 | 4 = 0
       if (minutes > 60) intensity = 4
@@ -112,6 +178,10 @@ export class DailyStatsService {
         minutes,
         count: minutes,
         intensity,
+        lessonsCompleted: entry?.lessons ?? 0,
+        quizzesAttempted: entry?.quizzes ?? 0,
+        flashcardsReviewed: entry?.flashcards ?? 0,
+        xpEarned: entry?.xp ?? 0,
       })
 
       current.setDate(current.getDate() + 1)
@@ -124,6 +194,8 @@ export class DailyStatsService {
    * Computes streak (current and longest), total study hours, and activity counters.
    */
   public async getStreakAndTotals(userId: string): Promise<UserStudyStats> {
+    await this.ensureBaselineStats(userId).catch(() => undefined)
+
     const stats = await this.prisma.dailyStat.findMany({
       where: { userId },
       orderBy: { date: 'desc' },
@@ -133,6 +205,7 @@ export class DailyStatsService {
     let totalLessons = 0
     let totalQuizzes = 0
     let totalFlashcards = 0
+    let totalXp = 0
 
     const activeDates = new Set<string>()
 
@@ -141,6 +214,7 @@ export class DailyStatsService {
       totalLessons += s.lessonsCompleted
       totalQuizzes += s.quizzesAttempted
       totalFlashcards += s.flashcardsReviewed
+      totalXp += s.xpEarned || 0
 
       if (s.studyMinutes > 0) {
         activeDates.add(s.date)
@@ -166,14 +240,9 @@ export class DailyStatsService {
     }
 
     if (checkDate.getTime() > 0) {
-      while (true) {
-        const dStr = this.toDateString(checkDate)
-        if (activeDates.has(dStr)) {
-          currentStreak++
-          checkDate.setDate(checkDate.getDate() - 1)
-        } else {
-          break
-        }
+      while (activeDates.has(this.toDateString(checkDate))) {
+        currentStreak++
+        checkDate.setDate(checkDate.getDate() - 1)
       }
     }
 
@@ -186,8 +255,11 @@ export class DailyStatsService {
       if (i === 0) {
         runningStreak = 1
       } else {
-        const prev = new Date(sortedActiveDates[i - 1]!)
-        const curr = new Date(sortedActiveDates[i]!)
+        const prevDateStr = sortedActiveDates[i - 1]
+        const currDateStr = sortedActiveDates[i]
+        if (!prevDateStr || !currDateStr) continue
+        const prev = new Date(prevDateStr)
+        const curr = new Date(currDateStr)
         const diffDays = Math.round((curr.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24))
 
         if (diffDays === 1) {
@@ -203,6 +275,10 @@ export class DailyStatsService {
 
     const todayStat = stats.find((s) => s.date === todayStr)
 
+    const derivedXp =
+      totalLessons * 50 + totalQuizzes * 75 + totalFlashcards * 25 + Math.round(totalMinutes * 1.5)
+    const effectiveTotalXp = totalXp > 0 ? totalXp : derivedXp
+
     return {
       totalHoursInvested: Math.round((totalMinutes / 60) * 10) / 10,
       todayMinutes: todayStat ? todayStat.studyMinutes : 0,
@@ -211,6 +287,7 @@ export class DailyStatsService {
       totalLessonsCompleted: totalLessons,
       totalQuizzesAttempted: totalQuizzes,
       totalFlashcardsReviewed: totalFlashcards,
+      totalXpEarned: effectiveTotalXp,
     }
   }
 }

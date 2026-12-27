@@ -78,7 +78,7 @@ export class ContextBuilderService {
           orderBy: { confidence: 'desc' },
         })
 
-        if (memories && memories.length > 0) {
+        if (memories.length > 0) {
           userMemoriesText =
             'User Background & Memory:\n' +
             memories.map((m) => `- [${m.category}] ${m.content}`).join('\n') +

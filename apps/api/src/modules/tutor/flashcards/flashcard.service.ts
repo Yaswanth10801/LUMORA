@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, NotFoundException } from '@nestjs/common'
 
 import { PrismaService } from '../../../infra/prisma/prisma.service'
 
@@ -115,7 +115,9 @@ export class FlashcardService {
       where: { id: flashcardId },
     })
 
-    if (!card) throw new Error('Flashcard not found')
+    if (card?.userId !== userId) {
+      throw new NotFoundException('Flashcard not found')
+    }
 
     let { interval, easeFactor, repetition } = card
 

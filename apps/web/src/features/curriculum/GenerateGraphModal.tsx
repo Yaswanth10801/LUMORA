@@ -1,5 +1,6 @@
-import { useState } from 'react'
 import { Sparkles, X, AlertCircle, CheckCircle2, Loader2, Compass } from 'lucide-react'
+import { useState } from 'react'
+
 import { skillGraphService } from '../../services/skill-graph.service'
 
 interface GenerateGraphModalProps {
@@ -20,7 +21,7 @@ export function GenerateGraphModal({ isOpen, onClose, onGraphGenerated }: Genera
 
   if (!isOpen) return null
 
-  const handleGenerate = async (e: React.FormEvent) => {
+  const handleGenerate = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!goal.trim()) return
 
@@ -119,7 +120,12 @@ export function GenerateGraphModal({ isOpen, onClose, onGraphGenerated }: Genera
         </div>
 
         {/* Body Form */}
-        <form onSubmit={handleGenerate} className="p-6 space-y-4">
+        <form
+          onSubmit={(e) => {
+            void handleGenerate(e)
+          }}
+          className="p-6 space-y-4"
+        >
           {error && (
             <div
               className="p-3.5 rounded-xl text-xs flex items-start gap-2.5"
@@ -162,7 +168,9 @@ export function GenerateGraphModal({ isOpen, onClose, onGraphGenerated }: Genera
               type="text"
               required
               value={goal}
-              onChange={(e) => setGoal(e.target.value)}
+              onChange={(e) => {
+                setGoal(e.target.value)
+              }}
               placeholder="e.g. Master LangChain, LlamaIndex, Vector Databases and LLM Agents"
               className="w-full px-3.5 py-2.5 rounded-xl text-sm outline-none transition-all"
               style={{
@@ -186,7 +194,9 @@ export function GenerateGraphModal({ isOpen, onClose, onGraphGenerated }: Genera
                 <button
                   key={sg}
                   type="button"
-                  onClick={() => setGoal(sg)}
+                  onClick={() => {
+                    setGoal(sg)
+                  }}
                   className="text-[11px] px-2.5 py-1 rounded-lg text-left transition-all hover:scale-[1.02]"
                   style={{
                     backgroundColor: 'rgb(var(--bg-sunken))',
@@ -210,7 +220,9 @@ export function GenerateGraphModal({ isOpen, onClose, onGraphGenerated }: Genera
               </label>
               <select
                 value={targetLevel}
-                onChange={(e) => setTargetLevel(e.target.value)}
+                onChange={(e) => {
+                  setTargetLevel(e.target.value)
+                }}
                 className="w-full px-3 py-2 rounded-xl text-xs outline-none"
                 style={{
                   backgroundColor: 'rgb(var(--bg-sunken))',
@@ -234,7 +246,9 @@ export function GenerateGraphModal({ isOpen, onClose, onGraphGenerated }: Genera
               <input
                 type="text"
                 value={domain}
-                onChange={(e) => setDomain(e.target.value)}
+                onChange={(e) => {
+                  setDomain(e.target.value)
+                }}
                 placeholder="e.g. AI Engineering"
                 className="w-full px-3 py-2 rounded-xl text-xs outline-none"
                 style={{

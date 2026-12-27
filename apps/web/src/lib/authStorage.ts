@@ -20,6 +20,71 @@
 
 const REFRESH_COOKIE = 'lumora-refresh'
 const REFRESH_COOKIE_MAX_AGE_S = 60 * 60 * 24 * 30
+const STORAGE_OWNER_KEY = 'lumora_storage_owner'
+
+const UNSCOPED_USER_KEYS = [
+  'lumora_active_roadmap_id',
+  'lumora_custom_roadmaps',
+  'lumora_dashboard_cache',
+  'lumora_tutor_sessions',
+  'lumora_tutor_active_session_id',
+]
+
+const UNSCOPED_USER_PREFIXES = ['lumora_workspace_', 'lumora_notes_']
+
+function localStore(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Clears browser caches that are not keyed by user id so one account can never
+ * see another account's cached roadmaps, dashboard, tutor chats, notes, or
+ * workspace data on the same device.
+ */
+export function clearUnscopedUserData(): void {
+  const store = localStore()
+  if (store === null) return
+
+  for (const key of UNSCOPED_USER_KEYS) {
+    store.removeItem(key)
+  }
+
+  const keysToRemove: string[] = []
+  for (let i = 0; i < store.length; i++) {
+    const key = store.key(i)
+    if (key !== null && UNSCOPED_USER_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+      keysToRemove.push(key)
+    }
+  }
+  for (const key of keysToRemove) {
+    store.removeItem(key)
+  }
+}
+
+/**
+ * Tracks which user owns the current browser's unscoped caches and wipes them
+ * immediately whenever a different account signs in or the session ends.
+ */
+export function syncStorageOwner(userId: string | null): void {
+  const store = localStore()
+  if (store === null) return
+
+  if (userId === null) {
+    clearUnscopedUserData()
+    store.removeItem(STORAGE_OWNER_KEY)
+    return
+  }
+
+  const previousOwner = store.getItem(STORAGE_OWNER_KEY)
+  if (previousOwner !== userId) {
+    clearUnscopedUserData()
+    store.setItem(STORAGE_OWNER_KEY, userId)
+  }
+}
 
 const memory = new Map<string, string>()
 
@@ -122,4 +187,6 @@ export function createSplitSessionStorage(sessionKey: string): SplitStorage {
 export function clearPersistedSession(): void {
   memory.clear()
   clearCookie(REFRESH_COOKIE)
+  clearUnscopedUserData()
+  localStore()?.removeItem(STORAGE_OWNER_KEY)
 }

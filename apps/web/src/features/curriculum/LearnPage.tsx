@@ -1,18 +1,56 @@
 import { Button, Card, ProgressRing } from '@lumora/ui'
-import { BookOpen, CheckCircle2, Clock, Plus, Sparkles, Award, ArrowRight } from 'lucide-react'
+import {
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  Plus,
+  Sparkles,
+  Award,
+  ArrowRight,
+  Trash2,
+} from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+
 import { roadmapService } from '../../services/roadmap.service'
-import { ApiRoadmap } from './roadmap/roadmapAdapter'
+
+import { type ApiRoadmap } from './roadmap/roadmapAdapter'
 
 export function LearnPage() {
   const [roadmaps, setRoadmaps] = useState<ApiRoadmap[]>([])
+  const [deletingRoadmap, setDeletingRoadmap] = useState<ApiRoadmap | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
-  useEffect(() => {
+  const loadRoadmaps = () => {
     void roadmapService.listUserRoadmaps().then((list) => {
       setRoadmaps(list)
     })
+  }
+
+  useEffect(() => {
+    loadRoadmaps()
+    const handleDeleted = () => {
+      loadRoadmaps()
+    }
+    window.addEventListener('lumora:roadmap-deleted', handleDeleted)
+    return () => {
+      window.removeEventListener('lumora:roadmap-deleted', handleDeleted)
+    }
   }, [])
+
+  const handleDeleteRoadmap = async () => {
+    if (!deletingRoadmap) return
+    setIsDeleting(true)
+    try {
+      await roadmapService.deleteRoadmap(deletingRoadmap.id)
+      setRoadmaps((prev) => prev.filter((r) => r.id !== deletingRoadmap.id))
+      setDeletingRoadmap(null)
+    } catch (err) {
+      console.error('Failed to delete roadmap', err)
+    } finally {
+      setIsDeleting(false)
+    }
+  }
 
   return (
     <div
@@ -61,8 +99,9 @@ export function LearnPage() {
             style={{
               margin: 0,
               fontSize: '2.25rem',
-              fontWeight: 900,
-              letterSpacing: '-0.03em',
+              fontWeight: 800,
+              lineHeight: 1.3,
+              letterSpacing: '-0.015em',
               color: 'rgb(var(--text-primary))',
             }}
           >
@@ -114,7 +153,7 @@ export function LearnPage() {
           const completedHours = r.completedHours ?? 0
           const totalHours = r.totalHours ?? 10
           const percent = Math.min(100, Math.round((completedHours / (totalHours || 1)) * 100))
-          const completedModules = (r.modules || []).filter((m) => m.isCompleted).length
+          const completedModules = r.modules.filter((m) => m.isCompleted).length
 
           return (
             <Card
@@ -144,25 +183,63 @@ export function LearnPage() {
                 }}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
-                  <span
+                  <div
                     style={{
-                      display: 'inline-flex',
+                      display: 'flex',
                       alignItems: 'center',
-                      gap: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.08em',
-                      padding: '4px 14px',
-                      borderRadius: '999px',
-                      background: 'rgb(var(--bg-brand-primary) / 0.15)',
-                      color: 'rgb(var(--text-brand))',
-                      border: '1px solid rgb(var(--bg-brand-primary) / 0.25)',
-                      width: 'fit-content',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      flexWrap: 'wrap',
                     }}
                   >
-                    {r.domain}
-                  </span>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.08em',
+                        padding: '4px 14px',
+                        borderRadius: '999px',
+                        background: 'rgb(var(--bg-brand-primary) / 0.15)',
+                        color: 'rgb(var(--text-brand))',
+                        border: '1px solid rgb(var(--bg-brand-primary) / 0.25)',
+                        width: 'fit-content',
+                      }}
+                    >
+                      {r.domain}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        setDeletingRoadmap(r)
+                      }}
+                      title="Delete Course"
+                      aria-label={`Delete ${r.title}`}
+                      style={{
+                        background: 'rgb(var(--bg-danger-subtle))',
+                        color: 'rgb(var(--text-danger))',
+                        border: '1px solid rgb(var(--border-danger) / 0.4)',
+                        borderRadius: '999px',
+                        padding: '4px 12px',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
                   <h2
                     style={{
                       margin: '4px 0 0 0',
@@ -292,6 +369,152 @@ export function LearnPage() {
           )
         })}
       </div>
+
+      {/* Confirmation Modal for Course Deletion */}
+      {deletingRoadmap && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: 'rgb(var(--glass-tint) / 0.7)',
+            backdropFilter: 'blur(16px)',
+            WebkitBackdropFilter: 'blur(16px)',
+            padding: '24px',
+          }}
+          onClick={() => {
+            if (!isDeleting) setDeletingRoadmap(null)
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '480px',
+              borderRadius: '24px',
+              background: 'rgb(var(--bg-surface))',
+              border: '1px solid rgb(var(--border-subtle))',
+              boxShadow: '0 25px 60px -12px rgb(var(--glass-shadow) / 0.5)',
+              padding: '32px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '20px',
+            }}
+            onClick={(e) => {
+              e.stopPropagation()
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div
+                style={{
+                  width: '46px',
+                  height: '46px',
+                  borderRadius: '14px',
+                  background: 'rgb(var(--bg-danger-subtle))',
+                  color: 'rgb(var(--text-danger))',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <h3
+                  style={{
+                    margin: 0,
+                    fontSize: '1.25rem',
+                    fontWeight: 800,
+                    color: 'rgb(var(--text-primary))',
+                  }}
+                >
+                  Delete Course?
+                </h3>
+                <span style={{ fontSize: '0.825rem', color: 'rgb(var(--text-secondary))' }}>
+                  This action cannot be undone
+                </span>
+              </div>
+            </div>
+
+            <p
+              style={{
+                margin: 0,
+                fontSize: '0.925rem',
+                lineHeight: 1.6,
+                color: 'rgb(var(--text-secondary))',
+              }}
+            >
+              Are you sure you want to delete{' '}
+              <strong style={{ color: 'rgb(var(--text-primary))' }}>
+                "{deletingRoadmap.title}"
+              </strong>
+              ? All your modules, lessons, notes, and study progress for this course will be
+              removed.
+            </p>
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                alignItems: 'center',
+                gap: '12px',
+                paddingTop: '8px',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setDeletingRoadmap(null)
+                }}
+                disabled={isDeleting}
+                style={{
+                  padding: '10px 20px',
+                  borderRadius: '12px',
+                  background: 'rgb(var(--bg-sunken))',
+                  border: '1px solid rgb(var(--border-subtle))',
+                  color: 'rgb(var(--text-primary))',
+                  fontWeight: 600,
+                  fontSize: '0.875rem',
+                  cursor: isDeleting ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  void handleDeleteRoadmap()
+                }}
+                disabled={isDeleting}
+                style={{
+                  padding: '10px 22px',
+                  borderRadius: '12px',
+                  background: 'rgb(var(--bg-danger-primary))',
+                  border: 'none',
+                  color: 'rgb(var(--text-on-brand))',
+                  fontWeight: 700,
+                  fontSize: '0.875rem',
+                  cursor: isDeleting ? 'not-allowed' : 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  boxShadow: '0 8px 20px -4px rgb(var(--border-danger) / 0.5)',
+                  transition: 'all 0.15s ease',
+                  opacity: isDeleting ? 0.7 : 1,
+                }}
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{isDeleting ? 'Deleting...' : 'Yes, Delete Course'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

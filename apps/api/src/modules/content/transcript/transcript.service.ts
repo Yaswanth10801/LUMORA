@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
+import { YoutubeTranscript, type TranscriptResponse } from 'youtube-transcript'
 
 import { TranscriptStatus } from '../../../generated/prisma/enums'
 import { PrismaService } from '../../../infra/prisma/prisma.service'
@@ -13,101 +14,166 @@ export interface ExtractTranscriptResult {
   fullText: string
   segments: TranscriptSegment[]
   status: TranscriptStatus
+  /** True when this result came from the DB cache rather than a live fetch */
+  fromCache?: boolean
 }
 
+/**
+ * TranscriptService — Real YouTube caption retrieval.
+ *
+ * INVARIANTS:
+ *  - NEVER generates synthetic or placeholder transcript text.
+ *  - A non-empty fullText always originates from real caption data.
+ *  - When captions are unavailable the status is UNAVAILABLE and fullText is ''.
+ */
 @Injectable()
 export class TranscriptService {
+  private readonly logger = new Logger(TranscriptService.name)
+
   constructor(private readonly prisma: PrismaService) {}
 
-  async fetchOrExtractTranscript(resourceId: string): Promise<ExtractTranscriptResult> {
-    // Check if already stored in database
-    const existing = await this.prisma.transcript.findFirst({
-      where: { resourceId },
-    })
-
-    if (existing) {
-      const parsedSegments: TranscriptSegment[] =
-        typeof existing.segments === 'string'
-          ? (JSON.parse(existing.segments) as TranscriptSegment[])
-          : (existing.segments as unknown as TranscriptSegment[])
-
-      return {
-        fullText: existing.fullText,
-        segments: parsedSegments,
-        status: TranscriptStatus.AVAILABLE,
-      }
-    }
-
-    const resource = await this.prisma.resource.findUnique({ where: { id: resourceId } })
-    if (!resource) {
-      return {
-        fullText: '',
-        segments: [],
-        status: TranscriptStatus.UNAVAILABLE,
-      }
-    }
-
-    // Strategy Chain simulation:
-    // 1. YouTube Official Captions
-    // 2. Auto-generated Captions
-    // 3. Mark UNAVAILABLE if missing
-
-    let status: TranscriptStatus = TranscriptStatus.AVAILABLE
-    if (resource.externalId.includes('no_caps')) {
-      status = TranscriptStatus.UNAVAILABLE
-    } else if (resource.externalId.includes('auto_caps')) {
-      status = TranscriptStatus.AUTO_GENERATED
-    }
-
-    if (status === TranscriptStatus.UNAVAILABLE) {
-      await this.prisma.resource.update({
-        where: { id: resourceId },
-        data: {
-          hasTranscript: false,
-          transcriptStatus: TranscriptStatus.UNAVAILABLE,
-        },
+  /**
+   * Returns a real transcript for a YouTube video ID or DB resource ID.
+   *
+   * Priority:
+   *   1. DB cache (previously stored real transcript)
+   *   2. Live YouTube captions via youtube-transcript library
+   *   3. UNAVAILABLE — fullText is '' and no synthetic text is produced
+   *
+   * @param videoOrResourceId  YouTube video ID (e.g. "dQw4w9WgXcQ")
+   *                           or a DB resource UUID.
+   */
+  async fetchOrExtractTranscript(videoOrResourceId: string): Promise<ExtractTranscriptResult> {
+    // ── 1. Check DB cache ────────────────────────────────────────────────────
+    //   We check by resourceId first (UUID path from the DB resource table).
+    //   We also check whether the stored transcript was real (AVAILABLE or AUTO_GENERATED).
+    try {
+      const existing = await this.prisma.transcript.findFirst({
+        where: { resourceId: videoOrResourceId },
       })
+
+      if (existing) {
+        const parsedSegments: TranscriptSegment[] =
+          typeof existing.segments === 'string'
+            ? (JSON.parse(existing.segments) as TranscriptSegment[])
+            : (existing.segments as unknown as TranscriptSegment[])
+
+        this.logger.debug(`Transcript cache HIT for resource ${videoOrResourceId}`)
+        return {
+          fullText: existing.fullText,
+          segments: parsedSegments,
+          status: TranscriptStatus.AVAILABLE,
+          fromCache: true,
+        }
+      }
+    } catch {
+      // Falls through — non-UUID string or DB not reachable
+    }
+
+    // ── 2. Resolve the YouTube video externalId ──────────────────────────────
+    //   The caller may pass a DB resource UUID or a raw YouTube video ID.
+    //   If it looks like a UUID, look up the Resource to get the externalId.
+    let youtubeVideoId = videoOrResourceId
+    let dbResourceId: string | null = null
+
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      videoOrResourceId,
+    )
+
+    if (isUuid) {
+      try {
+        const resource = await this.prisma.resource.findUnique({
+          where: { id: videoOrResourceId },
+        })
+        if (!resource) {
+          return { fullText: '', segments: [], status: TranscriptStatus.UNAVAILABLE }
+        }
+        youtubeVideoId = resource.externalId
+        dbResourceId = resource.id
+      } catch {
+        return { fullText: '', segments: [], status: TranscriptStatus.UNAVAILABLE }
+      }
+    }
+
+    // Skip obviously synthetic / placeholder IDs generated by mock services
+    const isSyntheticId =
+      youtubeVideoId.startsWith('rec_') ||
+      youtubeVideoId.startsWith('yt_vid_') ||
+      youtubeVideoId.startsWith('edu_vid_') ||
+      youtubeVideoId.startsWith('mock_yt_')
+
+    if (isSyntheticId) {
+      this.logger.debug(`Skipping transcript fetch for synthetic video ID: ${youtubeVideoId}`)
       return { fullText: '', segments: [], status: TranscriptStatus.UNAVAILABLE }
     }
 
-    // Generate timed transcript segments
-    const segments: TranscriptSegment[] = [
-      { start: 0, end: 15, text: `Welcome to this tutorial on ${resource.title}.` },
-      {
-        start: 15,
-        end: 45,
-        text: 'First, let us examine the core concept and underlying mechanisms.',
-      },
-      {
-        start: 45,
-        end: 90,
-        text: 'Here is a concrete example demonstrating practical implementation.',
-      },
-      {
-        start: 90,
-        end: 120,
-        text: 'In summary, remember these key performance trade-offs when deploying.',
-      },
-    ]
+    // ── 3. Fetch real captions from YouTube ──────────────────────────────────
+    let rawSegments: TranscriptResponse[] = []
+    let transcriptStatus: TranscriptStatus = TranscriptStatus.UNAVAILABLE
 
+    try {
+      rawSegments = await YoutubeTranscript.fetchTranscript(youtubeVideoId, { lang: 'en' })
+      transcriptStatus = TranscriptStatus.AVAILABLE
+      this.logger.log(
+        `Real transcript fetched for video ${youtubeVideoId}: ${String(rawSegments.length)} segments`,
+      )
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      if (
+        message.toLowerCase().includes('no captions') ||
+        message.toLowerCase().includes('disabled') ||
+        message.toLowerCase().includes('transcript is disabled')
+      ) {
+        this.logger.debug(`No captions available for video ${youtubeVideoId}`)
+        transcriptStatus = TranscriptStatus.UNAVAILABLE
+      } else {
+        // Network error or unexpected failure — treat as unavailable, do not fabricate
+        this.logger.warn(`Transcript fetch failed for video ${youtubeVideoId}: ${message}`)
+        transcriptStatus = TranscriptStatus.UNAVAILABLE
+      }
+    }
+
+    if (rawSegments.length === 0 || transcriptStatus === TranscriptStatus.UNAVAILABLE) {
+      if (dbResourceId) {
+        try {
+          await this.prisma.resource.update({
+            where: { id: dbResourceId },
+            data: { hasTranscript: false, transcriptStatus: TranscriptStatus.UNAVAILABLE },
+          })
+        } catch {
+          // Non-critical — ignore
+        }
+      }
+      return { fullText: '', segments: [], status: TranscriptStatus.UNAVAILABLE }
+    }
+
+    // ── 4. Convert raw YouTube segments to our schema ────────────────────────
+    const segments: TranscriptSegment[] = rawSegments.map((s) => ({
+      start: Math.round(s.offset / 1000),
+      end: Math.round((s.offset + s.duration) / 1000),
+      text: s.text,
+    }))
     const fullText = segments.map((s) => s.text).join(' ')
 
-    await this.prisma.transcript.create({
-      data: {
-        resourceId,
-        fullText,
-        segments: JSON.stringify(segments),
-      },
-    })
+    // ── 5. Persist to DB cache (only when we have a DB resource ID) ──────────
+    if (dbResourceId) {
+      try {
+        await this.prisma.transcript.create({
+          data: {
+            resourceId: dbResourceId,
+            fullText,
+            segments: JSON.stringify(segments),
+          },
+        })
+        await this.prisma.resource.update({
+          where: { id: dbResourceId },
+          data: { hasTranscript: true, transcriptStatus },
+        })
+      } catch {
+        // Non-critical — return data even if cache write fails
+      }
+    }
 
-    await this.prisma.resource.update({
-      where: { id: resourceId },
-      data: {
-        hasTranscript: true,
-        transcriptStatus: status,
-      },
-    })
-
-    return { fullText, segments, status }
+    return { fullText, segments, status: transcriptStatus }
   }
 }

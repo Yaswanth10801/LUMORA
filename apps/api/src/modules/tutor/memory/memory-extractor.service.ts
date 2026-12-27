@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common'
+import { Inject, Injectable, Logger } from '@nestjs/common'
 
 import { PrismaService } from '../../../infra/prisma/prisma.service'
 
@@ -43,7 +43,7 @@ interface DB {
 export class MemoryExtractorService {
   private readonly logger = new Logger(MemoryExtractorService.name)
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   private get db(): DB {
     return this.prisma as unknown as DB
@@ -103,5 +103,102 @@ export class MemoryExtractorService {
 
     this.logger.log(`Deleted memory ${memoryId} for user ${userId}`)
     return true
+  }
+
+  /**
+   * Identifies durable learner signals (misconceptions, weaknesses, strengths, preferences)
+   * from conversational interaction and records them if present.
+   */
+  public async extractAndRecordSignals(
+    userId: string,
+    userQuery: string,
+    _tutorReply?: string,
+  ): Promise<LearningMemoryData[]> {
+    if (!userId || !userQuery || userQuery.trim().length === 0) {
+      return []
+    }
+
+    const trimmed = userQuery.trim()
+    const recorded: LearningMemoryData[] = []
+
+    // 1. Check for Misconceptions
+    const misconceptionMatch =
+      /i (?:think|thought|believe)\s+(?:that\s+)?(every\s+[^?,.!]+?\s+(?:must|needs? to|always)\s+[^?,.!]+)/i.exec(
+        trimmed,
+      ) ??
+      /i (?:think|thought|believe)\s+(?:that\s+)?([^?,.!]+?\s+always\s+(?:requires?|needs?|must use|has|have)\s+[^?,.!]+)/i.exec(
+        trimmed,
+      ) ??
+      /doesn't\s+([^?,.!]+?\s+always\s+(?:require|need|must|have)\s+[^?,.!]+)/i.exec(trimmed) ??
+      /isn't\s+(?:it true that\s+)?([^?,.!]+?\s+always\s+[^?,.!]+)/i.exec(trimmed)
+
+    if (misconceptionMatch?.[1]) {
+      const cleanContent = misconceptionMatch[1].trim()
+      if (cleanContent.length > 5) {
+        const mem = await this.recordMemory({
+          userId,
+          category: 'misconception',
+          content: cleanContent,
+          confidence: 0.9,
+        })
+        recorded.push(mem)
+      }
+    }
+
+    // 2. Check for Weaknesses
+    const weaknessMatch =
+      /i (?:don't|do not)\s+understand\s+([^?,.!]+)/i.exec(trimmed) ??
+      /i (?:struggle|have trouble|am struggling)\s+with\s+([^?,.!]+)/i.exec(trimmed) ??
+      /i(?:'m| am)\s+confused\s+(?:about|by)\s+([^?,.!]+)/i.exec(trimmed)
+
+    if (weaknessMatch?.[1]) {
+      const cleanContent = weaknessMatch[1].trim()
+      if (cleanContent.length > 3) {
+        const mem = await this.recordMemory({
+          userId,
+          category: 'weakness',
+          content: cleanContent,
+          confidence: 0.85,
+        })
+        recorded.push(mem)
+      }
+    }
+
+    // 3. Check for Strengths / Prior Understanding
+    const strengthMatch =
+      /i already\s+(?:understand|know|mastered)\s+([^?,.!]+)/i.exec(trimmed) ??
+      /i(?:'m| am)\s+(?:confident|comfortable)\s+with\s+([^?,.!]+)/i.exec(trimmed) ??
+      /i have (?:a )?strong\s+([^?,.!]+)\s+(?:ability|skill|foundation)/i.exec(trimmed)
+
+    if (strengthMatch?.[1]) {
+      const cleanContent = strengthMatch[1].trim()
+      if (cleanContent.length > 3) {
+        const mem = await this.recordMemory({
+          userId,
+          category: 'strength',
+          content: cleanContent,
+          confidence: 0.85,
+        })
+        recorded.push(mem)
+      }
+    }
+
+    // 4. Check for Preferences
+    const prefMatch = /i (?:prefer|learn best with|learn best by)\s+([^?,.!]+)/i.exec(trimmed)
+
+    if (prefMatch?.[1]) {
+      const cleanContent = prefMatch[1].trim()
+      if (cleanContent.length > 3) {
+        const mem = await this.recordMemory({
+          userId,
+          category: 'preference',
+          content: cleanContent,
+          confidence: 0.8,
+        })
+        recorded.push(mem)
+      }
+    }
+
+    return recorded
   }
 }

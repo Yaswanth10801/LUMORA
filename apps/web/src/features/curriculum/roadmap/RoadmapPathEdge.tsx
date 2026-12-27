@@ -1,4 +1,4 @@
-import { BaseEdge, EdgeProps, getBezierPath } from '@xyflow/react'
+import { BaseEdge, type EdgeProps, getBezierPath } from '@xyflow/react'
 
 export interface RoadmapEdgeData extends Record<string, unknown> {
   isCompleted?: boolean
@@ -19,7 +19,7 @@ export function RoadmapPathEdge({
   data,
   markerEnd,
 }: EdgeProps) {
-  const edgeData = (data as RoadmapEdgeData) || {}
+  const edgeData = (data as RoadmapEdgeData | undefined) ?? {}
   const isCompleted = edgeData.isCompleted
   const isActive = edgeData.isActive
   const isHighlighted = edgeData.isHighlighted

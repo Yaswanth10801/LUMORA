@@ -24,7 +24,9 @@ import { ZodValidationPipe } from './common/pipes/zod-validation.pipe'
 import type { INestApplication } from '@nestjs/common'
 
 // Support BigInt serialization in JSON responses (e.g. viewCount, likeCount on Resource)
-;(BigInt.prototype as any).toJSON = function () {
+;(BigInt.prototype as unknown as { toJSON: (this: bigint) => number | string }).toJSON = function (
+  this: bigint,
+): number | string {
   const n = Number(this)
   return Number.isSafeInteger(n) ? n : this.toString()
 }

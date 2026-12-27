@@ -4,7 +4,7 @@ import type { AuthenticatedRequest, AuthenticatedUser } from '../authenticated-r
 import type { ExecutionContext } from '@nestjs/common'
 
 export const CurrentUser = createParamDecorator(
-  (_data: unknown, context: ExecutionContext): AuthenticatedUser => {
+  (field: keyof AuthenticatedUser | undefined, context: ExecutionContext): unknown => {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>()
 
     if (request.user === undefined) {
@@ -13,6 +13,6 @@ export const CurrentUser = createParamDecorator(
       )
     }
 
-    return request.user
+    return field === undefined ? request.user : request.user[field]
   },
 )

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lumora Architecture</title>
+    <style>
+      :root { color-scheme: light; }
+      body { margin: 0; background: #f8fafc; color: #172033; font-family: Arial, sans-serif; }
+      main { width: min(1500px, calc(100vw - 48px)); margin: 24px auto; }
+      h1 { margin: 0 0 8px; font-size: 30px; }
+      p { margin: 0 0 20px; color: #526078; }
+      svg { width: 100%; height: auto; background: #ffffff; border: 1px solid #d8dee9; border-radius: 12px; }
+      .title { font-size: 18px; font-weight: 700; fill: #172033; }
+      .label { font-size: 14px; font-weight: 700; fill: #172033; }
+      .body { font-size: 12px; fill: #44506a; }
+      .note { font-size: 11px; fill: #667085; }
+      .node { stroke-width: 1.5; }
+      .client { fill: #eaf2ff; stroke: #3b82f6; }
+      .api { fill: #ecfdf3; stroke: #16a34a; }
+      .feature { fill: #f5f3ff; stroke: #7c3aed; }
+      .data { fill: #fff7ed; stroke: #ea580c; }
+      .external { fill: #fff1f2; stroke: #e11d48; }
+      .worker { fill: #f0fdfa; stroke: #0f766e; }
+      .arrow { fill: none; stroke: #64748b; stroke-width: 1.7; marker-end: url(#arrow); }
+      .dashed { stroke-dasharray: 5 5; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Lumora — implemented system architecture</h1>
+      <p>React client, NestJS domain API, specialised learning services, and managed infrastructure.</p>
+      <svg viewBox="0 0 1440 910" role="img" aria-labelledby="diagram-title diagram-desc">
+        <title id="diagram-title">Lumora architecture</title>
+        <desc id="diagram-desc">A layered system: browser client to API, feature modules, AI services, data stores, workers, and external services.</desc>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" /></marker>
+        </defs>
+
+        <!-- Connectors, drawn before nodes -->
+        <path class="arrow" d="M720 145 L720 210" />
+        <path class="arrow" d="M720 318 L720 370" />
+        <path class="arrow" d="M515 475 L280 560" />
+        <path class="arrow" d="M590 475 L580 560" />
+        <path class="arrow" d="M720 475 L850 560" />
+        <path class="arrow" d="M860 475 L1160 560" />
+        <path class="arrow" d="M765 475 L720 700" />
+        <path class="arrow dashed" d="M1040 615 L1040 760" />
+        <path class="arrow dashed" d="M850 615 L850 760" />
+        <path class="arrow" d="M1250 615 L1250 760" />
+
+        <!-- Client layer -->
+        <rect x="470" y="50" width="500" height="95" rx="12" class="node client" />
+        <text x="720" y="84" text-anchor="middle" class="title">Browser Client — React + Vite</text>
+        <text x="720" y="110" text-anchor="middle" class="body">Dashboard · Roadmaps · Skill Graph · Lesson Player · Tutor · Analytics</text>
+        <text x="720" y="130" text-anchor="middle" class="note">Protected routes; Supabase session handling; API client sends JWT</text>
+
+        <!-- API edge -->
+        <rect x="310" y="210" width="820" height="108" rx="12" class="node api" />
+        <text x="720" y="242" text-anchor="middle" class="title">NestJS API — application boundary</text>
+        <text x="720" y="267" text-anchor="middle" class="body">Controllers → Zod validation → authentication/roles → rate limiting → domain services</text>
+        <text x="720" y="291" text-anchor="middle" class="note">Logging interceptor and exception filter provide safe, traceable API responses</text>
+
+        <!-- Feature modules -->
+        <text x="720" y="354" text-anchor="middle" class="title">Core feature modules</text>
+        <rect x="70" y="370" width="215" height="105" rx="10" class="node feature" />
+        <text x="177" y="401" text-anchor="middle" class="label">Curriculum</text>
+        <text x="177" y="425" text-anchor="middle" class="body">Goals · roadmaps · DAG</text>
+        <text x="177" y="445" text-anchor="middle" class="body">learner model · skill gaps</text>
+
+        <rect x="315" y="370" width="215" height="105" rx="10" class="node feature" />
+        <text x="422" y="401" text-anchor="middle" class="label">Content Retrieval</text>
+        <text x="422" y="425" text-anchor="middle" class="body">YouTube · transcripts</text>
+        <text x="422" y="445" text-anchor="middle" class="body">query plan · ranking</text>
+
+        <rect x="560" y="370" width="215" height="105" rx="10" class="node feature" />
+        <text x="667" y="401" text-anchor="middle" class="label">Knowledge + Tutor</text>
+        <text x="667" y="425" text-anchor="middle" class="body">Chunking · RAG · citations</text>
+        <text x="667" y="445" text-anchor="middle" class="body">quiz · flashcards · exercises</text>
+
+        <rect x="805" y="370" width="215" height="105" rx="10" class="node feature" />
+        <text x="912" y="401" text-anchor="middle" class="label">Analytics + Workspace</text>
+        <text x="912" y="425" text-anchor="middle" class="body">mastery · retention · reports</text>
+        <text x="912" y="445" text-anchor="middle" class="body">notes · highlights · bookmarks</text>
+
+        <rect x="1050" y="370" width="215" height="105" rx="10" class="node feature" />
+        <text x="1157" y="401" text-anchor="middle" class="label">AI Platform</text>
+        <text x="1157" y="425" text-anchor="middle" class="body">model router · prompts</text>
+        <text x="1157" y="445" text-anchor="middle" class="body">safety · quotas · observability</text>
+
+        <!-- Infrastructure -->
+        <text x="720" y="536" text-anchor="middle" class="title">Infrastructure and external integrations</text>
+        <rect x="90" y="560" width="235" height="110" rx="10" class="node data" />
+        <text x="207" y="592" text-anchor="middle" class="label">Supabase / PostgreSQL</text>
+        <text x="207" y="616" text-anchor="middle" class="body">Prisma · application data</text>
+        <text x="207" y="636" text-anchor="middle" class="body">Auth · Storage · pgvector</text>
+
+        <rect x="445" y="560" width="235" height="110" rx="10" class="node data" />
+        <text x="562" y="592" text-anchor="middle" class="label">Redis + Queue</text>
+        <text x="562" y="616" text-anchor="middle" class="body">Cache · rate limits</text>
+        <text x="562" y="636" text-anchor="middle" class="body">background job dispatch</text>
+
+        <rect x="735" y="560" width="230" height="110" rx="10" class="node external" />
+        <text x="850" y="592" text-anchor="middle" class="label">AI Providers</text>
+        <text x="850" y="616" text-anchor="middle" class="body">OpenAI · Anthropic · Gemini</text>
+        <text x="850" y="636" text-anchor="middle" class="body">OpenRouter routing option</text>
+
+        <rect x="1045" y="560" width="230" height="110" rx="10" class="node external" />
+        <text x="1160" y="592" text-anchor="middle" class="label">YouTube + Email</text>
+        <text x="1160" y="616" text-anchor="middle" class="body">Video Data API · captions</text>
+        <text x="1160" y="636" text-anchor="middle" class="body">notifications and delivery</text>
+
+        <!-- Workers -->
+        <rect x="565" y="700" width="310" height="110" rx="10" class="node worker" />
+        <text x="720" y="732" text-anchor="middle" class="label">Background Workers</text>
+        <text x="720" y="756" text-anchor="middle" class="body">Transcript indexing · embeddings · report jobs · deferred AI work</text>
+        <text x="720" y="780" text-anchor="middle" class="note">Keeps slow work off interactive API requests</text>
+
+        <!-- Legend -->
+        <rect x="120" y="850" width="1200" height="35" rx="8" fill="#f8fafc" stroke="#d8dee9" />
+        <rect x="145" y="861" width="14" height="14" class="client" /><text x="168" y="873" class="note">Client</text>
+        <rect x="270" y="861" width="14" height="14" class="api" /><text x="293" y="873" class="note">API boundary</text>
+        <rect x="425" y="861" width="14" height="14" class="feature" /><text x="448" y="873" class="note">Product module</text>
+        <rect x="600" y="861" width="14" height="14" class="data" /><text x="623" y="873" class="note">Data / infra</text>
+        <rect x="760" y="861" width="14" height="14" class="external" /><text x="783" y="873" class="note">External provider</text>
+        <rect x="950" y="861" width="14" height="14" class="worker" /><text x="973" y="873" class="note">Background processing</text>
+      </svg>
+    </main>
+  </body>
+</html>

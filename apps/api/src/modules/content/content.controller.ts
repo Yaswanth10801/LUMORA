@@ -12,12 +12,17 @@ import { FileInterceptor } from '@nestjs/platform-express'
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger'
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator'
-import { Public } from '../../common/decorators/public.decorator'
 
 import { ContentService } from './content.service'
 import { ContentFetcherService } from './fetcher/content-fetcher.service'
+import { GenericVideoRetrievalService } from './retrieval/generic-video-retrieval.service'
+import {
+  GoalRetrievalSpecBuilderService,
+  type BuildSpecInput,
+} from './retrieval/goal-retrieval-spec-builder.service'
 import { TranscriptService } from './transcript/transcript.service'
 
+import type { LearnerProficiencyLevel } from './retrieval/retrieval-specification.types'
 import type { AuthenticatedUser } from '../../common/authenticated-request'
 
 export class SelectAlternativeDto {
@@ -29,6 +34,50 @@ export interface ExpressUploadedFile {
   buffer?: Buffer
 }
 
+export interface AdaptiveRetrievalBody {
+  goal?: string
+  query?: string
+  currentSkillName?: string
+  currentSkillSlug?: string
+  learningObjective?: string
+  learnerLevel?: LearnerProficiencyLevel
+  weakSkills?: string[]
+  prerequisiteSkills?: string[]
+  moduleIndex?: number
+  totalModules?: number
+  practicalEmphasis?: boolean
+  conceptualDepth?: boolean
+  maxResults?: number | string
+}
+
+function toBuildSpecInput(body: AdaptiveRetrievalBody, includeStylePrefs: boolean): BuildSpecInput {
+  const goal =
+    body.goal && body.goal.length > 0
+      ? body.goal
+      : body.query && body.query.length > 0
+        ? body.query
+        : 'General Learning'
+  return {
+    goal,
+    ...(body.currentSkillName !== undefined ? { currentSkillName: body.currentSkillName } : {}),
+    ...(body.currentSkillSlug !== undefined ? { currentSkillSlug: body.currentSkillSlug } : {}),
+    ...(body.learningObjective !== undefined ? { learningObjective: body.learningObjective } : {}),
+    ...(body.learnerLevel !== undefined ? { learnerLevel: body.learnerLevel } : {}),
+    ...(body.weakSkills !== undefined ? { weakSkills: body.weakSkills } : {}),
+    ...(body.prerequisiteSkills !== undefined
+      ? { prerequisiteSkills: body.prerequisiteSkills }
+      : {}),
+    ...(body.moduleIndex !== undefined ? { moduleIndex: body.moduleIndex } : {}),
+    ...(body.totalModules !== undefined ? { totalModules: body.totalModules } : {}),
+    ...(includeStylePrefs && body.practicalEmphasis !== undefined
+      ? { practicalEmphasis: body.practicalEmphasis }
+      : {}),
+    ...(includeStylePrefs && body.conceptualDepth !== undefined
+      ? { conceptualDepth: body.conceptualDepth }
+      : {}),
+  }
+}
+
 @ApiTags('content')
 @ApiBearerAuth('supabase-jwt')
 @Controller()
@@ -37,9 +86,10 @@ export class ContentController {
     private readonly contentService: ContentService,
     private readonly transcriptService: TranscriptService,
     private readonly fetcherService: ContentFetcherService,
+    private readonly specBuilder: GoalRetrievalSpecBuilderService,
+    private readonly genericRetrieval: GenericVideoRetrievalService,
   ) {}
 
-  @Public()
   @Get('content/youtube/search')
   @ApiOperation({ summary: 'Search YouTube videos with live Data API v3 and caching' })
   async searchYouTube(@Query('q') query?: string, @Query('maxResults') maxResults?: string) {
@@ -51,6 +101,24 @@ export class ContentController {
       forceLive: true,
     })
     return { data: results }
+  }
+
+  @Post('content/retrieval/adaptive')
+  @ApiOperation({ summary: 'Domain-agnostic adaptive YouTube video retrieval' })
+  async retrieveAdaptiveVideos(@Body() body: AdaptiveRetrievalBody) {
+    const spec = this.specBuilder.buildSpecification(toBuildSpecInput(body, true))
+    const recommendations = await this.genericRetrieval.retrieveAdaptive(spec, {
+      maxFinalRecommendations: body.maxResults ? Number(body.maxResults) : 4,
+    })
+    return { data: recommendations, spec }
+  }
+
+  @Post('content/retrieval/compare')
+  @ApiOperation({ summary: 'Compare baseline retrieval vs proposed adaptive pipeline' })
+  async compareRetrieval(@Body() body: AdaptiveRetrievalBody) {
+    const spec = this.specBuilder.buildSpecification(toBuildSpecInput(body, false))
+    const comparison = await this.genericRetrieval.compareBaselineVsAdaptive(spec)
+    return { data: comparison }
   }
 
   @Post('roadmaps/:id/populate')

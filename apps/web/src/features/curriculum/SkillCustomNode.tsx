@@ -1,4 +1,4 @@
-import { Handle, Position, NodeProps, Node } from '@xyflow/react'
+import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
 import {
   CheckCircle2,
   Lock,
@@ -10,7 +10,8 @@ import {
   Database,
   Link2,
 } from 'lucide-react'
-import { PersonalizedSkillNode } from '../../services/skill-graph.service'
+
+import { type PersonalizedSkillNode } from '../../services/skill-graph.service'
 
 export interface SkillNodeData extends Record<string, unknown> {
   skill: PersonalizedSkillNode & {
@@ -86,7 +87,7 @@ export function SkillCustomNode({ data, selected }: NodeProps<SkillNodeType>) {
         glow: '0 0 18px -4px rgb(var(--text-brand) / 0.35)',
         opacity: 1,
         icon: Flame,
-        label: `${masteryPct}%`,
+        label: `${String(masteryPct)}%`,
         accentColor: 'rgb(var(--text-brand))',
       }
     }
@@ -238,7 +239,7 @@ export function SkillCustomNode({ data, selected }: NodeProps<SkillNodeType>) {
             <div
               className="h-full rounded-full transition-all duration-500"
               style={{
-                width: `${masteryPct}%`,
+                width: `${String(masteryPct)}%`,
                 backgroundColor: isMastered
                   ? 'rgb(var(--text-success))'
                   : 'rgb(var(--bg-brand-primary))',

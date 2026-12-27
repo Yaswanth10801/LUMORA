@@ -1,9 +1,17 @@
 import { Inject, Injectable, Optional } from '@nestjs/common'
 
 import { PrismaService } from '../../../infra/prisma/prisma.service'
+import {
+  AiTranscriptRankerService,
+  type CandidateWithTranscriptText,
+} from '../../content/ranking/ai-transcript-ranker.service'
 import { ResourceRankingService } from '../../content/ranking/resource-ranking.service'
-import type { VideoCandidate } from '../../content/ranking/video-selection-analysis.types'
+import { TranscriptService } from '../../content/transcript/transcript.service'
 import { YouTubeService } from '../../content/youtube/youtube.service'
+
+import { resolveTopicVideo } from './topic-videos'
+
+import type { VideoCandidate } from '../../content/ranking/video-selection-analysis.types'
 
 export interface MappedResourceItem {
   id: string
@@ -18,6 +26,8 @@ export interface MappedResourceItem {
   evidence: string
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
 @Injectable()
 export class ResourceSkillMatcherService {
   constructor(
@@ -26,6 +36,12 @@ export class ResourceSkillMatcherService {
     @Optional()
     @Inject(ResourceRankingService)
     private readonly rankingService?: ResourceRankingService,
+    @Optional()
+    @Inject(TranscriptService)
+    private readonly transcriptService?: TranscriptService,
+    @Optional()
+    @Inject(AiTranscriptRankerService)
+    private readonly aiTranscriptRanker?: AiTranscriptRankerService,
   ) {}
 
   /**
@@ -34,11 +50,14 @@ export class ResourceSkillMatcherService {
   async getResourcesForSkill(
     skillSlugOrId: string,
     skillFallback?: { name?: string; description?: string; subject?: string },
+    moduleIndex = 1,
+    goalTitle?: string,
+    moduleTitle?: string,
   ): Promise<MappedResourceItem[]> {
-    const whereClause =
-      skillSlugOrId.length === 36
-        ? { OR: [{ id: skillSlugOrId }, { slug: skillSlugOrId }] }
-        : { slug: skillSlugOrId }
+    const isId = UUID_REGEX.test(skillSlugOrId)
+    const whereClause = isId
+      ? { OR: [{ id: skillSlugOrId }, { slug: skillSlugOrId }] }
+      : { slug: skillSlugOrId }
 
     let skill = await this.prisma.skill.findFirst({
       where: whereClause,
@@ -56,8 +75,8 @@ export class ResourceSkillMatcherService {
       const cleanName =
         skillFallback?.name ??
         skillSlugOrId.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-      const subject = skillFallback?.subject ?? 'Technology'
-      const domain = 'Technology'
+      const subject = skillFallback?.subject ?? goalTitle ?? 'Technology'
+      const domain = goalTitle ?? 'Technology'
 
       try {
         skill = await this.prisma.skill.create({
@@ -97,26 +116,56 @@ export class ResourceSkillMatcherService {
 
     if (!skill) return []
 
-    // If mappings exist in database, return them
-    if (skill.resourceMappings && skill.resourceMappings.length > 0) {
-      return skill.resourceMappings.map((m: any) => ({
-        id: m.resource.id,
-        title: m.resource.title,
-        url: m.resource.url,
-        thumbnailUrl: m.resource.thumbnailUrl,
-        channelName: m.resource.channelName,
-        durationSeconds: m.resource.durationSeconds,
-        viewCount: Number(m.resource.viewCount ?? 0),
-        coverageScore: m.coverageScore,
-        confidenceScore: m.confidenceScore,
-        evidence: m.evidence ?? `Direct pedagogical coverage of ${skill.name}`,
-      }))
+    // If mappings exist in database, return them if they meet duration standards (>= 20 min)
+    if (skill.resourceMappings.length > 0) {
+      const valid = skill.resourceMappings
+        .filter((m) => m.resource.durationSeconds >= 1200)
+        .map((m) => ({
+          id: m.resource.id,
+          title: m.resource.title,
+          url: m.resource.url,
+          thumbnailUrl: m.resource.thumbnailUrl,
+          channelName: m.resource.channelName,
+          durationSeconds: m.resource.durationSeconds,
+          viewCount: Number(m.resource.viewCount ?? 0),
+          coverageScore: m.coverageScore,
+          confidenceScore: m.confidenceScore,
+          evidence: m.evidence ?? `Direct pedagogical coverage of ${skill.name}`,
+        }))
+      if (valid.length > 0) {
+        return valid
+      }
     }
 
     // Otherwise, discover candidate YouTube resources on-the-fly
     try {
-      const query = `${skill.name} ${skill.subject} tutorial deep dive`
-      const ytResults = await this.youtubeService.searchVideos(query, { maxResults: 6 })
+      const cleanGoal = (goalTitle && goalTitle.length > 0 ? goalTitle : skill.domain)
+        .replace(/^personalized:\s*/i, '')
+        .trim()
+      const cleanSkill = (skill.name || skillSlugOrId)
+        .replace(/^(?:phase|module)\s*\d*[:\-–]?\s*/i, '')
+        .trim()
+      const cleanSubject =
+        skill.subject && typeof skill.subject === 'string' && skill.subject !== 'undefined'
+          ? skill.subject.trim()
+          : ''
+      const cleanMod = moduleTitle
+        ? moduleTitle.replace(/^(?:phase|module)\s*\d*[:\-–]?\s*/i, '').trim()
+        : ''
+
+      const searchTerms = [
+        cleanGoal,
+        cleanMod || cleanSkill,
+        cleanSubject,
+        'full course tutorial deep dive English',
+      ]
+        .filter(Boolean)
+        .join(' ')
+
+      const ytResults = await this.youtubeService.searchVideos(searchTerms, {
+        maxResults: 6,
+        estimatedMinutes: 25,
+      })
 
       // Rank candidate videos using multi-factor video selection analysis
       let orderedResults = ytResults
@@ -130,7 +179,9 @@ export class ResourceSkillMatcherService {
           skillName: skill.name,
           skillSubject: skill.subject,
           skillDescription: skill.description,
-          learningObjectives: (skill.learningObjectives as string[]) || [],
+          learningObjectives: Array.isArray(skill.learningObjectives)
+            ? (skill.learningObjectives as string[])
+            : [],
           domain: skill.domain,
           availableMinutes: skill.estimatedMinutes,
         })
@@ -163,10 +214,75 @@ export class ResourceSkillMatcherService {
           })
         }
 
-        // Reorder ytResults according to ranking
+        // Stage 1 initial ordering from metadata
         orderedResults = rankingRes.ranked
           .map((r) => ytResults.find((y) => y.id === r.videoId))
           .filter((y): y is NonNullable<typeof y> => Boolean(y))
+
+        // STAGE 2 & 3: Deep AI Transcript Re-Ranking for Top Candidates
+        const transcriptService = this.transcriptService
+        const aiTranscriptRanker = this.aiTranscriptRanker
+        if (transcriptService && aiTranscriptRanker && rankingRes.ranked.length > 1) {
+          try {
+            const topCandidates = rankingRes.ranked.slice(0, 3)
+            const transcriptMap = new Map<string, string>()
+
+            await Promise.allSettled(
+              topCandidates.map(async (item) => {
+                try {
+                  const fetched = await transcriptService.fetchOrExtractTranscript(item.videoId)
+                  if (fetched.fullText && fetched.fullText.trim().length > 0) {
+                    transcriptMap.set(item.videoId, fetched.fullText)
+                  }
+                } catch {
+                  // Fallback: leave empty
+                }
+              }),
+            )
+
+            const candidatesForAi: CandidateWithTranscriptText[] = topCandidates.flatMap((tr) => {
+              const base = candidates.find((c) => c.id === tr.videoId)
+              if (!base) return []
+              const rawTranscript = transcriptMap.get(tr.videoId)
+              return [
+                {
+                  ...base,
+                  rawTranscript: rawTranscript ?? undefined,
+                },
+              ]
+            })
+
+            const aiDecision = await aiTranscriptRanker.rankWithCompressedTranscripts(
+              candidatesForAi,
+              {
+                currentSkillName: skill.name,
+                currentSkillSlug: skill.slug,
+                learningObjectives: Array.isArray(skill.learningObjectives)
+                  ? (skill.learningObjectives as string[])
+                  : [],
+                domain: skill.domain,
+              },
+            )
+
+            if (aiDecision.winnerId) {
+              const winnerVideo = orderedResults.find((y) => y.id === aiDecision.winnerId)
+              if (winnerVideo) {
+                analysisMap.set(aiDecision.winnerId, {
+                  coverageScore: 0.98,
+                  confidenceScore: aiDecision.confidenceScore,
+                  reason: aiDecision.pedagogicalReason,
+                })
+                // Promote AI winner to position 0
+                orderedResults = [
+                  winnerVideo,
+                  ...orderedResults.filter((y) => y.id !== aiDecision.winnerId),
+                ]
+              }
+            }
+          } catch {
+            // Graceful non-blocking fallback to metadata ranking
+          }
+        }
       }
 
       const mapped: MappedResourceItem[] = []
@@ -207,7 +323,7 @@ export class ResourceSkillMatcherService {
             durationSeconds: yt.durationSeconds,
             viewCount: BigInt(yt.viewCount),
             likeCount: BigInt(yt.likeCount),
-            publishedAt: yt.publishedAt ? new Date(yt.publishedAt) : null,
+            publishedAt: yt.publishedAt,
             qualityScore: 0.85,
             rankScore: analysis.confidenceScore,
             rankReason: analysis.reason,
@@ -253,6 +369,11 @@ export class ResourceSkillMatcherService {
       return mapped
     } catch (err) {
       console.warn('[ResourceSkillMatcher] Fallback mock recommendations:', err)
+      const topicVideo = resolveTopicVideo(
+        `${skill.name} ${skill.subject} ${skill.domain}`,
+        moduleIndex,
+        skill.name,
+      )
       const fallbackResource = await this.prisma.resource
         .upsert({
           where: {
@@ -265,11 +386,11 @@ export class ResourceSkillMatcherService {
           create: {
             type: 'YOUTUBE',
             externalId: `fallback-${skill.slug}`,
-            url: 'https://www.youtube.com/watch?v=UMwQjFzTQXw',
-            title: `${skill.name} - Complete Architectural Overview`,
-            thumbnailUrl: 'https://i.ytimg.com/vi/UMwQjFzTQXw/hqdefault.jpg',
-            channelName: 'ByteByteGo',
-            durationSeconds: 640,
+            url: topicVideo.url,
+            title: topicVideo.title,
+            thumbnailUrl: topicVideo.thumbnailUrl,
+            channelName: topicVideo.channel,
+            durationSeconds: topicVideo.durationSec,
             viewCount: BigInt(450000),
             qualityScore: 0.92,
           },
@@ -278,12 +399,12 @@ export class ResourceSkillMatcherService {
 
       return [
         {
-          id: fallbackResource?.id || 'a0000000-0000-0000-0000-000000000001',
-          title: `${skill.name} - Complete Architectural Overview`,
-          url: 'https://www.youtube.com/watch?v=UMwQjFzTQXw',
-          thumbnailUrl: 'https://i.ytimg.com/vi/UMwQjFzTQXw/hqdefault.jpg',
-          channelName: 'ByteByteGo',
-          durationSeconds: 640,
+          id: fallbackResource?.id ?? 'a0000000-0000-0000-0000-000000000001',
+          title: topicVideo.title,
+          url: topicVideo.url,
+          thumbnailUrl: topicVideo.thumbnailUrl,
+          channelName: topicVideo.channel,
+          durationSeconds: topicVideo.durationSec,
           viewCount: 450000,
           coverageScore: 0.92,
           confidenceScore: 0.89,

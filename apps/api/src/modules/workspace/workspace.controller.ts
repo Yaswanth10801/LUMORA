@@ -1,4 +1,15 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common'
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator'
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard'
@@ -8,6 +19,7 @@ import {
   type CreateBookmarkDto,
   type CreateCollectionDto,
 } from './bookmarks/bookmarks.service'
+import { CodeRunnerService, type ExecuteCodeDto } from './code-runner.service'
 import { HighlightsService, type CreateHighlightDto } from './highlights/highlights.service'
 import { NotesService, type CreateNoteDto, type UpdateNoteDto } from './notes/notes.service'
 import { SnippetsService, type CreateSnippetDto } from './snippets/snippets.service'
@@ -20,6 +32,7 @@ export class WorkspaceController {
     private readonly highlightsService: HighlightsService,
     private readonly bookmarksService: BookmarksService,
     private readonly snippetsService: SnippetsService,
+    private readonly codeRunnerService: CodeRunnerService,
   ) {}
 
   // ─── NOTES ────────────────────────────────────────────────────────
@@ -130,5 +143,16 @@ export class WorkspaceController {
   @Delete('snippets/:id')
   async deleteSnippet(@CurrentUser('id') userId: string, @Param('id') id: string) {
     return await this.snippetsService.deleteSnippet(id, userId)
+  }
+
+  // ─── CODE EXECUTION (PYTHON, JAVA, C++, JS) ───────────────────────
+  @Post('run-code')
+  async runCode(@Body() body: ExecuteCodeDto) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new ForbiddenException(
+        'Server-side code execution is disabled in production for security.',
+      )
+    }
+    return await this.codeRunnerService.executeCode(body)
   }
 }

@@ -11,7 +11,8 @@ const read = (value: string | undefined): string | null => {
 }
 
 export const env = {
-  apiUrl: read(import.meta.env.VITE_API_URL) ?? 'http://localhost:3001',
+  // In development, empty string uses same-origin Vite proxy (/api -> :3001) to eliminate CORS and cross-origin browser blocking (e.g. Brave Shields)
+  apiUrl: import.meta.env.DEV ? '' : (read(import.meta.env.VITE_API_URL) ?? ''),
   supabaseUrl: read(import.meta.env.VITE_SUPABASE_URL),
   /** The anon/publishable key. Public by design — it is not a secret. */
   supabaseAnonKey: read(import.meta.env.VITE_SUPABASE_ANON_KEY),

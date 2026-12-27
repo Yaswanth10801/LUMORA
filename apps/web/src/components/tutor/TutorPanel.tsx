@@ -1,11 +1,45 @@
-import React, { useState, useEffect, useRef } from 'react'
+import { Button, Icon } from '@lumora/ui'
+import {
+  BookOpen,
+  Bot,
+  BrainCircuit,
+  CheckCircle2,
+  ChevronRight,
+  CircleHelp,
+  Code2,
+  ExternalLink,
+  FileText,
+  MessageCircle,
+  PanelLeft,
+  PanelRight,
+  Paperclip,
+  Plus,
+  Search,
+  Send,
+  Sparkles,
+  Target,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 import {
   tutorApiService,
-  type TutorMode,
+  type TutorAttachmentItem,
   type TutorMessageItem,
+  type TutorMode,
 } from '../../services/tutor.service'
+import { workspaceApiService } from '../../services/workspace.service'
+import {
+  buildEnrolledCoursesTranscriptContext,
+  type CourseContextInfo,
+} from '../../utils/courseContextBuilder'
+import { formatFileSize, parseUploadedFile, type ParsedDocument } from '../../utils/documentParser'
 import { CitationChip } from '../CitationChip'
+
+import { TutorMarkdown } from './TutorMarkdown'
 
 export interface TutorPanelProps {
   resourceId?: string | undefined
@@ -14,506 +48,906 @@ export interface TutorPanelProps {
   onOpenQuiz?: (() => void) | undefined
 }
 
+export interface StoredTutorSession {
+  id: string
+  title: string
+  createdAt: string
+  updatedAt: string
+  messages: TutorMessageItem[]
+  courseId?: string | undefined
+}
+
+const STORAGE_SESSIONS_KEY = 'lumora_tutor_sessions'
+const STORAGE_ACTIVE_SESSION_KEY = 'lumora_tutor_active_session_id'
+
+const TOOLS = [
+  { icon: FileText, label: 'Generate notes', detail: 'Create structured notes saved to Workspace' },
+  { icon: CircleHelp, label: 'Practice questions', detail: 'Test your understanding' },
+  { icon: Code2, label: 'Code examples', detail: 'See an applied example' },
+  { icon: BrainCircuit, label: 'Visual explanation', detail: 'Turn the idea into a diagram' },
+]
+
+function formatRelativeTime(dateString: string): string {
+  try {
+    const diffSec = Math.floor((Date.now() - new Date(dateString).getTime()) / 1000)
+    if (diffSec < 60) return 'Just now'
+    if (diffSec < 3600) return `${String(Math.floor(diffSec / 60))}m ago`
+    if (diffSec < 86400) return `${String(Math.floor(diffSec / 3600))}h ago`
+    if (diffSec < 604800) return `${String(Math.floor(diffSec / 86400))}d ago`
+    return new Date(dateString).toLocaleDateString()
+  } catch {
+    return 'Recent'
+  }
+}
+
+function extractNoteTitle(content: string, fallback: string): string {
+  const match = /^#+\s*(.+)$/m.exec(content)
+  if (match?.[1]) {
+    return match[1].replace(/—|-/g, '').trim()
+  }
+  return fallback
+}
+
 export const TutorPanel: React.FC<TutorPanelProps> = ({
   resourceId,
   currentSec = 0,
   onSeek,
   onOpenQuiz,
 }) => {
-  const [sessionId, setSessionId] = useState<string | undefined>()
-  const [mode, setMode] = useState<TutorMode>('EXPLAIN')
-  const [messages, setMessages] = useState<TutorMessageItem[]>([])
-  const [inputQuery, setInputQuery] = useState('')
-  const [isGenerating, setIsGenerating] = useState(false)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-  const requestControllerRef = useRef<AbortController | null>(null)
+  const navigate = useNavigate()
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }
+  // ─── 1. REAL CONVERSATION SESSIONS (PERSISTENT ACROSS REFRESH & ROUTING) ────────
+  const [sessions, setSessions] = useState<StoredTutorSession[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_SESSIONS_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as StoredTutorSession[]
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      }
+    } catch {
+      // Ignore unavailable or malformed localStorage
+    }
+    const initialId = `session-${String(Date.now())}`
+    return [
+      {
+        id: initialId,
+        title: 'New conversation',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        messages: [],
+      },
+    ]
+  })
+
+  const [activeSessionId, setActiveSessionId] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_ACTIVE_SESSION_KEY)
+      if (saved) return saved
+    } catch {
+      // Ignore unavailable localStorage
+    }
+    return sessions[0]?.id ?? `session-${String(Date.now())}`
+  })
+
+  // Synchronously write sessions and active ID to localStorage on change
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_SESSIONS_KEY, JSON.stringify(sessions))
+    } catch (e) {
+      console.warn('Failed to save sessions to localStorage', e)
+    }
+  }, [sessions])
 
   useEffect(() => {
-    scrollToBottom()
+    try {
+      localStorage.setItem(STORAGE_ACTIVE_SESSION_KEY, activeSessionId)
+    } catch {
+      // Ignore localStorage quota/availability errors
+    }
+  }, [activeSessionId])
+
+  // Active session and its messages
+  const activeSession = sessions.find((s) => s.id === activeSessionId) ??
+    sessions[0] ?? {
+      id: activeSessionId,
+      title: 'New conversation',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      messages: [],
+    }
+
+  const messages = activeSession.messages
+
+  // ─── 2. ENROLLED COURSES & TRANSCRIPTS GROUNDING ─────────────────────────────────
+  const [enrolledCourses, setEnrolledCourses] = useState<CourseContextInfo[]>([])
+  const [selectedCourse, setSelectedCourse] = useState<CourseContextInfo | null>(null)
+  const [courseContextText, setCourseContextText] = useState('')
+
+  useEffect(() => {
+    void buildEnrolledCoursesTranscriptContext().then((res) => {
+      setEnrolledCourses(res.courses)
+      setSelectedCourse(res.activeCourse)
+      setCourseContextText(res.contextText)
+    })
+  }, [])
+
+  // ─── 3. SEARCH & CHAT STATE ──────────────────────────────────────────────────────
+  const [sessionSearch, setSessionSearch] = useState('')
+  const [mode, setMode] = useState<TutorMode>('EXPLAIN')
+  const [inputQuery, setInputQuery] = useState('')
+  const [isGenerating, setIsGenerating] = useState(false)
+  const [pendingAttachments, setPendingAttachments] = useState<ParsedDocument[]>([])
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+    typeof window === 'undefined' ? true : window.innerWidth > 900,
+  )
+  const [isContextOpen, setIsContextOpen] = useState(false)
+
+  const messagesContainerRef = useRef<HTMLDivElement>(null)
+  const requestControllerRef = useRef<AbortController | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const chatInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const container = messagesContainerRef.current
+    if (!container) return
+    container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' })
   }, [messages])
 
-  const handleSend = async (overrideQuery?: string) => {
-    const queryToSend = overrideQuery ?? inputQuery
-    if (!queryToSend.trim() || isGenerating) return
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 's') {
+        event.preventDefault()
+        setIsSidebarOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onShortcut)
+    return () => {
+      window.removeEventListener('keydown', onShortcut)
+    }
+  }, [])
 
+  useEffect(() => {
+    return () => {
+      requestControllerRef.current?.abort()
+    }
+  }, [])
+
+  // ─── 4. NEW CHAT & SESSION SWITCHING ─────────────────────────────────────────────
+  const handleNewChat = () => {
+    const newId = `session-${String(Date.now())}`
+    const newSession: StoredTutorSession = {
+      id: newId,
+      title: 'New conversation',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      messages: [],
+      courseId: selectedCourse?.id,
+    }
+    setSessions((prev) => [newSession, ...prev])
+    setActiveSessionId(newId)
+    setPendingAttachments([])
+    setTimeout(() => chatInputRef.current?.focus(), 50)
+  }
+
+  const handleDeleteSession = (e: React.MouseEvent, sessionId: string) => {
+    e.stopPropagation()
+    const remaining = sessions.filter((s) => s.id !== sessionId)
+    if (remaining.length === 0) {
+      const fallbackId = `session-${String(Date.now())}`
+      const freshSession: StoredTutorSession = {
+        id: fallbackId,
+        title: 'New conversation',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        messages: [],
+      }
+      setSessions([freshSession])
+      setActiveSessionId(fallbackId)
+    } else {
+      setSessions(remaining)
+      if (activeSessionId === sessionId) {
+        setActiveSessionId(remaining[0]?.id ?? `session-${String(Date.now())}`)
+      }
+    }
+    void tutorApiService.deleteSession(sessionId)
+  }
+
+  // ─── 5. FILE UPLOAD HANDLER (PDF, DOCX, TXT, MD, ETC.) ───────────────────────────
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files
+    if (!files || files.length === 0) return
+
+    const parsedList: ParsedDocument[] = []
+    for (const file of Array.from(files)) {
+      const parsed = await parseUploadedFile(file)
+      parsedList.push(parsed)
+    }
+
+    setPendingAttachments((prev) => [...prev, ...parsedList])
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  const handleRemoveAttachment = (docId: string) => {
+    setPendingAttachments((prev) => prev.filter((d) => d.id !== docId))
+  }
+
+  // ─── 6. SEND MESSAGE & GENERATE NOTES WORKSPACE INTEGRATION ───────────────────────
+  const handleSend = async (overrideQuery?: string) => {
+    const query = overrideQuery ?? inputQuery
+    if ((!query.trim() && pendingAttachments.length === 0) || isGenerating) return
+
+    const isNoteRequest =
+      /generate\s+(notes?|study\s*notes?)|create\s+(notes?|summary)|take\s+notes?|save\s+(these\s+)?notes?|comprehensive\s+notes/i.test(
+        query,
+      )
+
+    const attachmentsMeta: TutorAttachmentItem[] = pendingAttachments.map((a) => ({
+      id: a.id,
+      name: a.name,
+      size: a.size,
+      type: a.type,
+    }))
+
+    // Build user message
     const userMessage: TutorMessageItem = {
-      id: `temp-${String(Date.now())}`,
+      id: `user-${String(Date.now())}`,
       sender: 'USER',
-      content: queryToSend,
+      content: query || 'Analyze attached document',
       mode,
       startSec: currentSec,
       createdAt: new Date().toISOString(),
+      attachments: attachmentsMeta.length > 0 ? attachmentsMeta : undefined,
     }
 
-    setMessages((prev) => [...prev, userMessage])
+    // Prepare full prompt payload with uploaded document contents & course context
+    let promptToSend = query
+    if (pendingAttachments.length > 0) {
+      const attachedTexts = pendingAttachments
+        .map((a) => `=== ATTACHED FILE: ${a.name} ===\n${a.text}\n=== END FILE ===`)
+        .join('\n\n')
+      promptToSend = `${attachedTexts}\n\nSTUDENT QUESTION / INSTRUCTION:\n${query || 'Please explain and analyze the key concepts in the attached document.'}`
+    }
+
+    if (isNoteRequest) {
+      promptToSend = `${promptToSend}\n\nFORMAT INSTRUCTION: Please generate comprehensive, structured Markdown study notes for this topic with # Title, ## Overview, ## Core Architecture & Concepts, ## Practical Application / Examples, and ## Review Checklist.`
+    }
+
+    // Optimistically update sessions
+    const updatedMessages = [...messages, userMessage]
+    const updatedTitle =
+      activeSession.title === 'New conversation'
+        ? query.slice(0, 36).trim() || 'Document discussion'
+        : activeSession.title
+
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.id === activeSessionId
+          ? {
+              ...s,
+              title: updatedTitle,
+              updatedAt: new Date().toISOString(),
+              messages: updatedMessages,
+            }
+          : s,
+      ),
+    )
+
     if (!overrideQuery) setInputQuery('')
+    setPendingAttachments([])
     setIsGenerating(true)
+
     const controller = new AbortController()
     requestControllerRef.current = controller
 
     try {
-      const res = await tutorApiService.chat({
-        sessionId,
-        query: queryToSend,
+      const response = await tutorApiService.chat({
+        sessionId: activeSessionId,
+        query: promptToSend,
         mode,
         resourceId,
         currentSec,
+        courseContext: courseContextText,
         signal: controller.signal,
       })
 
-      if (!sessionId) setSessionId(res.sessionId)
+      let savedNoteId: string | undefined
+      let savedNoteTitle: string | undefined
+
+      // If user requested notes, automatically save them into Workspace!
+      if (
+        isNoteRequest ||
+        response.reply.includes('## 1. Overview') ||
+        response.reply.startsWith('# ')
+      ) {
+        const topicFallback =
+          query.replace(/generate notes on|notes for|notes/gi, '').trim() ||
+          (selectedCourse?.currentModuleTitle ?? 'Study Notes')
+        const noteTitle = extractNoteTitle(response.reply, `${topicFallback} — Study Notes`)
+
+        try {
+          const saved = await workspaceApiService.saveNote({
+            title: noteTitle,
+            content: response.reply,
+            folder: 'AI Tutor',
+            tags: ['ai-notes', 'tutor', selectedCourse?.domain ?? 'General'],
+          })
+          savedNoteId = saved.id
+          savedNoteTitle = saved.title
+          setToastMessage(`Saved to Workspace: "${saved.title}"`)
+          setTimeout(() => {
+            setToastMessage(null)
+          }, 4000)
+        } catch (saveErr) {
+          console.warn('Failed to auto-save generated notes to Workspace', saveErr)
+        }
+      }
 
       const tutorMessage: TutorMessageItem = {
         id: `tutor-${String(Date.now())}`,
         sender: 'TUTOR',
-        content: res.reply,
-        mode: res.mode,
-        citations: res.citations,
+        content: response.reply,
+        mode: response.mode,
+        citations: response.citations,
         createdAt: new Date().toISOString(),
+        savedNoteId,
+        savedNoteTitle,
       }
 
-      setMessages((prev) => [...prev, tutorMessage])
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === activeSessionId
+            ? {
+                ...s,
+                updatedAt: new Date().toISOString(),
+                messages: [...s.messages, tutorMessage],
+              }
+            : s,
+        ),
+      )
     } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      const errorMessage: TutorMessageItem = {
-        id: `err-${String(Date.now())}`,
-        sender: 'TUTOR',
-        content:
-          error instanceof TypeError
-            ? 'The local tutor service is unavailable. Start the API server, then try again.'
-            : 'I am temporarily unable to respond. Please try again shortly.',
-        mode,
-        createdAt: new Date().toISOString(),
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        const errorMessage: TutorMessageItem = {
+          id: `error-${String(Date.now())}`,
+          sender: 'TUTOR',
+          mode,
+          createdAt: new Date().toISOString(),
+          content:
+            error instanceof TypeError
+              ? 'The local tutor service is currently reconnecting. Please try again in a moment.'
+              : 'Lumora cannot respond right now. Please try again.',
+        }
+
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.id === activeSessionId
+              ? {
+                  ...s,
+                  messages: [...s.messages, errorMessage],
+                }
+              : s,
+          ),
+        )
       }
-      setMessages((prev) => [...prev, errorMessage])
     } finally {
       if (requestControllerRef.current === controller) requestControllerRef.current = null
       setIsGenerating(false)
     }
   }
 
-  const handleStopGenerating = () => {
-    requestControllerRef.current?.abort()
-  }
-
-  useEffect(() => () => requestControllerRef.current?.abort(), [])
-
-  const formatMinSec = (sec: number) => {
-    const m = Math.floor(sec / 60)
-    const s = Math.floor(sec % 60)
-    return `${String(m)}:${s < 10 ? '0' : ''}${String(s)}`
-  }
+  // Filtered session list
+  const filteredSessions = sessions.filter((s) =>
+    s.title.toLowerCase().includes(sessionSearch.toLowerCase()),
+  )
 
   return (
-    <div className="w-full max-w-6xl mx-auto py-6 px-4">
-      <div
-        className="tutor-panel-card"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          height: 'calc(90vh - 60px)',
-          minHeight: '680px',
-          borderRadius: '32px',
-          background: 'rgb(var(--glass-tint) / var(--glass-alpha-2))',
-          backdropFilter: 'blur(32px) saturate(200%)',
-          WebkitBackdropFilter: 'blur(32px) saturate(200%)',
-          border: '1px solid rgb(var(--glass-edge) / 0.15)',
-          boxShadow:
-            '0 32px 80px -16px rgb(var(--glass-shadow) / 0.35), inset 0 1px 0 rgb(var(--glass-highlight) / 0.12)',
-          overflow: 'hidden',
-        }}
-      >
-        {/* Spacious Glass Header with Mode Selector */}
-        <div
-          className="tutor-header"
-          style={{
-            padding: '24px 40px',
-            borderBottom: '1px solid rgb(var(--glass-edge) / 0.12)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            background: 'rgb(var(--bg-elevated) / 0.45)',
+    <main
+      className="tutor-workspace"
+      data-sidebar-open={isSidebarOpen ? 'true' : 'false'}
+      data-context-open={isContextOpen ? 'true' : 'false'}
+    >
+      {isSidebarOpen && (
+        <button
+          type="button"
+          className="tutor-mobile-scrim"
+          aria-label="Close sidebar"
+          onClick={() => {
+            setIsSidebarOpen(false)
           }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
-            <div
-              style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '16px',
-                background: 'rgb(var(--bg-brand-primary) / 0.25)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '1.4rem',
-                border: '1px solid rgb(var(--bg-brand-primary) / 0.3)',
-                boxShadow: '0 8px 24px -4px rgb(var(--bg-brand-primary) / 0.25)',
+        />
+      )}
+
+      {/* ─── LEFT SIDEBAR: COLLAPSIBLE CONVERSATION HISTORY ─── */}
+      {isSidebarOpen && (
+        <aside className="tutor-sidebar" aria-label="Tutor conversations">
+          <Button size="lg" iconStart={<Icon icon={Plus} />} onClick={handleNewChat}>
+            New chat
+          </Button>
+
+          <div className="tutor-sidebar__section">
+            <p className="tutor-section-title">
+              <span>Recent conversations</span>
+              <small>{sessions.length}</small>
+            </p>
+
+            <div className="tutor-sidebar-search">
+              <Icon icon={Search} size="sm" />
+              <input
+                type="text"
+                placeholder="Search conversations…"
+                value={sessionSearch}
+                onChange={(e) => {
+                  setSessionSearch(e.target.value)
+                }}
+                aria-label="Search conversation history"
+              />
+            </div>
+
+            <nav>
+              {filteredSessions.map((session) => {
+                const isActive = session.id === activeSessionId
+                return (
+                  <button
+                    key={session.id}
+                    type="button"
+                    className={`tutor-session-item ${isActive ? 'is-active' : ''}`}
+                    onClick={() => {
+                      setActiveSessionId(session.id)
+                      setPendingAttachments([])
+                    }}
+                  >
+                    <div className="tutor-session-main">
+                      <Icon icon={MessageCircle} size="sm" />
+                      <div className="tutor-session-meta">
+                        <span className="tutor-session-title">{session.title}</span>
+                        <small>{formatRelativeTime(session.updatedAt)}</small>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="tutor-session-delete"
+                      title="Delete conversation"
+                      aria-label={`Delete conversation ${session.title}`}
+                      onClick={(e) => {
+                        handleDeleteSession(e, session.id)
+                      }}
+                    >
+                      <Icon icon={Trash2} size="sm" />
+                    </button>
+                  </button>
+                )
+              })}
+
+              {filteredSessions.length === 0 && (
+                <div className="tutor-sidebar__empty">
+                  {sessionSearch
+                    ? 'No conversations match your search.'
+                    : 'No past conversations yet. Start asking questions to build your history!'}
+                </div>
+              )}
+            </nav>
+          </div>
+        </aside>
+      )}
+
+      {/* ─── CENTER THREAD: CHAT, MARKDOWN NOTES, FILE ATTACHMENTS ─── */}
+      <section className="tutor-thread" aria-label="Tutor conversation">
+        <header className="tutor-thread__header">
+          <div className="tutor-thread__identity">
+            <button
+              type="button"
+              className={`tutor-toggle-btn ${isSidebarOpen ? 'is-active' : ''}`}
+              aria-label={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+              aria-expanded={isSidebarOpen}
+              title={
+                isSidebarOpen ? 'Hide sidebar (Ctrl+Shift+S)' : 'Toggle sidebar (Ctrl+Shift+S)'
+              }
+              onClick={() => {
+                setIsSidebarOpen((open) => !open)
               }}
             >
-              ✨
-            </div>
+              <Icon icon={PanelLeft} size="sm" />
+            </button>
+            <span>
+              <Icon icon={Bot} />
+            </span>
             <div>
-              <h3
-                style={{
-                  margin: 0,
-                  color: 'rgb(var(--text-primary))',
-                  fontWeight: 800,
-                  fontSize: '1.25rem',
-                  letterSpacing: '-0.015em',
-                }}
-              >
-                Lumora AI Tutor
-              </h3>
-              <span
-                style={{
-                  fontSize: '0.85rem',
-                  color: 'rgb(var(--text-secondary))',
-                  display: 'block',
-                  marginTop: '4px',
-                  fontWeight: 500,
-                }}
-              >
-                Real-time transcript-grounded tutor ({formatMinSec(currentSec)})
-              </span>
+              <h1>AI Tutor</h1>
+              <p>Your source-grounded learning assistant</p>
             </div>
           </div>
 
-          <select
-            aria-label="Tutor mode"
-            value={mode}
-            onChange={(e) => {
-              setMode(e.target.value as TutorMode)
-            }}
-            className="select"
-            style={{
-              fontSize: '0.9rem',
-              padding: '10px 22px',
-              borderRadius: '999px',
-              background: 'rgb(var(--bg-canvas) / 0.8)',
-              color: 'rgb(var(--text-brand))',
-              border: '1px solid rgb(var(--bg-brand-primary) / 0.35)',
-              fontWeight: 600,
-              cursor: 'pointer',
-              boxShadow: '0 4px 16px rgb(var(--glass-shadow) / 0.15)',
-              outline: 'none',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            <option value="EXPLAIN">💡 Direct Explanation</option>
-            <option value="SOCRATIC">❓ Socratic Guided</option>
-            <option value="ELI5">🎈 ELI5 Simple</option>
-            <option value="DEEP_DIVE">🔬 Deep Dive</option>
-            <option value="DEBUG">🐛 Code Debug</option>
-            <option value="REVIEW">📝 Module Review</option>
-          </select>
-        </div>
-
-        {/* Airy Quick Action Bar */}
-        <div
-          className="tutor-quick-actions"
-          style={{
-            padding: '16px 40px',
-            display: 'flex',
-            gap: '14px',
-            overflowX: 'auto',
-            background: 'rgb(var(--bg-sunken) / 0.25)',
-            borderBottom: '1px solid rgb(var(--glass-edge) / 0.12)',
-            alignItems: 'center',
-          }}
-        >
-          <button
-            type="button"
-            className="btn btn--ghost btn--xs"
-            onClick={() => {
-              void handleSend('Explain this moment simply')
-            }}
-            style={{
-              whiteSpace: 'nowrap',
-              borderRadius: '999px',
-              padding: '8px 20px',
-              fontSize: '0.85rem',
-              fontWeight: 500,
-              border: '1px solid rgb(var(--border-default) / 0.6)',
-              background: 'rgb(var(--bg-surface) / 0.5)',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            💡 Explain this
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--xs"
-            onClick={() => {
-              if (onOpenQuiz) onOpenQuiz()
-            }}
-            style={{
-              whiteSpace: 'nowrap',
-              borderRadius: '999px',
-              padding: '8px 20px',
-              fontSize: '0.85rem',
-              fontWeight: 500,
-              border: '1px solid rgb(var(--border-default) / 0.6)',
-              background: 'rgb(var(--bg-surface) / 0.5)',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            📝 Quiz me
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--xs"
-            onClick={() => {
-              void handleSend("Explain simply like I'm 5")
-            }}
-            style={{
-              whiteSpace: 'nowrap',
-              borderRadius: '999px',
-              padding: '8px 20px',
-              fontSize: '0.85rem',
-              fontWeight: 500,
-              border: '1px solid rgb(var(--border-default) / 0.6)',
-              background: 'rgb(var(--bg-surface) / 0.5)',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            🎈 Simpler
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--xs"
-            onClick={() => {
-              void handleSend('Give me a concrete code example')
-            }}
-            style={{
-              whiteSpace: 'nowrap',
-              borderRadius: '999px',
-              padding: '8px 20px',
-              fontSize: '0.85rem',
-              fontWeight: 500,
-              border: '1px solid rgb(var(--border-default) / 0.6)',
-              background: 'rgb(var(--bg-surface) / 0.5)',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            💻 Example
-          </button>
-        </div>
-
-        {/* Spacious Message Stream */}
-        <div
-          className="tutor-messages"
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '40px 48px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '28px',
-          }}
-        >
-          {messages.length === 0 && (
-            <div
-              style={{
-                textAlign: 'center',
-                color: 'rgb(var(--text-secondary))',
-                margin: 'auto 0',
-                padding: '64px 24px',
-              }}
-            >
-              <div
-                style={{
-                  width: '64px',
-                  height: '64px',
-                  borderRadius: '24px',
-                  background: 'rgb(var(--bg-brand-primary) / 0.15)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '2rem',
-                  margin: '0 auto 20px auto',
-                  border: '1px solid rgb(var(--bg-brand-primary) / 0.2)',
-                }}
-              >
-                ✨
+          <div className="tutor-thread__header-actions">
+            <div className="tutor-thread__lesson">
+              <Icon icon={BookOpen} />
+              <div>
+                <strong>
+                  {selectedCourse
+                    ? `${selectedCourse.title} • ${selectedCourse.currentModuleTitle}`
+                    : 'Course Transcripts Ready'}
+                </strong>
+                <span>Transcripts & curriculum context connected</span>
               </div>
-              <h4
-                style={{
-                  margin: '0 0 10px 0',
-                  fontSize: '1.35rem',
-                  color: 'rgb(var(--text-primary))',
-                  fontWeight: 800,
-                  letterSpacing: '-0.01em',
+              <select
+                aria-label="Tutor mode"
+                value={mode}
+                onChange={(event) => {
+                  setMode(event.target.value as TutorMode)
                 }}
               >
-                Ask Lumora anything about your lesson!
-              </h4>
-              <p
-                style={{
-                  margin: 0,
-                  fontSize: '0.975rem',
-                  color: 'rgb(var(--text-secondary))',
-                  maxWidth: '500px',
-                  marginLeft: 'auto',
-                  marginRight: 'auto',
-                  lineHeight: 1.65,
-                }}
-              >
-                Ask for explanations, generate quizzes, debug code snippets, or explore key video
-                timestamps.
-              </p>
+                <option value="EXPLAIN">Explain</option>
+                <option value="SOCRATIC">Socratic</option>
+                <option value="ELI5">Simplify</option>
+                <option value="DEEP_DIVE">Deep dive</option>
+                <option value="DEBUG">Debug</option>
+                <option value="REVIEW">Review</option>
+              </select>
             </div>
-          )}
 
-          {messages.map((msg) => (
-            <div
-              key={msg.id}
-              style={{
-                alignSelf: msg.sender === 'USER' ? 'flex-end' : 'flex-start',
-                maxWidth: '80%',
-                padding: '20px 28px',
-                borderRadius: msg.sender === 'USER' ? '26px 26px 6px 26px' : '26px 26px 26px 6px',
-                background:
-                  msg.sender === 'USER'
-                    ? 'rgb(var(--bg-brand-primary))'
-                    : 'rgb(var(--bg-elevated) / 0.85)',
-                color:
-                  msg.sender === 'USER' ? 'rgb(var(--text-on-brand))' : 'rgb(var(--text-primary))',
-                border:
-                  msg.sender === 'USER' ? 'none' : '1px solid rgb(var(--border-default) / 0.5)',
-                boxShadow:
-                  msg.sender === 'USER'
-                    ? '0 12px 32px -8px rgb(var(--bg-brand-primary) / 0.35)'
-                    : '0 8px 24px rgb(var(--glass-shadow) / 0.15)',
-                lineHeight: 1.75,
-                fontSize: '0.975rem',
+            <button
+              type="button"
+              className={`tutor-toggle-btn ${isContextOpen ? 'is-active' : ''}`}
+              aria-label={isContextOpen ? 'Hide course context' : 'Show course context'}
+              aria-expanded={isContextOpen}
+              title="Course context & tools"
+              onClick={() => {
+                setIsContextOpen((open) => !open)
               }}
             >
-              <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{msg.content}</p>
+              <Icon icon={PanelRight} size="sm" />
+            </button>
+          </div>
+        </header>
 
-              {/* Citations */}
-              {msg.citations && msg.citations.length > 0 && (
-                <div
-                  style={{
-                    marginTop: '16px',
-                    paddingTop: '12px',
-                    borderTop: '1px solid rgb(var(--border-default) / 0.3)',
-                  }}
-                >
-                  {msg.citations.map((c) => (
-                    <CitationChip
-                      key={`${String(c.markerIndex)}-${c.chunkId}`}
-                      markerIndex={c.markerIndex}
-                      sourceTitle="Lesson Context"
-                      quote={c.quote}
-                      startSec={currentSec}
-                      {...(onSeek ? { onSeek } : {})}
-                    />
+        <div className="tutor-thread__messages" ref={messagesContainerRef}>
+          <div className="tutor-thread__messages-inner">
+            {messages.length === 0 && (
+              <div className="tutor-empty">
+                <span>
+                  <Icon icon={Sparkles} size="lg" />
+                </span>
+                <h2>What are you working through?</h2>
+                <p>
+                  Ask for an explanation, upload your course PDF or notes, or ask to generate
+                  comprehensive study notes saved straight to your Workspace.
+                </p>
+                <div>
+                  {[
+                    selectedCourse
+                      ? `Generate notes on ${selectedCourse.currentModuleTitle}`
+                      : 'Generate notes on this topic',
+                    'Explain foundational concepts with an example',
+                    'Quiz me on what I learned so far',
+                  ].map((prompt) => (
+                    <button type="button" key={prompt} onClick={() => void handleSend(prompt)}>
+                      {prompt}
+                    </button>
                   ))}
                 </div>
-              )}
-            </div>
-          ))}
+              </div>
+            )}
 
-          {isGenerating && (
+            {messages.map((message) => (
+              <article
+                key={message.id}
+                className={`tutor-message tutor-message--${message.sender === 'USER' ? 'user' : 'tutor'}`}
+              >
+                <div className="tutor-message__label">
+                  {message.sender === 'USER' ? 'You' : 'Lumora AI Tutor'}
+                </div>
+
+                {/* Render User Attachments Chips */}
+                {message.attachments && message.attachments.length > 0 && (
+                  <div className="tutor-msg-attachments">
+                    {message.attachments.map((att) => (
+                      <span key={att.id} className="tutor-msg-attachment-chip">
+                        <Icon icon={Paperclip} size="sm" />
+                        <strong>{att.name}</strong>
+                        <small>({formatFileSize(att.size)})</small>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Rich Markdown Formatting for Tutor Output (Headings, Code, Lists, Notes) */}
+                {message.sender === 'TUTOR' ? (
+                  <TutorMarkdown content={message.content} />
+                ) : (
+                  <p>{message.content}</p>
+                )}
+
+                {/* Workspace Saved Note Confirmation Banner */}
+                {message.savedNoteId && (
+                  <div className="tutor-saved-note-banner">
+                    <div className="tutor-saved-note-info">
+                      <Icon icon={CheckCircle2} />
+                      <div>
+                        <strong>Saved to Workspace</strong>
+                        <span>{message.savedNoteTitle ?? 'Study Notes'} • Folder: AI Tutor</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="tutor-workspace-btn"
+                      onClick={() => {
+                        void navigate('/workspace')
+                      }}
+                    >
+                      <Icon icon={ExternalLink} size="sm" />
+                      Open in Workspace
+                    </button>
+                  </div>
+                )}
+
+                {/* Citations */}
+                {message.citations && message.citations.length > 0 && (
+                  <div className="tutor-message__citations">
+                    {message.citations.map((citation) => (
+                      <CitationChip
+                        key={`${String(citation.markerIndex)}-${citation.chunkId}`}
+                        markerIndex={citation.markerIndex}
+                        sourceTitle="Lesson context"
+                        quote={citation.quote}
+                        startSec={currentSec}
+                        {...(onSeek ? { onSeek } : {})}
+                      />
+                    ))}
+                  </div>
+                )}
+              </article>
+            ))}
+
+            {isGenerating && (
+              <div className="tutor-thinking">
+                <Icon icon={Sparkles} />
+                Lumora is analyzing transcripts and thinking…
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => requestControllerRef.current?.abort()}
+                >
+                  Stop
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ─── COMPOSER: MODE SELECTOR, FILE UPLOAD (PDF, DOCX, TXT), SEND ─── */}
+        <footer className="tutor-composer">
+          {/* Toast Notification if note was saved */}
+          {toastMessage && (
             <div
               style={{
+                marginBottom: '8px',
+                padding: '6px 12px',
+                borderRadius: '8px',
+                background: 'rgb(var(--bg-elevated))',
+                border: '1px solid rgb(var(--border-subtle))',
+                color: 'rgb(var(--text-success))',
+                fontSize: '0.75rem',
+                fontWeight: 700,
                 display: 'flex',
                 alignItems: 'center',
-                gap: '14px',
-                padding: '16px 26px',
-                borderRadius: '22px',
-                background: 'rgb(var(--bg-elevated) / 0.9)',
-                color: 'rgb(var(--text-brand))',
-                width: 'fit-content',
-                fontSize: '0.925rem',
-                fontWeight: 600,
-                border: '1px solid rgb(var(--bg-brand-primary) / 0.25)',
-                boxShadow: '0 8px 24px rgb(var(--glass-shadow) / 0.15)',
+                gap: '6px',
               }}
             >
-              <span className="spinner" /> Lumora is thinking...
-              <button
-                type="button"
-                className="btn btn--secondary btn--xs"
-                onClick={handleStopGenerating}
-                style={{
-                  marginLeft: '16px',
-                  borderRadius: '999px',
-                  padding: '6px 16px',
-                  fontSize: '0.8rem',
-                }}
-              >
-                Stop generating
-              </button>
+              <Icon icon={CheckCircle2} size="sm" />
+              {toastMessage}
             </div>
           )}
-          <div ref={messagesEndRef} />
-        </div>
 
-        {/* Spacious Floating Input Bar */}
-        <div
-          className="tutor-input-area"
-          style={{
-            padding: '24px 40px',
-            borderTop: '1px solid rgb(var(--glass-edge) / 0.12)',
-            background: 'rgb(var(--bg-elevated) / 0.65)',
-          }}
-        >
+          {/* Pending Upload Attachment Chips */}
+          {pendingAttachments.length > 0 && (
+            <div className="tutor-attachments-bar">
+              {pendingAttachments.map((doc) => (
+                <div key={doc.id} className="tutor-attachment-chip">
+                  <Icon icon={FileText} size="sm" />
+                  <span>{doc.name}</span>
+                  <small>({formatFileSize(doc.size)})</small>
+                  <button
+                    type="button"
+                    className="tutor-attachment-remove"
+                    aria-label={`Remove attachment ${doc.name}`}
+                    onClick={() => {
+                      handleRemoveAttachment(doc.id)
+                    }}
+                  >
+                    <Icon icon={X} size="sm" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="tutor-modes">
+            <span>Tutor mode</span>
+            {(['EXPLAIN', 'SOCRATIC', 'ELI5', 'DEEP_DIVE'] as const).map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={mode === item ? 'is-active' : ''}
+                onClick={() => {
+                  setMode(item)
+                }}
+              >
+                {item === 'ELI5'
+                  ? 'Simplify'
+                  : item === 'DEEP_DIVE'
+                    ? 'Deep dive'
+                    : (item[0] ?? '') + item.slice(1).toLowerCase()}
+              </button>
+            ))}
+          </div>
+
           <form
-            onSubmit={(e) => {
-              e.preventDefault()
+            onSubmit={(event) => {
+              event.preventDefault()
               void handleSend()
             }}
-            style={{ display: 'flex', gap: '16px', alignItems: 'center' }}
           >
+            {/* Hidden native file input for PDF, DOCX, text files */}
             <input
-              aria-label="Ask Lumora a question"
-              type="text"
-              className="input"
-              value={inputQuery}
-              onChange={(e) => {
-                setInputQuery(e.target.value)
-              }}
-              placeholder="Ask Lumora a question..."
-              disabled={isGenerating}
-              style={{
-                flex: 1,
-                borderRadius: '999px',
-                padding: '16px 28px',
-                fontSize: '0.975rem',
-                background: 'rgb(var(--bg-canvas) / 0.9)',
-                border: '1px solid rgb(var(--border-default) / 0.8)',
-                boxShadow: 'inset 0 2px 6px rgb(var(--glass-shadow) / 0.12)',
-                outline: 'none',
-                color: 'rgb(var(--text-primary))',
-              }}
+              type="file"
+              ref={fileInputRef}
+              style={{ display: 'none' }}
+              multiple
+              accept=".pdf,.docx,.txt,.md,.json,.csv,.ts,.js"
+              onChange={(e) => void handleFileUpload(e)}
             />
+
+            <button
+              type="button"
+              className="tutor-attach"
+              aria-label="Upload study document (PDF, DOCX, TXT)"
+              title="Upload PDF, DOCX, or text file"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Icon icon={Plus} />
+            </button>
+
+            <input
+              ref={chatInputRef}
+              aria-label="Ask Lumora a question"
+              value={inputQuery}
+              onChange={(event) => {
+                setInputQuery(event.target.value)
+              }}
+              placeholder="Ask about your courses, upload files, or ask to generate notes…"
+              disabled={isGenerating}
+            />
+
+            <button
+              type="button"
+              className="tutor-attach"
+              aria-label="Upload document"
+              title="Upload document"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Icon icon={Upload} />
+            </button>
+
             <button
               type="submit"
-              className="btn btn--primary"
-              disabled={!inputQuery.trim() || isGenerating}
-              style={{
-                borderRadius: '999px',
-                padding: '16px 32px',
-                fontWeight: 700,
-                fontSize: '0.975rem',
-                background: 'rgb(var(--bg-brand-primary))',
-                border: 'none',
-                boxShadow: '0 8px 24px -4px rgb(var(--bg-brand-primary) / 0.4)',
-                cursor: inputQuery.trim() && !isGenerating ? 'pointer' : 'not-allowed',
-                opacity: inputQuery.trim() && !isGenerating ? 1 : 0.6,
-                transition: 'all 0.2s ease',
-              }}
+              className="tutor-send"
+              aria-label="Send message"
+              disabled={(!inputQuery.trim() && pendingAttachments.length === 0) || isGenerating}
             >
-              Send
+              <Icon icon={Send} />
             </button>
           </form>
-        </div>
-      </div>
-    </div>
+        </footer>
+      </section>
+
+      {/* ─── RIGHT SIDEBAR: COLLAPSIBLE COURSE & TRANSCRIPT CONTEXT ─── */}
+      {isContextOpen && (
+        <aside className="tutor-context" aria-label="Current topic context">
+          <section className="tutor-context__card">
+            <div className="tutor-context__head">
+              <h2>
+                <Icon icon={BookOpen} />
+                Enrolled Courses
+              </h2>
+              <button
+                type="button"
+                className="tutor-toggle-btn"
+                aria-label="Close course context"
+                onClick={() => {
+                  setIsContextOpen(false)
+                }}
+              >
+                <Icon icon={X} size="sm" />
+              </button>
+            </div>
+
+            {/* Course Switcher */}
+            {enrolledCourses.length > 0 && (
+              <select
+                className="tutor-course-picker"
+                value={selectedCourse?.id ?? ''}
+                onChange={(e) => {
+                  const found = enrolledCourses.find((c) => c.id === e.target.value)
+                  if (found) setSelectedCourse(found)
+                }}
+                aria-label="Select active course"
+              >
+                {enrolledCourses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <h3>{selectedCourse?.currentModuleTitle ?? 'Curriculum Foundations'}</h3>
+            <p>
+              Grounds your questions and generated notes in the real lesson transcripts and modules
+              of {selectedCourse?.title ?? 'your enrolled courses'}.
+            </p>
+
+            <div className="tutor-progress">
+              <span>Course Progress</span>
+              <strong>{selectedCourse?.progressPct ?? 0}%</strong>
+              <i>
+                <b style={{ width: `${String(selectedCourse?.progressPct ?? 0)}%` }} />
+              </i>
+            </div>
+
+            <ul>
+              <li className="is-complete">
+                <Icon icon={CheckCircle2} />
+                Transcripts loaded & grounded
+              </li>
+              <li className="is-current">
+                <Icon icon={Target} />
+                Tutor mode: {mode.toLowerCase()}
+              </li>
+              <li>
+                <Icon icon={CircleHelp} />
+                Ask a topic or generate notes
+              </li>
+            </ul>
+          </section>
+
+          <section className="tutor-context__card">
+            <div className="tutor-context__head">
+              <h2>
+                <Icon icon={BrainCircuit} />
+                Learning tools
+              </h2>
+            </div>
+            <div className="tutor-tools">
+              {TOOLS.map((tool) => (
+                <button
+                  key={tool.label}
+                  type="button"
+                  onClick={() => {
+                    if (tool.label === 'Generate notes') {
+                      const topic = selectedCourse?.currentModuleTitle ?? 'this topic'
+                      void handleSend(
+                        `Please generate comprehensive structured notes on ${topic} and save them to my Workspace.`,
+                      )
+                    } else if (tool.label === 'Practice questions' && onOpenQuiz) {
+                      onOpenQuiz()
+                    } else {
+                      void handleSend(
+                        `${tool.label} for ${selectedCourse?.currentModuleTitle ?? 'this topic'}`,
+                      )
+                    }
+                  }}
+                >
+                  <Icon icon={tool.icon} />
+                  <span>
+                    <strong>{tool.label}</strong>
+                    <small>{tool.detail}</small>
+                  </span>
+                  <Icon icon={ChevronRight} size="sm" />
+                </button>
+              ))}
+            </div>
+          </section>
+        </aside>
+      )}
+    </main>
   )
 }

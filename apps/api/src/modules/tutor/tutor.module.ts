@@ -1,7 +1,8 @@
-import { Module } from '@nestjs/common'
+import { Module, forwardRef } from '@nestjs/common'
 
 import { AiModule } from '../ai/ai.module'
 import { AuthModule } from '../auth/auth.module'
+import { CurriculumModule } from '../curriculum/curriculum.module'
 import { KnowledgeModule } from '../knowledge/knowledge.module'
 
 import { ExerciseService } from './exercises/exercise.service'
@@ -12,7 +13,7 @@ import { TutorController } from './tutor.controller'
 import { TutorService } from './tutor.service'
 
 @Module({
-  imports: [AuthModule, AiModule, KnowledgeModule],
+  imports: [AuthModule, AiModule, KnowledgeModule, forwardRef(() => CurriculumModule)],
   controllers: [TutorController],
   providers: [TutorService, QuizService, FlashcardService, ExerciseService, MemoryExtractorService],
   exports: [TutorService, QuizService, FlashcardService, ExerciseService, MemoryExtractorService],

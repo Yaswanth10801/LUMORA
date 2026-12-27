@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common'
+
 import { PrismaService } from '../../../infra/prisma/prisma.service'
+
 import { DailyStatsService } from './daily-stats.service'
 
 export interface VelocityResult {
@@ -105,7 +107,7 @@ export class PredictionsService {
       projectedDate.setDate(projectedDate.getDate() + defaultWeeks * 7)
 
       return {
-        projectedFinishDate: projectedDate.toISOString().split('T')[0]!,
+        projectedFinishDate: projectedDate.toISOString().split('T')[0] ?? '',
         estimatedWeeksRemaining: defaultWeeks,
         confidenceScore: 0.4,
         basis: 'Estimated from baseline pace (1.5 skills/week). Practice more to personalize.',
@@ -119,10 +121,10 @@ export class PredictionsService {
     const confidenceScore = Math.min(0.95, 0.5 + Math.min(velocity.totalSkillsMastered, 10) * 0.045)
 
     return {
-      projectedFinishDate: projectedDate.toISOString().split('T')[0]!,
+      projectedFinishDate: projectedDate.toISOString().split('T')[0] ?? '',
       estimatedWeeksRemaining: weeksRemaining,
       confidenceScore: Math.round(confidenceScore * 100) / 100,
-      basis: `Computed from your verified pace of ${velocity.skillsPerWeek} skills/week.`,
+      basis: `Computed from your verified pace of ${String(velocity.skillsPerWeek)} skills/week.`,
     }
   }
 
@@ -155,17 +157,17 @@ export class PredictionsService {
       )
       if (diffDays >= 7) {
         riskScore += 35
-        factors.push(`${diffDays} days elapsed since your last study session.`)
+        factors.push(`${String(diffDays)} days elapsed since your last study session.`)
       } else if (diffDays >= 3) {
         riskScore += 15
-        factors.push(`${diffDays} days since last session.`)
+        factors.push(`${String(diffDays)} days since last session.`)
       }
     }
 
     // Streak status
     if (stats.currentStreak === 0 && stats.longestStreak > 3) {
       riskScore += 20
-      factors.push(`Active streak of ${stats.longestStreak} days was recently broken.`)
+      factors.push(`Active streak of ${String(stats.longestStreak)} days was recently broken.`)
     }
 
     // Quiz performance check
@@ -180,7 +182,7 @@ export class PredictionsService {
       if (avgScore < 50) {
         riskScore += 20
         factors.push(
-          `Recent quiz score accuracy has averaged below 50% (${Math.round(avgScore)}%).`,
+          `Recent quiz score accuracy has averaged below 50% (${String(Math.round(avgScore))}%).`,
         )
       }
     }
@@ -213,19 +215,49 @@ export class PredictionsService {
    * Analyzes activity timestamps to recommend peak performance hours.
    */
   public async getOptimalStudyTime(userId: string): Promise<OptimalStudyTimeResult> {
-    const tutorSessions = await this.prisma.tutorSession.findMany({
-      where: { userId },
-      select: { createdAt: true },
-      take: 50,
-    })
+    const [tutorSessions, quizAttempts, activeDays] = await Promise.all([
+      this.prisma.tutorSession.findMany({
+        where: { userId },
+        select: { createdAt: true },
+        take: 50,
+      }),
+      this.prisma.quizAttempt.findMany({
+        where: { userId },
+        select: { createdAt: true },
+        take: 50,
+      }),
+      this.prisma.dailyStat.findMany({
+        where: { userId, studyMinutes: { gt: 0 } },
+        select: { studyMinutes: true },
+      }),
+    ])
 
-    const hourCounts = new Array(24).fill(0)
-    for (const s of tutorSessions) {
-      const hour = new Date(s.createdAt).getHours()
+    const averageSessionMinutes =
+      activeDays.length > 0
+        ? Math.round(activeDays.reduce((acc, d) => acc + d.studyMinutes, 0) / activeDays.length)
+        : 0
+
+    const timestamps = [
+      ...tutorSessions.map((s) => s.createdAt),
+      ...quizAttempts.map((q) => q.createdAt),
+    ]
+
+    if (timestamps.length === 0) {
+      return {
+        optimalTimeWindow: 'Not enough data yet',
+        peakPerformanceHour: 0,
+        averageSessionMinutes,
+        insights: 'Complete a few tutor sessions or quizzes to identify your peak focus window.',
+      }
+    }
+
+    const hourCounts: number[] = new Array<number>(24).fill(0)
+    for (const ts of timestamps) {
+      const hour = new Date(ts).getHours()
       hourCounts[hour] = (hourCounts[hour] ?? 0) + 1
     }
 
-    let peakHour = 19 // Default 7 PM
+    let peakHour = 19
     let maxCount = 0
 
     for (let h = 0; h < 24; h++) {
@@ -241,13 +273,13 @@ export class PredictionsService {
     const endPeriod = endHour % 12 === 0 ? 12 : endHour % 12
     const endAmPm = endHour >= 12 ? 'PM' : 'AM'
 
-    const optimalTimeWindow = `${startPeriod}:00 ${startAmPm} – ${endPeriod}:00 ${endAmPm}`
+    const optimalTimeWindow = `${String(startPeriod)}:00 ${startAmPm} – ${String(endPeriod)}:00 ${endAmPm}`
 
     return {
       optimalTimeWindow,
       peakPerformanceHour: peakHour,
-      averageSessionMinutes: 28,
-      insights: `You concentrate and complete assessments with highest accuracy during ${optimalTimeWindow}.`,
+      averageSessionMinutes,
+      insights: `Based on ${String(timestamps.length)} recorded sessions, you study most consistently during ${optimalTimeWindow}.`,
     }
   }
 }

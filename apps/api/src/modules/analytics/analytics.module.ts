@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common'
+
 import { PrismaModule } from '../../infra/prisma/prisma.module'
+
 import { AnalyticsController } from './analytics.controller'
 import { DailyStatsService } from './services/daily-stats.service'
 import { PredictionsService } from './services/predictions.service'

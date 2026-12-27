@@ -3,6 +3,7 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common'
 import { AiService } from '../../ai/ai.service'
 
 import { DagValidatorService } from './dag-validator.service'
+import { GoalDomainAnalyzerService } from './goal-domain-analyzer.service'
 import { SkillGraphService } from './skill-graph.service'
 
 import type { AuthenticatedUser } from '../../../common/authenticated-request'
@@ -13,6 +14,8 @@ export interface GenerateGraphRequest {
   userLevel?: 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED'
   maxSkills?: number
   hoursPerWeek?: number
+  durationWeeks?: number
+  targetOutcome?: string
 }
 
 export interface GeneratedSkillItem {
@@ -48,6 +51,7 @@ export class AiSkillGeneratorService {
     @Inject(AiService) private readonly aiService: AiService,
     @Inject(DagValidatorService) private readonly dagValidator: DagValidatorService,
     @Inject(SkillGraphService) private readonly skillGraph: SkillGraphService,
+    @Inject(GoalDomainAnalyzerService) private readonly domainAnalyzer: GoalDomainAnalyzerService,
   ) {}
 
   async generateGraph(
@@ -56,35 +60,60 @@ export class AiSkillGeneratorService {
   ): Promise<GenerateGraphResult> {
     const {
       goal,
-      domain = 'Technology',
+      domain: explicitDomain,
       userLevel = 'INTERMEDIATE',
-      maxSkills = 10,
       hoursPerWeek = 10,
+      durationWeeks = 12,
+      targetOutcome = 'INTERMEDIATE',
     } = request
 
     if (!goal || goal.trim().length === 0) {
       throw new BadRequestException('Goal prompt cannot be empty')
     }
 
+    // 1. Goal Understanding & Domain Classification Stage
+    const domainInfo = this.domainAnalyzer.analyzeGoal(goal, explicitDomain)
+
+    const totalHoursBudget = durationWeeks * hoursPerWeek
+    const dynamicSkillTarget = Math.max(
+      6,
+      Math.min(
+        18,
+        totalHoursBudget >= 120 ? 14 : totalHoursBudget >= 80 ? 11 : totalHoursBudget >= 40 ? 8 : 6,
+      ),
+    )
+    const effectiveMaxSkills = request.maxSkills ?? dynamicSkillTarget
+    const effectiveMinSkills = Math.max(5, Math.floor(effectiveMaxSkills * 0.75))
+
+    const levelGuidanceMap: Record<string, string> = {
+      BEGINNER:
+        'The user is a BEGINNER. Start from the ground up with foundational concepts, core syntax/mechanics, elementary mental models, and gentle step-by-step primitives.',
+      INTERMEDIATE:
+        'The user is INTERMEDIATE. Skip basic introductions; focus on practical execution, structural depth, idiomatic practices, and real-world tools.',
+      ADVANCED:
+        'The user is ADVANCED. Skip all basics. Focus on high-level nuances, complex optimization, edge cases, production scaling, and synthesis.',
+    }
     const levelGuidance =
-      {
-        BEGINNER:
-          'The user is a BEGINNER. Start from the ground up with foundational concepts, core syntax, elementary mental models, and gentle step-by-step primitives.',
-        INTERMEDIATE:
-          'The user is INTERMEDIATE. Skip basic syntax; focus on architecture, design patterns, state management, idiomatic practices, and real-world tools.',
-        ADVANCED:
-          'The user is ADVANCED. Skip all basics. Focus on systems internals, concurrency, performance optimization, zero-cost abstractions, production scaling, and resilience.',
-      }[userLevel] ?? `The user experience level is ${userLevel}.`
+      levelGuidanceMap[userLevel] ?? `The user experience level is ${userLevel}.`
 
     const systemPrompt = `
 You are Lumora's Curriculum & Knowledge Graph Architect.
-Your task is to decompose the user's specific learning goal into a strict Directed Acyclic Graph (DAG) of prerequisite skills tailored precisely to their background and weekly study commitment.
+Your task is to decompose the user's specific learning goal into a strict Directed Acyclic Graph (DAG) of prerequisite skills tailored precisely to their background, target outcome, and total study commitment.
 
-LEARNER PROFILE:
+LEARNER PROFILE & CONSTRAINTS:
 - Target Goal: "${goal}"
-- Domain: "${domain}"
+- Analyzed Domain: "${domainInfo.domain}"
+- Domain Category: ${domainInfo.category}
 - Experience Level: ${userLevel} (${levelGuidance})
-- Weekly Commitment: ${hoursPerWeek} hours/week
+- Target Outcome: ${targetOutcome}
+- Duration: ${String(durationWeeks)} weeks
+- Weekly Commitment: ${String(hoursPerWeek)} hours/week
+- Total Allocated Budget: ${String(totalHoursBudget)} hours
+- Domain Progression Phases:
+  1. ${domainInfo.phases[0]}
+  2. ${domainInfo.phases[1]}
+  3. ${domainInfo.phases[2]}
+  4. ${domainInfo.phases[3]}
 
 RULES:
 1. Every skill must have a unique alphanumeric slug (e.g. "${goal
@@ -94,9 +123,14 @@ RULES:
 2. The relationships MUST form a strict DAG without any cycles (A cannot depend on B if B depends on A).
 3. Foundational skills must have 0 prerequisites (roots).
 4. Advanced skills build on foundational skills.
-5. Provide between 6 and ${String(Math.max(maxSkills, 8))} skills strictly relevant to "${goal}".
-6. DO NOT force or output generic web development (like HTML/CSS/React) UNLESS the user explicitly asked for HTML/CSS or React. Focus 100% on the exact topic, language, framework, or tools requested in "${goal}".
-7. Calibrate difficulty (1 to 5) and estimated minutes based on the learner's experience level (${userLevel}) and weekly hours (${hoursPerWeek} hrs/week).
+5. Provide between ${String(effectiveMinSkills)} and ${String(effectiveMaxSkills)} granular, focused competencies strictly relevant to "${goal}" within the domain of "${domainInfo.domain}".
+6. CRITICAL DOMAIN INTEGRITY:
+   - For Medicine / Anatomy: Focus on organ systems, histological structures, physiological mechanics, and clinical correlations. DO NOT output code, syntax, or software engineering.
+   - For Creative Arts / Photography: Focus on camera optics, exposure, framing, lighting dynamics, and creative workflows. DO NOT output code, algorithms, or CI/CD.
+   - For Business / Marketing: Focus on market analysis, customer journeys, SEO, funnel conversion, and growth analytics. DO NOT output software testing or unit tests.
+   - For SQL / Databases: Focus on relational tables, SELECT queries, joins, aggregations, CTEs, and window functions.
+   - For Programming / DSA: Focus on language constructs, algorithms, data structures, and algorithmic complexity.
+7. Calibrate difficulty (1 to 5) and estimated minutes based on the learner's experience level (${userLevel}) and total budget (${String(totalHoursBudget)} hrs).
 8. Format your output strictly as a single JSON object matching this schema:
 
 {
@@ -106,7 +140,7 @@ RULES:
       "slug": "skill-slug",
       "name": "Skill Name",
       "description": "Specific coverage for this skill",
-      "domain": "${domain}",
+      "domain": "${domainInfo.domain}",
       "subject": "${goal}",
       "difficulty": 2,
       "estimatedMinutes": 45,
@@ -138,7 +172,7 @@ DO NOT include markdown fences, thoughts, or text outside the JSON object.
         templateVersion: 1,
         variables: {
           systemPrompt,
-          query: `Generate a personalized curriculum DAG for goal: "${goal}", Level: ${userLevel}, Weekly commitment: ${hoursPerWeek} hours/week. Return only the JSON object.`,
+          query: `Generate a personalized curriculum DAG for goal: "${goal}", Domain: ${domainInfo.domain}, Level: ${userLevel}, Weekly commitment: ${String(hoursPerWeek)} hours/week. Return only the JSON object.`,
         },
         cache: false,
         bypassCache: true,
@@ -151,15 +185,25 @@ DO NOT include markdown fences, thoughts, or text outside the JSON object.
         generatedJson = JSON.parse(raw.slice(jsonStart, jsonEnd + 1)) as typeof generatedJson
       }
     } catch (err) {
-      console.warn('[AiSkillGenerator] Fallback synthesis active:', err)
-      generatedJson = this.createCuratedGoalGraph(goal, domain, userLevel, hoursPerWeek)
+      console.warn('[AiSkillGenerator] Fallback domain synthesis active:', err)
+      generatedJson = this.domainAnalyzer.synthesizeDomainGraph(
+        goal,
+        domainInfo,
+        userLevel,
+        hoursPerWeek,
+      )
     }
 
     const skills = generatedJson.skills ?? []
     const rawRelationships = generatedJson.relationships ?? []
 
     if (skills.length === 0) {
-      const fallback = this.createCuratedGoalGraph(goal, domain, userLevel, hoursPerWeek)
+      const fallback = this.domainAnalyzer.synthesizeDomainGraph(
+        goal,
+        domainInfo,
+        userLevel,
+        hoursPerWeek,
+      )
       skills.push(...fallback.skills)
       rawRelationships.push(...fallback.relationships)
     }
@@ -198,146 +242,9 @@ DO NOT include markdown fences, thoughts, or text outside the JSON object.
       relationships: safeRelationships,
       summary:
         generatedJson.summary ??
-        `Structured ${String(skills.length)}-node prerequisite skill graph for ${goal}.`,
+        `Structured ${String(skills.length)}-node prerequisite skill graph for ${goal} (${domainInfo.domain}).`,
       cyclesDetected: initialValidation.hasCycle,
       cycleCountPruned: cyclesPruned,
-    }
-  }
-
-  private createCuratedGoalGraph(
-    goal: string,
-    domain: string,
-    userLevel = 'INTERMEDIATE',
-    hoursPerWeek = 10,
-  ): { summary: string; skills: GeneratedSkillItem[]; relationships: GeneratedRelationshipItem[] } {
-    const slugPrefix =
-      goal
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 15) || 'skill'
-
-    const levelDiff = userLevel === 'BEGINNER' ? 1 : userLevel === 'ADVANCED' ? 3 : 2
-    const estMultiplier = Math.max(30, Math.min(90, Math.round((hoursPerWeek / 5) * 30)))
-
-    const skills: GeneratedSkillItem[] = [
-      {
-        slug: `${slugPrefix}-foundations`,
-        name: `${goal} Core Fundamentals`,
-        description: `Essential mental models, core principles, environment setup, and grammar for ${goal}.`,
-        domain,
-        subject: goal,
-        difficulty: levelDiff,
-        estimatedMinutes: estMultiplier,
-        learningObjectives: [
-          `Understand foundational principles of ${goal}`,
-          `Configure and initialize development workflow`,
-        ],
-      },
-      {
-        slug: `${slugPrefix}-architecture`,
-        name: `${goal} Architecture & Tooling`,
-        description: `Structural conventions, standard libraries, idiomatic patterns, and project design for ${goal}.`,
-        domain,
-        subject: goal,
-        difficulty: levelDiff + 1,
-        estimatedMinutes: estMultiplier + 15,
-        learningObjectives: [
-          `Design robust structure and component boundaries`,
-          `Leverage idiomatic tooling and package ecosystems`,
-        ],
-      },
-      {
-        slug: `${slugPrefix}-mechanics`,
-        name: `${goal} Implementation Mechanics`,
-        description: `Practical implementation workflows, data handling, interfaces, and core operations in ${goal}.`,
-        domain,
-        subject: goal,
-        difficulty: levelDiff + 1,
-        estimatedMinutes: estMultiplier + 20,
-        learningObjectives: [
-          `Implement end-to-end features and business logic`,
-          `Handle input validation and edge cases`,
-        ],
-      },
-      {
-        slug: `${slugPrefix}-async-concurrency`,
-        name: `${goal} Concurrency & Error Resilience`,
-        description: `Asynchronous execution, failure handling, recovery patterns, and memory safety in ${goal}.`,
-        domain,
-        subject: goal,
-        difficulty: Math.min(5, levelDiff + 2),
-        estimatedMinutes: estMultiplier + 30,
-        learningObjectives: [
-          `Implement reliable asynchronous workflows`,
-          `Design fault-tolerant error boundaries`,
-        ],
-      },
-      {
-        slug: `${slugPrefix}-optimization`,
-        name: `${goal} Performance & Production Hardening`,
-        description: `Benchmarking, zero-cost abstractions, scaling trade-offs, security, and monitoring for ${goal}.`,
-        domain,
-        subject: goal,
-        difficulty: Math.min(5, levelDiff + 2),
-        estimatedMinutes: estMultiplier + 25,
-        learningObjectives: [
-          `Profile and eliminate latency bottlenecks`,
-          `Enforce security best practices and resilience`,
-        ],
-      },
-      {
-        slug: `${slugPrefix}-capstone`,
-        name: `${goal} Production Capstone`,
-        description: `Comprehensive real-world project integrating full lifecycle, testing, CI/CD, and deployment for ${goal}.`,
-        domain,
-        subject: goal,
-        difficulty: Math.min(5, levelDiff + 3),
-        estimatedMinutes: estMultiplier + 45,
-        learningObjectives: [
-          `Deploy a production-ready application end-to-end`,
-          `Verify correctness through integration test suites`,
-        ],
-      },
-    ]
-
-    const relationships: GeneratedRelationshipItem[] = [
-      {
-        sourceSlug: `${slugPrefix}-foundations`,
-        targetSlug: `${slugPrefix}-architecture`,
-        type: 'PREREQUISITE',
-        strength: 1.0,
-      },
-      {
-        sourceSlug: `${slugPrefix}-architecture`,
-        targetSlug: `${slugPrefix}-mechanics`,
-        type: 'PREREQUISITE',
-        strength: 1.0,
-      },
-      {
-        sourceSlug: `${slugPrefix}-mechanics`,
-        targetSlug: `${slugPrefix}-async-concurrency`,
-        type: 'PREREQUISITE',
-        strength: 1.0,
-      },
-      {
-        sourceSlug: `${slugPrefix}-async-concurrency`,
-        targetSlug: `${slugPrefix}-optimization`,
-        type: 'PREREQUISITE',
-        strength: 1.0,
-      },
-      {
-        sourceSlug: `${slugPrefix}-optimization`,
-        targetSlug: `${slugPrefix}-capstone`,
-        type: 'PREREQUISITE',
-        strength: 1.0,
-      },
-    ]
-
-    return {
-      summary: `Tailored ${userLevel.toLowerCase()} curriculum path for ${goal} calibrated for ${hoursPerWeek} hrs/week.`,
-      skills,
-      relationships,
     }
   }
 }

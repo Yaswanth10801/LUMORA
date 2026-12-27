@@ -59,6 +59,14 @@ describe('AuditAction', () => {
       'ROLE_CHANGE',
       'ADMIN_ACTION',
       'DATA_EXPORT',
+      'USER_LOGIN',
+      'USER_LOGOUT',
+      'USER_SIGNUP',
+      'USER_UPDATE',
+      'USER_DELETE',
+      'SYSTEM_CONFIG_UPDATE',
+      'PASSWORD_RESET_REQUESTED',
+      'PASSWORD_RESET_COMPLETED',
     ])
   })
 })

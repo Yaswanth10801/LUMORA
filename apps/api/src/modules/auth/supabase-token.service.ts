@@ -8,8 +8,10 @@
  *
  * ⚠️ Four checks matter here and all four are explicit below, because each has
  * been a real CVE in some other project:
- *   1. the algorithm is pinned to HS256 — `alg: none` and RS256→HS256 confusion
- *      both work by making the *token* choose the algorithm;
+ *   1. the algorithm is strictly allowlisted to `ES256` (Supabase's asymmetric
+ *      JWKS signing keys) or `HS256` (legacy symmetric secret), and each
+ *      algorithm is verified *exclusively* with its own key material — `alg: none`
+ *      and asymmetric→HS256 confusion are both rejected;
  *   2. the issuer is pinned, so a token minted by a different Supabase project
  *      (including someone else's free-tier project) is not accepted here;
  *   3. the audience is pinned to `authenticated`, which rejects the anon key —
@@ -19,13 +21,16 @@
  */
 
 import { Injectable } from '@nestjs/common'
-import { errors as joseErrors, jwtVerify } from 'jose'
+import { createRemoteJWKSet, decodeProtectedHeader, errors as joseErrors, jwtVerify } from 'jose'
 import { z } from 'zod'
 
 import { getEnv } from '../../config/env.config'
 
-/** Supabase signs access tokens with `SUPABASE_JWT_SECRET` using HS256. */
-const ALGORITHM = 'HS256'
+/** Legacy symmetric signing algorithm used with `SUPABASE_JWT_SECRET`. */
+const HS256_ALGORITHM = 'HS256'
+
+/** Asymmetric signing algorithm used by Supabase JWKS signing keys. */
+const ES256_ALGORITHM = 'ES256'
 
 /** Supabase issues logged-in users this audience; the anon key gets `anon`. */
 const AUDIENCE = 'authenticated'
@@ -76,6 +81,7 @@ export class InvalidTokenError extends Error {
 export class SupabaseTokenService {
   private readonly secret: Uint8Array
   private readonly issuer: string
+  private readonly jwks: ReturnType<typeof createRemoteJWKSet>
 
   constructor() {
     const env = getEnv()
@@ -86,18 +92,43 @@ export class SupabaseTokenService {
        would make this `…//auth/v1` and fail every token with a mismatched
        issuer — an hour of debugging for one character. */
     this.issuer = `${env.SUPABASE_URL.replace(/\/+$/, '')}/auth/v1`
+    this.jwks = createRemoteJWKSet(new URL(`${this.issuer}/.well-known/jwks.json`))
   }
 
   /** @throws InvalidTokenError for any token we will not act on. */
   async verify(token: string): Promise<SupabaseIdentity> {
+    let alg: string | undefined
+    try {
+      ;({ alg } = decodeProtectedHeader(token))
+    } catch (cause) {
+      throw new InvalidTokenError(
+        `the token failed verification: ${cause instanceof Error ? cause.message : String(cause)}`,
+      )
+    }
+
+    if (alg !== ES256_ALGORITHM && alg !== HS256_ALGORITHM) {
+      throw new InvalidTokenError(
+        `the token failed verification: "alg" (Algorithm) Header Parameter value not allowed`,
+      )
+    }
+
     let payload: unknown
     try {
-      ;({ payload } = await jwtVerify(token, this.secret, {
-        algorithms: [ALGORITHM],
-        issuer: this.issuer,
-        audience: AUDIENCE,
-        clockTolerance: CLOCK_TOLERANCE_SECONDS,
-      }))
+      if (alg === ES256_ALGORITHM) {
+        ;({ payload } = await jwtVerify(token, this.jwks, {
+          algorithms: [ES256_ALGORITHM],
+          issuer: this.issuer,
+          audience: AUDIENCE,
+          clockTolerance: CLOCK_TOLERANCE_SECONDS,
+        }))
+      } else {
+        ;({ payload } = await jwtVerify(token, this.secret, {
+          algorithms: [HS256_ALGORITHM],
+          issuer: this.issuer,
+          audience: AUDIENCE,
+          clockTolerance: CLOCK_TOLERANCE_SECONDS,
+        }))
+      }
     } catch (cause) {
       /* Separated only so the log distinguishes "your hour is up, refresh" from
          "this signature is wrong, someone is poking at us". The caller is told

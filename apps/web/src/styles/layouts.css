@@ -547,13 +547,52 @@
 }
 
 .auth-layout__brand {
+  position: relative;
   display: grid;
   place-items: center;
-  padding: 48px;
-  font-size: clamp(2rem, 5vw, 4rem);
-  font-weight: 700;
-  color: rgb(var(--text-inverse));
-  background: rgb(var(--bg-brand-primary));
+  padding: clamp(2.5rem, 5vw, 4.5rem);
+  color: rgb(var(--bg-overlay));
+  border-left: 1px solid rgb(var(--bg-overlay) / 0.12);
+  background:
+    radial-gradient(circle at 18% 16%, rgb(var(--text-on-brand) / 0.18) 0%, transparent 58%),
+    rgb(var(--bg-brand-primary));
+  overflow: hidden;
+}
+
+.auth-layout__brand-inner {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 32rem;
+}
+
+.auth-layout__eyebrow {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(var(--bg-overlay));
+}
+
+.auth-layout__headline {
+  margin: 0;
+  display: grid;
+  gap: 0.14em;
+  font-size: clamp(1.875rem, 2.9vw, 2.875rem);
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: rgb(var(--bg-overlay));
+  text-wrap: balance;
+}
+
+.auth-layout__line {
+  display: block;
+}
+
+.auth-layout__line--muted {
+  color: rgb(var(--bg-overlay));
 }
 
 .auth-page {
@@ -1495,4 +1534,118 @@
   max-width: 1300px;
   margin: 0 auto;
   padding: 16px 24px 48px;
+}
+
+/* The app shell does not use Tailwind, so responsive visibility must live
+   beside the component styles. Keeping this here prevents mobile navigation
+   from depending on class names that are never compiled. */
+.island-menu-btn {
+  display: none;
+}
+
+.island-action-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (max-width: 48rem) {
+  .app-layout-island-mode {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+
+  .dynamic-island-nav {
+    top: max(8px, env(safe-area-inset-top));
+    width: calc(100% - 16px);
+  }
+
+  .dynamic-island-pill {
+    width: 100%;
+    min-height: 56px;
+    padding: 6px 8px 6px 10px;
+  }
+
+  .island-brand-text,
+  .island-divider--navigation,
+  .island-divider--actions,
+  .island-streak-wrap,
+  .island-notifications-btn,
+  .island-kbd {
+    display: none;
+  }
+
+  .island-actions {
+    margin-left: auto;
+    gap: 2px;
+  }
+
+  .island-action-btn {
+    width: 44px;
+    padding: 0;
+  }
+
+  .island-menu-btn {
+    display: inline-flex;
+  }
+
+  .island-links {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    display: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid rgb(var(--glass-edge) / var(--glass-edge-alpha-medium));
+    border-radius: 18px;
+    background: rgb(var(--bg-elevated) / 0.96);
+    box-shadow: 0 16px 40px rgb(var(--glass-shadow) / 0.18);
+    backdrop-filter: blur(var(--glass-blur-lg)) saturate(160%);
+    -webkit-backdrop-filter: blur(var(--glass-blur-lg)) saturate(160%);
+  }
+
+  .island-links.is-open {
+    display: grid;
+  }
+
+  .island-link {
+    min-height: 44px;
+    justify-content: flex-start;
+    padding: 10px 12px;
+    border-radius: 12px;
+  }
+
+  .app-main-viewport {
+    padding: 8px 16px 24px;
+  }
+
+  .app-tabbar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid rgb(var(--border-subtle));
+    background: rgb(var(--bg-surface) / 0.94);
+    box-shadow: 0 -8px 24px rgb(var(--glass-shadow) / 0.08);
+    backdrop-filter: blur(var(--glass-blur-lg)) saturate(150%);
+    -webkit-backdrop-filter: blur(var(--glass-blur-lg)) saturate(150%);
+  }
+
+  .app-tab {
+    min-height: 48px;
+    padding: 6px 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island-action-btn,
+  .island-avatar-trigger,
+  .island-link {
+    transition: none;
+  }
 }

@@ -1,21 +1,16 @@
-import { useState, useCallback, useMemo, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import {
   ReactFlow,
   Background,
   useNodesState,
   useEdgesState,
-  Edge,
+  type Edge,
   MarkerType,
   BackgroundVariant,
-  NodeTypes,
-  EdgeTypes,
+  type NodeTypes,
+  type EdgeTypes,
   useReactFlow,
   ReactFlowProvider,
 } from '@xyflow/react'
-import '@xyflow/react/dist/style.css'
-import './roadmap.css'
-
 import {
   Compass,
   ChevronDown,
@@ -25,15 +20,47 @@ import {
   Sparkles,
   RotateCcw,
   CheckCircle2,
+  Trash2,
+  X,
+  MoreVertical,
+  PanelRight,
 } from 'lucide-react'
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
+import '@xyflow/react/dist/style.css'
+import './roadmap.css'
 
-import { RoadmapModule, RoadmapTrack } from './types'
-import { AVAILABLE_TRACKS, AI_ENGINEER_TRACK } from './roadmapData'
-import { RoadmapNodeCard, RoadmapNodeType } from './RoadmapNodeCard'
-import { RoadmapPathEdge } from './RoadmapPathEdge'
-import { RoadmapDetailsDrawer } from './RoadmapDetailsDrawer'
 import { roadmapService } from '../../../services/roadmap.service'
+
 import { convertRoadmapToTrack } from './roadmapAdapter'
+import { AVAILABLE_TRACKS, AI_ENGINEER_TRACK } from './roadmapData'
+import { RoadmapDetailsDrawer } from './RoadmapDetailsDrawer'
+import { RoadmapNodeCard, type RoadmapNodeType } from './RoadmapNodeCard'
+import { RoadmapPathEdge } from './RoadmapPathEdge'
+import { type RoadmapModule, type RoadmapTrack } from './types'
+
+/**
+ * Normalizes roadmap titles so they display ONLY the clean, polished course name.
+ * Strips "Personalized:" prefixes and cleans up capitalization.
+ */
+export function formatCleanTitle(rawTitle: string): string {
+  if (!rawTitle) return 'Learning Path'
+  let clean = rawTitle.replace(/^personalized\s*:\s*/i, '').trim()
+  clean = clean.replace(/\s*generated\s*course\s*$/i, '').trim()
+  if (clean === clean.toLowerCase() || clean === clean.toUpperCase()) {
+    clean = clean
+      .split(/\s+/)
+      .map((word) => {
+        const upper = word.toUpperCase()
+        if (['AI', 'ML', 'IOS', 'UI', 'UX', 'API', 'LLM', 'RAG', 'NLP'].includes(upper)) {
+          return upper
+        }
+        return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+      })
+      .join(' ')
+  }
+  return clean
+}
 
 const nodeTypes: NodeTypes = {
   roadmapNode: RoadmapNodeCard,
@@ -51,22 +78,64 @@ export interface RoadmapInteractiveCanvasProps {
 }
 
 function RoadmapCanvasContent({
-  currentViewMode = 'JOURNEY',
   onSwitchViewMode,
   roadmapId,
   onTrackChange,
 }: RoadmapInteractiveCanvasProps) {
   const navigate = useNavigate()
-  const { zoomIn, zoomOut, fitView, getZoom } = useReactFlow()
+  const { zoomIn, zoomOut, fitView, getZoom, setCenter } = useReactFlow()
 
   // Track selection & dynamic user roadmaps
   const [availableTracks, setAvailableTracks] = useState<RoadmapTrack[]>(AVAILABLE_TRACKS)
   const [selectedTrack, setSelectedTrack] = useState<RoadmapTrack>(AI_ENGINEER_TRACK)
   const [isPathDropdownOpen, setIsPathDropdownOpen] = useState(false)
 
+  // More options menu dropdown state
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false)
+  const moreMenuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setIsMoreMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick)
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick)
+    }
+  }, [])
+
   // Modules state
   const [modules, setModules] = useState<RoadmapModule[]>(AI_ENGINEER_TRACK.modules)
-  const [selectedModuleId, setSelectedModuleId] = useState<string | null>('functions')
+  const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null)
+  const lastModuleIdRef = useRef<string | null>('functions')
+
+  useEffect(() => {
+    if (selectedModuleId) lastModuleIdRef.current = selectedModuleId
+  }, [selectedModuleId])
+
+  const handleToggleDetailsSidebar = useCallback(() => {
+    setSelectedModuleId((current) => {
+      if (current !== null) return null
+      const remembered = lastModuleIdRef.current
+      if (remembered && modules.some((m) => m.id === remembered)) return remembered
+      return modules[0]?.id ?? null
+    })
+  }, [modules])
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 's') {
+        event.preventDefault()
+        handleToggleDetailsSidebar()
+      }
+    }
+    window.addEventListener('keydown', onShortcut)
+    return () => {
+      window.removeEventListener('keydown', onShortcut)
+    }
+  }, [handleToggleDetailsSidebar])
 
   // Light passing animation state: which edge is currently animating
   const [activePassingEdgeId, setActivePassingEdgeId] = useState<string | null>(null)
@@ -77,28 +146,28 @@ function RoadmapCanvasContent({
   // Mount fitView effect
   useEffect(() => {
     const timer = setTimeout(() => {
-      fitView({ padding: 0.18, duration: 400 })
+      void fitView({ padding: 0.18, duration: 400 })
     }, 150)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+    }
   }, [fitView])
 
   // Toast notification
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
+  // Delete modal state
+  const [showDeleteModal, setShowDeleteModal] = useState<boolean>(false)
+  const [isDeleting, setIsDeleting] = useState<boolean>(false)
+
   // React Flow state
   const [nodes, setNodes, onNodesChange] = useNodesState<RoadmapNodeType>([])
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
-
-  // Calculate overall progress percentage
-  const overallProgress = useMemo(() => {
-    if (modules.length === 0) return 0
-    const total = modules.reduce((acc, m) => acc + m.progress, 0)
-    return Math.round(total / modules.length)
-  }, [modules])
+  const initialEdges: Edge[] = []
+  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges)
 
   // Get currently selected module
   const selectedModule = useMemo(() => {
-    return modules.find((m) => m.id === selectedModuleId) || null
+    return modules.find((m) => m.id === selectedModuleId) ?? null
   }, [modules, selectedModuleId])
 
   // Update zoom indicator periodically or on interaction
@@ -174,7 +243,9 @@ function RoadmapCanvasContent({
       data: {
         module: mod,
         isSelected: mod.id === selectedModuleId,
-        onSelect: (m) => setSelectedModuleId(m.id),
+        onSelect: (m) => {
+          setSelectedModuleId(m.id)
+        },
       },
     }))
 
@@ -198,7 +269,7 @@ function RoadmapCanvasContent({
       setAvailableTracks(combined)
 
       // Determine which track should be selected
-      const targetId = roadmapId || roadmapService.getActiveRoadmapId()
+      const targetId = roadmapId ?? roadmapService.getActiveRoadmapId()
       const matched = targetId
         ? combined.find(
             (t) => t.id === targetId || t.title.toLowerCase().includes(targetId.toLowerCase()),
@@ -208,7 +279,8 @@ function RoadmapCanvasContent({
       if (matched) {
         setSelectedTrack(matched)
         setModules(matched.modules)
-        setSelectedModuleId(matched.modules[0]?.id || null)
+        lastModuleIdRef.current = matched.modules[0]?.id ?? null
+        setSelectedModuleId(null)
         onTrackChange?.(matched)
       }
     } catch (err) {
@@ -221,14 +293,20 @@ function RoadmapCanvasContent({
 
     const handleActiveRoadmapChanged = (e: Event) => {
       const customEvent = e as CustomEvent<{ roadmapId: string }>
-      if (customEvent.detail?.roadmapId) {
+      if (customEvent.detail.roadmapId) {
         void loadTracks()
       }
     }
 
+    const handleRoadmapDeleted = () => {
+      void loadTracks()
+    }
+
     window.addEventListener('lumora:active-roadmap-changed', handleActiveRoadmapChanged)
+    window.addEventListener('lumora:roadmap-deleted', handleRoadmapDeleted)
     return () => {
       window.removeEventListener('lumora:active-roadmap-changed', handleActiveRoadmapChanged)
+      window.removeEventListener('lumora:roadmap-deleted', handleRoadmapDeleted)
     }
   }, [loadTracks])
 
@@ -236,18 +314,18 @@ function RoadmapCanvasContent({
   const handleSelectTrack = (track: RoadmapTrack) => {
     setSelectedTrack(track)
     setModules(track.modules)
-    setSelectedModuleId(track.modules[0]?.id || null)
+    setSelectedModuleId(track.modules[0]?.id ?? null)
     setIsPathDropdownOpen(false)
     roadmapService.setActiveRoadmapId(track.id)
     onTrackChange?.(track)
     setTimeout(() => {
-      fitView({ padding: 0.25, duration: 600 })
+      void fitView({ padding: 0.25, duration: 600 })
     }, 100)
   }
 
   // Auto-arrange to reset layout
   const handleAutoArrange = () => {
-    const originalTrack = availableTracks.find((t) => t.id === selectedTrack.id) || selectedTrack
+    const originalTrack = availableTracks.find((t) => t.id === selectedTrack.id) ?? selectedTrack
     setModules((prev) =>
       prev.map((mod) => {
         const orig = originalTrack.modules.find((m) => m.id === mod.id)
@@ -255,8 +333,22 @@ function RoadmapCanvasContent({
       }),
     )
     setTimeout(() => {
-      fitView({ padding: 0.25, duration: 500 })
+      void fitView({ padding: 0.25, duration: 500 })
     }, 50)
+  }
+
+  // Delete course handler
+  const handleDeleteCourse = async () => {
+    setIsDeleting(true)
+    try {
+      await roadmapService.deleteRoadmap(selectedTrack.id)
+      setShowDeleteModal(false)
+      void navigate('/learn')
+    } catch (err) {
+      console.warn('Failed to delete course:', err)
+    } finally {
+      setIsDeleting(false)
+    }
   }
 
   // Toggle objective completed status
@@ -285,7 +377,9 @@ function RoadmapCanvasContent({
       prev.map((m) => (m.id === moduleId ? { ...m, notes: [noteText, ...m.notes] } : m)),
     )
     setToastMessage('Note added to module')
-    setTimeout(() => setToastMessage(null), 3000)
+    setTimeout(() => {
+      setToastMessage(null)
+    }, 3000)
   }
 
   // SIGNATURE LUMORA INTERACTION:
@@ -338,16 +432,20 @@ function RoadmapCanvasContent({
         // Select the next module in details panel
         setSelectedModuleId(nextTargetId)
         setToastMessage(`🌟 ${nextTargetId.toUpperCase()} unlocked and ready to learn!`)
-        setTimeout(() => setToastMessage(null), 4000)
+        setTimeout(() => {
+          setToastMessage(null)
+        }, 4000)
       }, 1200)
     } else {
       setToastMessage('✨ Module marked as completed!')
-      setTimeout(() => setToastMessage(null), 3000)
+      setTimeout(() => {
+        setToastMessage(null)
+      }, 3000)
     }
   }
 
   const handleContinueLearning = (_module: RoadmapModule) => {
-    navigate(`/learn/${selectedTrack.id}`)
+    void navigate(`/learn/${selectedTrack.id}`)
   }
 
   return (
@@ -368,160 +466,47 @@ function RoadmapCanvasContent({
         </div>
       )}
 
-      {/* Top Header Bar matching user screenshot */}
+      {/* Top Header Bar matching user specification */}
       <header className="roadmap-header">
-        {/* Left: Icon, Title & Subtitle */}
+        {/* Left Group: Icon, Course Name + Subtitle, and [Change Path] */}
         <div className="roadmap-header-left">
-          <div className="roadmap-icon-badge">
+          <div className="roadmap-icon-badge" title={formatCleanTitle(selectedTrack.title)}>
             <Compass className="w-5 h-5 animate-spin-slow" />
           </div>
-          <div>
-            <h1 className="roadmap-header-title">{selectedTrack.title}</h1>
-            <p className="roadmap-header-subtitle">{selectedTrack.subtitle}</p>
+          <div className="min-w-0">
+            <h1 className="roadmap-header-title" title={formatCleanTitle(selectedTrack.title)}>
+              {formatCleanTitle(selectedTrack.title)}
+            </h1>
+            <p className="roadmap-header-subtitle">Personalized learning path</p>
           </div>
+
+          {/* Change Path Button (right beside course title) */}
+          <button
+            onClick={() => {
+              setIsPathDropdownOpen(true)
+            }}
+            className="roadmap-path-btn"
+            title="Switch learning path"
+          >
+            <span>Change Path</span>
+            <ChevronDown className="w-3.5 h-3.5" />
+          </button>
         </div>
 
-        {/* Center: Overall Progress Pill */}
-        <div className="roadmap-progress-pill">
-          <span className="roadmap-progress-label">Overall Progress</span>
-          <div className="roadmap-progress-bar-wrapper">
-            <div className="roadmap-progress-bar-fill" style={{ width: `${overallProgress}%` }} />
-          </div>
-          <span className="roadmap-progress-value">{overallProgress}%</span>
-        </div>
-
-        {/* Right: Path Dropdown, Zoom Controls, Auto Arrange, Ask Lumora */}
+        {/* Right Group: Journey, Auto Arrange, Compact Zoom Controls, Ask Lumora, More menu (...) */}
         <div className="roadmap-header-right">
-          {/* Change Path dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setIsPathDropdownOpen(!isPathDropdownOpen)}
-              className="roadmap-path-btn"
-            >
-              <span>Change Path</span>
-              <ChevronDown className="w-3.5 h-3.5" />
-            </button>
-
-            {isPathDropdownOpen && (
-              <div
-                className="absolute top-full right-0 mt-2 w-72 rounded-xl border shadow-2xl p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 max-h-80 overflow-y-auto"
-                style={{
-                  backgroundColor: 'rgba(15, 23, 42, 0.96)' /* token-allow */,
-                  borderColor: 'rgba(255, 255, 255, 0.1)' /* token-allow */,
-                }}
-              >
-                <div
-                  className="px-2 py-1 text-[10px] uppercase font-bold"
-                  style={{ color: 'rgb(var(--text-tertiary))' }}
-                >
-                  Select Learning Roadmap
-                </div>
-                {availableTracks.map((track) => {
-                  const isCustom = !AVAILABLE_TRACKS.some((ct) => ct.id === track.id)
-                  const isSelected = selectedTrack.id === track.id
-                  return (
-                    <button
-                      key={track.id}
-                      onClick={() => handleSelectTrack(track)}
-                      className="w-full text-left p-2.5 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors my-0.5"
-                      style={{
-                        backgroundColor: isSelected
-                          ? 'rgba(56, 189, 248, 0.15)' /* token-allow */
-                          : 'transparent',
-                        color: isSelected
-                          ? '#38bdf8' /* token-allow */
-                          : '#cbd5e1' /* token-allow */,
-                        border: 'none',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <div className="flex flex-col gap-0.5 truncate pr-2">
-                        <span className="truncate">{track.title}</span>
-                        {isCustom && (
-                          <span
-                            className="text-[10px] font-bold"
-                            style={{ color: '#38bdf8' /* token-allow */ }}
-                          >
-                            Generated Course
-                          </span>
-                        )}
-                      </div>
-                      {isSelected && (
-                        <CheckCircle2
-                          className="w-3.5 h-3.5 flex-shrink-0"
-                          style={{ color: '#38bdf8' /* token-allow */ }}
-                        />
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* View Mode Switcher Pill */}
+          {/* Active Journey Pill */}
           {onSwitchViewMode && (
-            <div
-              className="p-1 rounded-xl hidden md:flex items-center gap-1"
-              style={{
-                backgroundColor: 'rgba(15, 23, 42, 0.9)' /* token-allow */,
-                border: '1px solid rgba(255, 255, 255, 0.1)' /* token-allow */,
-              }}
-            >
+            <div className="roadmap-view-pill">
               <button
-                onClick={() => onSwitchViewMode('JOURNEY')}
-                className="py-1 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all"
-                style={{
-                  backgroundColor:
-                    currentViewMode === 'JOURNEY'
-                      ? 'rgba(56, 189, 248, 0.2)' /* token-allow */
-                      : 'transparent',
-                  color:
-                    currentViewMode === 'JOURNEY'
-                      ? '#38bdf8' /* token-allow */
-                      : '#94a3b8' /* token-allow */,
-                  border: 'none',
-                  cursor: 'pointer',
+                onClick={() => {
+                  onSwitchViewMode('JOURNEY')
                 }}
+                className="roadmap-journey-active-btn"
+                title="Active learning journey"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                Journey
-              </button>
-              <button
-                onClick={() => onSwitchViewMode('GRAPH')}
-                className="py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
-                style={{
-                  backgroundColor:
-                    currentViewMode === 'GRAPH'
-                      ? 'rgba(56, 189, 248, 0.2)' /* token-allow */
-                      : 'transparent',
-                  color:
-                    currentViewMode === 'GRAPH'
-                      ? '#38bdf8' /* token-allow */
-                      : '#94a3b8' /* token-allow */,
-                  border: 'none',
-                  cursor: 'pointer',
-                }}
-              >
-                DAG
-              </button>
-              <button
-                onClick={() => onSwitchViewMode('ROADMAP')}
-                className="py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
-                style={{
-                  backgroundColor:
-                    currentViewMode === 'ROADMAP'
-                      ? 'rgba(56, 189, 248, 0.2)' /* token-allow */
-                      : 'transparent',
-                  color:
-                    currentViewMode === 'ROADMAP'
-                      ? '#38bdf8' /* token-allow */
-                      : '#94a3b8' /* token-allow */,
-                  border: 'none',
-                  cursor: 'pointer',
-                }}
-              >
-                List
+                <span>Journey</span>
               </button>
             </div>
           )}
@@ -529,18 +514,18 @@ function RoadmapCanvasContent({
           {/* Auto Arrange */}
           <button
             onClick={handleAutoArrange}
-            className="roadmap-path-btn"
+            className="roadmap-header-action-btn"
             title="Reset to AI-generated organic layout"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Auto Arrange</span>
           </button>
 
-          {/* Zoom Controls Pill */}
+          {/* Compact Zoom Controls Pill */}
           <div className="roadmap-zoom-pill">
             <button
               onClick={() => {
-                zoomOut({ duration: 300 })
+                void zoomOut({ duration: 300 })
                 handleUpdateZoom()
               }}
               className="roadmap-zoom-btn"
@@ -551,7 +536,7 @@ function RoadmapCanvasContent({
             <span className="roadmap-zoom-text">{zoomLevel}%</span>
             <button
               onClick={() => {
-                zoomIn({ duration: 300 })
+                void zoomIn({ duration: 300 })
                 handleUpdateZoom()
               }}
               className="roadmap-zoom-btn"
@@ -561,7 +546,7 @@ function RoadmapCanvasContent({
             </button>
             <button
               onClick={() => {
-                fitView({ padding: 0.18, duration: 400 })
+                void fitView({ padding: 0.18, duration: 400 })
                 handleUpdateZoom()
               }}
               className="roadmap-zoom-btn"
@@ -571,18 +556,78 @@ function RoadmapCanvasContent({
             </button>
           </div>
 
-          {/* Ask Lumora AI Button */}
-          <button onClick={() => navigate('/tutor')} className="roadmap-ask-lumora-btn">
+          {/* Ask Lumora AI Button (Clean, compact secondary action) */}
+          <button
+            onClick={() => {
+              void navigate('/tutor')
+            }}
+            className="roadmap-ask-lumora-btn"
+            title="Chat with AI Tutor about this roadmap"
+          >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Ask Lumora</span>
           </button>
+
+          {/* Toggle Details Sidebar (ChatGPT-style) */}
+          <button
+            type="button"
+            onClick={handleToggleDetailsSidebar}
+            className={`roadmap-header-action-btn ${selectedModule !== null ? 'is-active' : ''}`}
+            aria-label={
+              selectedModule !== null
+                ? 'Hide module details sidebar'
+                : 'Show module details sidebar'
+            }
+            aria-expanded={selectedModule !== null}
+            title={
+              selectedModule !== null
+                ? 'Hide sidebar (Ctrl+Shift+S)'
+                : 'Toggle sidebar (Ctrl+Shift+S)'
+            }
+          >
+            <PanelRight className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Details</span>
+          </button>
+
+          {/* More Actions Menu (...) for Secondary/Destructive Actions */}
+          <div className="roadmap-more-menu-wrap" ref={moreMenuRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setIsMoreMenuOpen((v) => !v)
+              }}
+              className="roadmap-more-btn"
+              title="More actions"
+              aria-label="More options"
+              aria-expanded={isMoreMenuOpen}
+            >
+              <MoreVertical className="w-4 h-4" />
+            </button>
+
+            {isMoreMenuOpen && (
+              <div className="roadmap-more-dropdown">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false)
+                    setShowDeleteModal(true)
+                  }}
+                  className="roadmap-more-dropdown-item danger"
+                  title="Delete this course and reset progress"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete Course</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
       {/* Main Interactive Canvas Area */}
       <main
         className="flex-1 w-full relative overflow-hidden"
-        style={{ height: 'calc(100% - 68px)', minHeight: '640px' }}
+        style={{ height: 'calc(100% - 64px)', minHeight: '420px' }}
       >
         <ReactFlow
           style={{ width: '100%', height: '100%' }}
@@ -593,8 +638,20 @@ function RoadmapCanvasContent({
           onEdgesChange={onEdgesChange}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
-          onNodeClick={(_, node) => setSelectedModuleId(node.id)}
-          onPaneClick={() => setSelectedModuleId(null)}
+          onNodeClick={(_, node) => {
+            setSelectedModuleId(node.id)
+            try {
+              void setCenter(node.position.x + 80, node.position.y + 40, {
+                duration: 400,
+                zoom: getZoom(),
+              })
+            } catch {
+              // ignore
+            }
+          }}
+          onPaneClick={() => {
+            setSelectedModuleId(null)
+          }}
           onMove={handleUpdateZoom}
           fitView
           fitViewOptions={{ padding: 0.18 }}
@@ -615,13 +672,426 @@ function RoadmapCanvasContent({
         <RoadmapDetailsDrawer
           module={selectedModule}
           allModules={modules}
-          onClose={() => setSelectedModuleId(null)}
+          onClose={() => {
+            setSelectedModuleId(null)
+          }}
           onToggleObjective={handleToggleObjective}
           onCompleteModule={handleCompleteModule}
           onAddNote={handleAddNote}
           onContinueLearning={handleContinueLearning}
+          onSelectModule={(mod) => {
+            setSelectedModuleId(mod.id)
+          }}
         />
       </main>
+
+      {/* Delete Course Confirmation Modal */}
+      {showDeleteModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            background: 'rgb(var(--glass-tint) / 0.75)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '24px',
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '480px',
+              borderRadius: '24px',
+              background: 'rgb(var(--glass-tint) / 0.95)',
+              backdropFilter: 'blur(20px)',
+              border: '1px solid rgb(var(--glass-edge) / 0.2)',
+              boxShadow: '0 25px 60px -15px rgb(var(--glass-shadow) / 0.7)',
+              padding: '32px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '20px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div
+                style={{
+                  width: '46px',
+                  height: '46px',
+                  borderRadius: '14px',
+                  background: 'rgb(var(--bg-danger-subtle))',
+                  color: 'rgb(var(--text-danger))',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <h3
+                  style={{
+                    margin: 0,
+                    fontSize: '1.25rem',
+                    fontWeight: 800,
+                    color: 'rgb(var(--text-primary))',
+                  }}
+                >
+                  Delete Course?
+                </h3>
+                <span style={{ fontSize: '0.825rem', color: 'rgb(var(--text-secondary))' }}>
+                  This action cannot be undone
+                </span>
+              </div>
+            </div>
+
+            <p
+              style={{
+                margin: 0,
+                fontSize: '0.925rem',
+                lineHeight: 1.6,
+                color: 'rgb(var(--text-secondary))',
+              }}
+            >
+              Are you sure you want to delete{' '}
+              <strong style={{ color: 'rgb(var(--text-primary))' }}>"{selectedTrack.title}"</strong>
+              ? All your modules, lessons, notes, and study progress for this course will be
+              permanently removed.
+            </p>
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                alignItems: 'center',
+                gap: '12px',
+                paddingTop: '8px',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDeleteModal(false)
+                }}
+                disabled={isDeleting}
+                style={{
+                  padding: '10px 20px',
+                  borderRadius: '12px',
+                  background: 'rgb(var(--bg-sunken))',
+                  border: '1px solid rgb(var(--border-subtle))',
+                  color: 'rgb(var(--text-primary))',
+                  fontWeight: 600,
+                  fontSize: '0.875rem',
+                  cursor: isDeleting ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  void handleDeleteCourse()
+                }}
+                disabled={isDeleting}
+                style={{
+                  padding: '10px 22px',
+                  borderRadius: '12px',
+                  background: 'rgb(var(--bg-danger-primary))',
+                  border: 'none',
+                  color: 'rgb(var(--text-on-brand))',
+                  fontWeight: 700,
+                  fontSize: '0.875rem',
+                  cursor: isDeleting ? 'not-allowed' : 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  boxShadow: '0 8px 20px -4px rgb(var(--border-danger) / 0.5)',
+                  transition: 'all 0.15s ease',
+                  opacity: isDeleting ? 0.7 : 1,
+                }}
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{isDeleting ? 'Deleting...' : 'Yes, Delete Course'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Change Path Dialog Modal */}
+      {isPathDropdownOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            background: 'rgba(0, 0, 0, 0.7)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+          }}
+          onClick={() => {
+            setIsPathDropdownOpen(false)
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '540px',
+              borderRadius: '24px',
+              background: 'rgba(15, 23, 42, 0.98)',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.85), 0 0 35px rgba(56, 189, 248, 0.15)',
+              padding: '24px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '18px',
+            }}
+            onClick={(e) => {
+              e.stopPropagation()
+            }}
+          >
+            {/* Dialog Header */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingBottom: '14px',
+                borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: 'rgba(56, 189, 248, 0.15)',
+                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    color: '#38bdf8',
+                  }}
+                >
+                  <Compass style={{ width: '20px', height: '20px' }} />
+                </div>
+                <div>
+                  <h2
+                    style={{
+                      fontSize: '1rem',
+                      fontWeight: 800,
+                      color: '#f8fafc',
+                      margin: 0,
+                      letterSpacing: '-0.02em',
+                    }}
+                  >
+                    Select Learning Path
+                  </h2>
+                  <p style={{ fontSize: '0.75rem', color: '#94a3b8', margin: '2px 0 0 0' }}>
+                    Switch between your generated courses and curated paths
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPathDropdownOpen(false)
+                }}
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#94a3b8',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                }}
+                title="Close dialog"
+              >
+                <X style={{ width: '18px', height: '18px' }} />
+              </button>
+            </div>
+
+            {/* Path List */}
+            <div
+              style={{
+                maxHeight: '320px',
+                overflowY: 'auto',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                paddingRight: '4px',
+              }}
+            >
+              {availableTracks.map((track) => {
+                const isCustom = !AVAILABLE_TRACKS.some((ct) => ct.id === track.id)
+                const isSelected = selectedTrack.id === track.id
+                const title = formatCleanTitle(track.title)
+
+                return (
+                  <button
+                    key={track.id}
+                    type="button"
+                    onClick={() => {
+                      handleSelectTrack(track)
+                    }}
+                    style={{
+                      width: '100%',
+                      textAlign: 'left',
+                      padding: '14px 16px',
+                      borderRadius: '16px',
+                      border: isSelected
+                        ? '1px solid rgba(56, 189, 248, 0.5)'
+                        : '1px solid rgba(255, 255, 255, 0.08)',
+                      backgroundColor: isSelected
+                        ? 'rgba(56, 189, 248, 0.14)'
+                        : 'rgba(255, 255, 255, 0.03)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '4px',
+                        minWidth: 0,
+                        paddingRight: '12px',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: '0.875rem',
+                            fontWeight: 700,
+                            color: isSelected ? '#38bdf8' : '#f1f5f9',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {title}
+                        </span>
+                        {isCustom ? (
+                          <span
+                            style={{
+                              fontSize: '0.625rem',
+                              fontWeight: 800,
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.05em',
+                              padding: '2px 8px',
+                              borderRadius: '6px',
+                              backgroundColor: 'rgba(56, 189, 248, 0.15)',
+                              color: '#38bdf8',
+                              border: '1px solid rgba(56, 189, 248, 0.3)',
+                            }}
+                          >
+                            Generated Course
+                          </span>
+                        ) : (
+                          <span
+                            style={{
+                              fontSize: '0.625rem',
+                              fontWeight: 800,
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.05em',
+                              padding: '2px 8px',
+                              borderRadius: '6px',
+                              backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                              color: '#34d399',
+                              border: '1px solid rgba(16, 185, 129, 0.3)',
+                            }}
+                          >
+                            Curated Track
+                          </span>
+                        )}
+                      </div>
+                      <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                        {track.modules.length} Modules &bull; {track.category || 'Curriculum'}
+                      </span>
+                    </div>
+
+                    <div style={{ flexShrink: 0 }}>
+                      {isSelected ? (
+                        <CheckCircle2 style={{ width: '20px', height: '20px', color: '#38bdf8' }} />
+                      ) : (
+                        <div
+                          style={{
+                            width: '18px',
+                            height: '18px',
+                            borderRadius: '50%',
+                            border: '2px solid #475569',
+                          }}
+                        />
+                      )}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Dialog Footer */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingTop: '10px',
+                borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+                fontSize: '0.75rem',
+              }}
+            >
+              <span style={{ color: '#94a3b8' }}>
+                {availableTracks.length} available {availableTracks.length === 1 ? 'path' : 'paths'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPathDropdownOpen(false)
+                }}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '10px',
+                  fontWeight: 600,
+                  fontSize: '0.75rem',
+                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  color: '#f1f5f9',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.15s ease',
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

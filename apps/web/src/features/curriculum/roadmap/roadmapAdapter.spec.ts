@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { convertRoadmapToTrack, convertTrackToGraphPayload } from './roadmapAdapter'
+
 import { CANONICAL_FULLSTACK_ROADMAP, roadmapService } from '../../../services/roadmap.service'
+
+import { convertRoadmapToTrack, convertTrackToGraphPayload } from './roadmapAdapter'
 
 describe('roadmapAdapter', () => {
   it('converts an ApiRoadmap into a visual RoadmapTrack with snake coordinates', () => {
@@ -100,5 +102,63 @@ describe('roadmapService', () => {
     const saved = roadmapService.getSavedCustomRoadmaps()
     expect(saved.some((r) => r.id === custom.id)).toBe(true)
     expect(roadmapService.getActiveRoadmapId()).toBe(custom.id)
+  })
+
+  it('creates comprehensive Android developer curriculum dynamically (not 6 generic modules)', () => {
+    const custom = roadmapService.createCurriculumForGoal('how to become an android developer')
+    expect(custom.title.toLowerCase()).toContain('android')
+    expect(custom.domain).toContain('Android')
+    // Must be 11 in-depth, production-ready modules, NOT the shallow 6-module fallback
+    expect(custom.modules.length).toBe(11)
+
+    const moduleTitles = custom.modules.map((m) => m.title)
+    expect(moduleTitles).toContain('Kotlin Fundamentals, Null Safety & Idiomatic Syntax')
+    expect(moduleTitles).toContain('Android Studio, Gradle & Jetpack Compose Fundamentals')
+    expect(moduleTitles).toContain('Component Lifecycle, ViewModels & StateFlow Management')
+    expect(moduleTitles).toContain('Jetpack Navigation, Backstack & Screen Transitions')
+    expect(moduleTitles).toContain('Local Data Persistence with Room Database & DataStore')
+    expect(moduleTitles).toContain('REST API Integration, Retrofit & Serialization')
+    expect(moduleTitles).toContain('Kotlin Coroutines, Dispatchers & Structured Concurrency')
+    expect(moduleTitles).toContain('Dependency Injection with Dagger Hilt')
+    expect(moduleTitles).toContain('Background Work Processing with WorkManager')
+    expect(moduleTitles).toContain('Unit Testing, MockK & Compose UI Testing')
+    expect(moduleTitles).toContain('Production Architecture, Security & Play Store Release')
+
+    // Verify each module contains multiple deep topics and items
+    for (const mod of custom.modules) {
+      expect(mod.items?.length).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('creates comprehensive RAG developer curriculum dynamically (not 6 generic modules)', () => {
+    const custom = roadmapService.createCurriculumForGoal('RAG developer')
+    expect(custom.title.toLowerCase()).toContain('rag')
+    expect(custom.domain).toContain('RAG')
+    // Must be 11 in-depth, production-ready modules, NOT the shallow 6-module fallback
+    expect(custom.modules.length).toBe(11)
+
+    const moduleTitles = custom.modules.map((m) => m.title)
+    expect(moduleTitles).toContain('Python for AI Engineering, Typing & Async Pipelines')
+    expect(moduleTitles).toContain('LLM Foundations, Prompt Engineering & Structured Outputs')
+    expect(moduleTitles).toContain('Vector Embeddings & High-Dimensional Similarity Math')
+    expect(moduleTitles).toContain('Vector Databases, Indexing Algorithms & pgvector')
+    expect(moduleTitles).toContain('Document Ingestion, Parsing & Semantic Chunking')
+    expect(moduleTitles).toContain('Advanced Retrieval, Multi-Query & HyDE Strategies')
+    expect(moduleTitles).toContain('Re-Ranking Models & Hybrid Search (Dense + Sparse BM25)')
+    expect(moduleTitles).toContain('RAG Orchestration Frameworks (LangChain & LlamaIndex)')
+    expect(moduleTitles).toContain('Agentic RAG, Tool Calling & Self-Corrective Retrieval')
+    expect(moduleTitles).toContain('RAG Evaluation, Hallucination Auditing & Tracing')
+    expect(moduleTitles).toContain('Production Deployment, Semantic Caching & Streaming')
+
+    // Verify each module has video, article, exercise, quiz
+    for (const mod of custom.modules) {
+      expect(mod.items?.length).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('ensures even novel/unseen goals produce at least 10 comprehensive modules (not just 6)', () => {
+    const custom = roadmapService.createCurriculumForGoal('drone pilot navigation')
+    // Must produce robust 10-module general progression
+    expect(custom.modules.length).toBe(10)
   })
 })

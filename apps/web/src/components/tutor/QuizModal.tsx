@@ -51,6 +51,18 @@ export const QuizModal: React.FC<QuizModalProps> = ({ resourceId, onClose }) => 
     void handleFetchQuiz()
   }, [handleFetchQuiz])
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [onClose])
+
   const handleSubmit = async () => {
     if (!quiz) return
     setLoading(true)
@@ -88,10 +100,16 @@ export const QuizModal: React.FC<QuizModalProps> = ({ resourceId, onClose }) => 
   return (
     <div
       className="modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose()
+        }
+      }}
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgb(var(--glass-shadow) / 0.6)',
+        background: 'rgb(var(--bg-overlay) / 0.6)',
+        backdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -99,6 +117,9 @@ export const QuizModal: React.FC<QuizModalProps> = ({ resourceId, onClose }) => 
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="quiz-modal-title"
         className="modal-card"
         style={{
           width: '90%',
@@ -112,11 +133,23 @@ export const QuizModal: React.FC<QuizModalProps> = ({ resourceId, onClose }) => 
           boxShadow: '0 16px 40px rgb(var(--glass-shadow) / 0.3)',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px' }}>
-          <h3 style={{ margin: 0, color: 'rgb(var(--text-brand))' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '16px',
+          }}
+        >
+          <h3 id="quiz-modal-title" style={{ margin: 0, color: 'rgb(var(--text-brand))' }}>
             {quiz?.title ?? 'Lesson Quiz'}
           </h3>
-          <button type="button" className="btn btn--ghost btn--xs" onClick={onClose}>
+          <button
+            type="button"
+            className="btn btn--ghost btn--xs"
+            onClick={onClose}
+            aria-label="Close quiz"
+          >
             ✕
           </button>
         </div>

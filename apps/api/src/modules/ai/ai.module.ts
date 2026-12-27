@@ -43,6 +43,7 @@ import { VectorStoreService } from './vector/vector-store.service'
     ToolRegistryService,
     AiSafetyService,
     AiUsageService,
+    StructuredOutputService,
   ],
 })
 export class AiModule {}

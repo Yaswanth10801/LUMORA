@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+
 import { NotFoundError, ValidationError } from '../../common/errors/app-error'
 import { ResourceType } from '../../generated/prisma/enums'
 const LearningItemType = {
@@ -52,7 +53,7 @@ export class ContentService {
           continue
         }
 
-        const searchQuery = item.skillSlug ?? item.title
+        const searchQuery = item.skillSlug
 
         // Search YouTube for video or fetch docs for article
         if (item.type === LearningItemType.VIDEO) {
@@ -87,7 +88,7 @@ export class ContentService {
 
             const learner = {
               userId,
-              userLevel: (roadmap.difficultyLevel as any) ?? 'INTERMEDIATE',
+              userLevel: roadmap.difficultyLevel as 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED',
               currentSkillSlug: item.skillSlug,
               currentSkillName: item.title,
               availableMinutes: item.estMinutes,
@@ -156,7 +157,7 @@ export class ContentService {
       throw new NotFoundError('learning item')
     }
 
-    const searchQuery = item.skillSlug ?? item.title
+    const searchQuery = item.skillSlug
     const ytResults = await this.youtube.searchVideos(searchQuery, { maxResults: 6 })
 
     if (ytResults.length === 0) {
@@ -173,7 +174,7 @@ export class ContentService {
 
     const learner = {
       userId,
-      userLevel: (item.module.roadmap.difficultyLevel as any) ?? 'INTERMEDIATE',
+      userLevel: item.module.roadmap.difficultyLevel as 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED',
       currentSkillSlug: item.skillSlug,
       currentSkillName: item.title,
       availableMinutes: item.estMinutes,

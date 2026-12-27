@@ -3,7 +3,6 @@ import { Menu, Moon, Sun, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 
-import { GlobalAITutorFloating } from '../components/tutor/GlobalAITutorFloating'
 import { useAuth } from '../features/auth/AuthProvider'
 
 /** Transparent nav → content → footer (`planner.md` Step 2.3). */
@@ -129,9 +128,6 @@ export function MarketingLayout() {
           <Link to="/pricing">Pricing</Link>
         </nav>
       </footer>
-
-      {/* Floating AI Tutor Icon & Dialog */}
-      <GlobalAITutorFloating />
     </div>
   )
 }

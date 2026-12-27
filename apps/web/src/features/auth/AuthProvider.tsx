@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
-import { clearPersistedSession } from '../../lib/authStorage'
+import { clearPersistedSession, syncStorageOwner } from '../../lib/authStorage'
 import { isAuthConfigured } from '../../lib/env'
 import { authRedirectTo, supabase } from '../../lib/supabase'
 
@@ -73,7 +73,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const apply = (session: Session | null) => {
       if (!active) return
-      setUser(session === null ? null : toAuthUser(session.user))
+      const nextUser = session === null ? null : toAuthUser(session.user)
+      syncStorageOwner(nextUser === null ? null : nextUser.id)
+      setUser(nextUser)
       setIsLoading(false)
     }
 

@@ -46,8 +46,21 @@ export class AiUsageService {
       typeof val === 'string' &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val)
 
-    const data: any = {
-      tenantId: input.tenantId ?? null,
+    const data: {
+      userId?: string
+      tenantId: string
+      provider: LlmProviderName
+      model: string
+      templateId: string
+      inputTokens: number
+      outputTokens: number
+      totalTokens: number
+      costUsd: number
+      cacheStatus: 'HIT' | 'MISS' | 'BYPASS'
+      latencyMs: number
+      retryCount: number
+    } = {
+      tenantId: input.tenantId,
       provider: input.provider,
       model: input.model,
       templateId: input.templateId ?? 'default',
@@ -62,8 +75,9 @@ export class AiUsageService {
 
     try {
       if (input.userId && isUuid(input.userId)) {
-        if (this.prisma.user?.findUnique) {
-          const userExists = await this.prisma.user.findUnique({ where: { id: input.userId } })
+        const userDelegate = (this.prisma as Partial<PrismaService>).user
+        if (userDelegate) {
+          const userExists = await userDelegate.findUnique({ where: { id: input.userId } })
           if (userExists) {
             data.userId = input.userId
           }
@@ -88,8 +102,8 @@ export class AiUsageService {
     })
 
     return {
-      tokens: result._sum?.totalTokens ?? 0,
-      costUsd: Number(result._sum?.costUsd ?? 0),
+      tokens: result._sum.totalTokens ?? 0,
+      costUsd: result._sum.costUsd ?? 0,
     }
   }
 
@@ -119,7 +133,7 @@ export class AiUsageService {
     const userTotals = new Map<string, { tokens: number; costUsd: number }>()
 
     for (const record of records) {
-      const cost = Number(record.costUsd)
+      const cost = record.costUsd
       totalTokens += record.totalTokens
       totalCostUsd += cost
 
@@ -130,7 +144,7 @@ export class AiUsageService {
       byModel[record.model] = modelEntry
 
       // By task/template
-      const taskKey = record.templateId ?? 'unregistered'
+      const taskKey = record.templateId
       const taskEntry = byTask[taskKey] ?? { tokens: 0, costUsd: 0 }
       taskEntry.tokens += record.totalTokens
       taskEntry.costUsd += cost

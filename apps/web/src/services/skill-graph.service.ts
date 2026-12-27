@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase'
+import { API_BASE, getAuthHeaders } from '../lib/apiBase'
 
 export interface GraphSkillNode {
   id: string
@@ -80,21 +80,8 @@ export interface MappedResourceItem {
   evidence: string
 }
 
-const API_BASE = '/api/v1'
-
 async function getHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (supabase) {
-    try {
-      const { data } = await supabase.auth.getSession()
-      if (data.session?.access_token) {
-        headers.Authorization = `Bearer ${data.session.access_token}`
-      }
-    } catch {
-      // Fallback if supabase session call fails
-    }
-  }
-  return headers
+  return getAuthHeaders()
 }
 
 export const skillGraphService = {
@@ -130,8 +117,10 @@ export const skillGraphService = {
       body: JSON.stringify(params),
     })
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ message: res.statusText }))
-      throw new Error(err.message || 'Failed to generate AI skill graph')
+      const err = (await res.json().catch(() => ({ message: res.statusText }))) as {
+        message?: string
+      }
+      throw new Error(err.message ?? 'Failed to generate AI skill graph')
     }
     return (await res.json()) as { message: string; skillCount: number; relationshipCount: number }
   },
@@ -178,9 +167,12 @@ export const skillGraphService = {
       body: JSON.stringify({ source, target, relationshipType }),
     })
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ message: res.statusText }))
+      const err = (await res.json().catch(() => ({ message: res.statusText }))) as {
+        message?: string
+        error?: { message?: string }
+      }
       throw new Error(
-        err.error?.message || err.message || 'Failed to create prerequisite connection',
+        err.error?.message ?? err.message ?? 'Failed to create prerequisite connection',
       )
     }
     return (await res.json()) as {
@@ -203,8 +195,11 @@ export const skillGraphService = {
       body: JSON.stringify(params),
     })
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ message: res.statusText }))
-      throw new Error(err.error?.message || err.message || 'Failed to remove dependency')
+      const err = (await res.json().catch(() => ({ message: res.statusText }))) as {
+        message?: string
+        error?: { message?: string }
+      }
+      throw new Error(err.error?.message ?? err.message ?? 'Failed to remove dependency')
     }
     return (await res.json()) as { success: boolean }
   },

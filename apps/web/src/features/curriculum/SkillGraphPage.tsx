@@ -1,5 +1,3 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ReactFlow,
   Background,
@@ -7,42 +5,43 @@ import {
   MiniMap,
   useNodesState,
   useEdgesState,
-  Connection,
-  Edge,
+  type Connection,
+  type Edge,
   MarkerType,
   BackgroundVariant,
-  NodeTypes,
+  type NodeTypes,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-
 import {
-  GitFork,
   Sparkles,
   Search,
   CheckCircle2,
-  Map as MapIcon,
   Trash2,
   AlertCircle,
   ArrowRight,
   ChevronRight,
 } from 'lucide-react'
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+
+import { roadmapService } from '../../services/roadmap.service'
 import {
-  PersonalizedSkillNode,
-  PersonalizedGraphPayload,
+  type PersonalizedSkillNode,
+  type PersonalizedGraphPayload,
   skillGraphService,
 } from '../../services/skill-graph.service'
-import { SkillCustomNode, SkillNodeType } from './SkillCustomNode'
-import { RecommendationWidget } from './RecommendationWidget'
-import { WeakTopicsWidget } from './WeakTopicsWidget'
-import { SkillNodeModal } from './SkillNodeModal'
+
 import { GenerateGraphModal } from './GenerateGraphModal'
+import { RecommendationWidget } from './RecommendationWidget'
 import {
   RoadmapInteractiveCanvas,
   convertRoadmapToTrack,
   convertTrackToGraphPayload,
-  RoadmapTrack,
+  type RoadmapTrack,
 } from './roadmap'
-import { roadmapService } from '../../services/roadmap.service'
+import { SkillCustomNode, type SkillNodeType } from './SkillCustomNode'
+import { SkillNodeModal } from './SkillNodeModal'
+import { WeakTopicsWidget } from './WeakTopicsWidget'
 
 const nodeTypes: NodeTypes = {
   skillNode: SkillCustomNode,
@@ -55,7 +54,7 @@ export function SkillGraphPage() {
   const { roadmapId: paramRoadmapId } = useParams<{ roadmapId?: string }>()
   const [searchParams] = useSearchParams()
   const queryRoadmapId = searchParams.get('roadmapId')
-  const effectiveRoadmapId = paramRoadmapId || queryRoadmapId || roadmapService.getActiveRoadmapId()
+  const effectiveRoadmapId = paramRoadmapId ?? queryRoadmapId ?? roadmapService.getActiveRoadmapId()
 
   const [currentTrack, setCurrentTrack] = useState<RoadmapTrack | null>(null)
   const [data, setData] = useState<PersonalizedGraphPayload | null>(null)
@@ -67,6 +66,13 @@ export function SkillGraphPage() {
   )
   const [searchQuery, setSearchQuery] = useState('')
   const [viewMode, setViewMode] = useState<ViewMode>('JOURNEY')
+
+  useEffect(() => {
+    if (viewMode !== 'JOURNEY') {
+      setViewMode('JOURNEY')
+    }
+  }, [viewMode])
+
   const [selectedSkill, setSelectedSkill] = useState<PersonalizedSkillNode | null>(null)
   const [isAiModalOpen, setIsAiModalOpen] = useState(false)
   const [toastMessage, setToastMessage] = useState<{
@@ -79,7 +85,8 @@ export function SkillGraphPage() {
 
   // ReactFlow Nodes & Edges State
   const [nodes, setNodes, onNodesChange] = useNodesState<SkillNodeType>([])
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
+  const initialEdges: Edge[] = []
+  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges)
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
     setToastMessage({ text, type })
@@ -99,10 +106,10 @@ export function SkillGraphPage() {
       setLoading(true)
       setError(null)
 
-      const targetId = effectiveRoadmapId || roadmapService.getActiveRoadmapId()
+      const targetId = effectiveRoadmapId ?? roadmapService.getActiveRoadmapId()
       if (targetId) {
         const rm = await roadmapService.getRoadmap(targetId)
-        if (rm && rm.modules && rm.modules.length > 0) {
+        if (rm.modules.length > 0) {
           const track = convertRoadmapToTrack(rm)
           setCurrentTrack(track)
           const payload = convertTrackToGraphPayload(track)
@@ -171,7 +178,8 @@ export function SkillGraphPage() {
     })
 
     while (queue.length > 0) {
-      const curr = queue.shift()!
+      const curr = queue.shift()
+      if (curr === undefined) continue
       topologicalOrder.push(curr)
       const currRank = rankMap.get(curr) ?? 0
       const neighbors = adj.get(curr) ?? []
@@ -303,7 +311,7 @@ export function SkillGraphPage() {
           const pairKey = `${e.source}->${e.target}`
           createdPairs.add(pairKey)
           rfEdges.push({
-            id: e.id || pairKey,
+            id: e.id ?? pairKey,
             source: e.source,
             target: e.target,
             type: 'smoothstep',
@@ -354,7 +362,7 @@ export function SkillGraphPage() {
       rfEdges = data.edges
         .filter((e) => existingNodeIds.has(e.source) && existingNodeIds.has(e.target))
         .map((e) => ({
-          id: e.id || `${e.source}->${e.target}`,
+          id: e.id ?? `${e.source}->${e.target}`,
           source: e.source,
           target: e.target,
           type: 'smoothstep',
@@ -431,16 +439,18 @@ export function SkillGraphPage() {
   )
 
   const handleStartLearning = (_skill?: PersonalizedSkillNode) => {
-    const targetId = currentTrack?.id || effectiveRoadmapId || 'demo-roadmap-1'
-    navigate(`/learn/${targetId}`)
+    const targetId = currentTrack?.id ?? effectiveRoadmapId ?? 'demo-roadmap-1'
+    void navigate(`/learn/${targetId}`)
   }
 
   if (viewMode === 'JOURNEY') {
     return (
       <RoadmapInteractiveCanvas
         currentViewMode={viewMode}
-        onSwitchViewMode={(mode) => setViewMode(mode)}
-        roadmapId={effectiveRoadmapId || undefined}
+        onSwitchViewMode={(mode) => {
+          setViewMode(mode)
+        }}
+        roadmapId={effectiveRoadmapId ?? undefined}
         onTrackChange={handleTrackChange}
       />
     )
@@ -519,7 +529,9 @@ export function SkillGraphPage() {
           {/* Action buttons */}
           <div className="flex items-center gap-2 flex-wrap">
             <button
-              onClick={() => setIsAiModalOpen(true)}
+              onClick={() => {
+                setIsAiModalOpen(true)
+              }}
               className="py-2 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all hover:scale-105"
               style={{
                 backgroundColor: 'rgb(var(--bg-brand-primary))',
@@ -539,50 +551,17 @@ export function SkillGraphPage() {
               }}
             >
               <button
-                onClick={() => setViewMode('JOURNEY')}
-                className="py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all"
+                onClick={() => {
+                  setViewMode('JOURNEY')
+                }}
+                className="py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm"
                 style={{
-                  backgroundColor: 'transparent',
-                  color: 'rgb(var(--text-secondary))',
+                  backgroundColor: 'rgb(var(--bg-surface))',
+                  color: 'rgb(var(--text-primary))',
                 }}
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Journey
-              </button>
-
-              <button
-                onClick={() => setViewMode('GRAPH')}
-                className={`py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                  viewMode === 'GRAPH' ? 'shadow-sm' : ''
-                }`}
-                style={{
-                  backgroundColor: viewMode === 'GRAPH' ? 'rgb(var(--bg-surface))' : 'transparent',
-                  color:
-                    viewMode === 'GRAPH'
-                      ? 'rgb(var(--text-primary))'
-                      : 'rgb(var(--text-secondary))',
-                }}
-              >
-                <GitFork className="w-3.5 h-3.5" />
-                Network DAG
-              </button>
-
-              <button
-                onClick={() => setViewMode('ROADMAP')}
-                className={`py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                  viewMode === 'ROADMAP' ? 'shadow-sm' : ''
-                }`}
-                style={{
-                  backgroundColor:
-                    viewMode === 'ROADMAP' ? 'rgb(var(--bg-surface))' : 'transparent',
-                  color:
-                    viewMode === 'ROADMAP'
-                      ? 'rgb(var(--text-primary))'
-                      : 'rgb(var(--text-secondary))',
-                }}
-              >
-                <MapIcon className="w-3.5 h-3.5" />
-                Linear Roadmap
               </button>
             </div>
           </div>
@@ -669,7 +648,9 @@ export function SkillGraphPage() {
           {/* Domain Tabs */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
             <button
-              onClick={() => setSelectedDomain('ALL')}
+              onClick={() => {
+                setSelectedDomain('ALL')
+              }}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all"
               style={{
                 backgroundColor:
@@ -687,7 +668,9 @@ export function SkillGraphPage() {
             {domains.map((dom) => (
               <button
                 key={dom}
-                onClick={() => setSelectedDomain(dom)}
+                onClick={() => {
+                  setSelectedDomain(dom)
+                }}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all"
                 style={{
                   backgroundColor:
@@ -722,7 +705,9 @@ export function SkillGraphPage() {
                 type="text"
                 placeholder="Search concept boxes..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value)
+                }}
                 className="bg-transparent border-none outline-none text-xs w-full"
                 style={{ color: 'rgb(var(--text-primary))' }}
               />
@@ -730,7 +715,9 @@ export function SkillGraphPage() {
 
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as any)}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as 'ALL' | 'AVAILABLE' | 'MASTERED' | 'LOCKED')
+              }}
               className="px-2.5 py-1.5 rounded-lg text-xs font-semibold outline-none cursor-pointer"
               style={{
                 backgroundColor: 'rgb(var(--bg-sunken))',
@@ -777,7 +764,9 @@ export function SkillGraphPage() {
               return (
                 <React.Fragment key={node.slug}>
                   <button
-                    onClick={() => setSelectedSkill(node)}
+                    onClick={() => {
+                      setSelectedSkill(node)
+                    }}
                     className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-mono font-medium transition-all hover:scale-105 border shadow-xs"
                     style={{
                       backgroundColor: isMastered
@@ -820,12 +809,16 @@ export function SkillGraphPage() {
         <div className="px-5 pt-4 space-y-3">
           <RecommendationWidget
             nodes={data.nodes}
-            onSelectSkill={(skill) => setSelectedSkill(skill)}
+            onSelectSkill={(skill) => {
+              setSelectedSkill(skill)
+            }}
             onStartLearning={handleStartLearning}
           />
           <WeakTopicsWidget
             nodes={data.nodes}
-            onSelectSkill={(skill) => setSelectedSkill(skill)}
+            onSelectSkill={(skill) => {
+              setSelectedSkill(skill)
+            }}
             onReviewSkill={handleStartLearning}
           />
         </div>
@@ -874,7 +867,9 @@ export function SkillGraphPage() {
             {data?.nodes.map((skill, idx) => (
               <div
                 key={skill.slug}
-                onClick={() => setSelectedSkill(skill)}
+                onClick={() => {
+                  setSelectedSkill(skill)
+                }}
                 className="p-4 rounded-2xl border transition-all hover:scale-[1.01] cursor-pointer flex items-center justify-between"
                 style={{
                   backgroundColor: 'rgb(var(--bg-surface))',
@@ -926,7 +921,9 @@ export function SkillGraphPage() {
               edges={edges}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
-              onConnect={onConnect}
+              onConnect={(params) => {
+                void onConnect(params)
+              }}
               onNodeClick={onNodeClick}
               onEdgeClick={onEdgeClick}
               nodeTypes={nodeTypes}
@@ -988,7 +985,9 @@ export function SkillGraphPage() {
             </p>
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
-                onClick={() => setEdgeToDelete(null)}
+                onClick={() => {
+                  setEdgeToDelete(null)
+                }}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold"
                 style={{
                   backgroundColor: 'rgb(var(--bg-sunken))',
@@ -1016,8 +1015,12 @@ export function SkillGraphPage() {
       {selectedSkill && (
         <SkillNodeModal
           skill={selectedSkill}
-          onClose={() => setSelectedSkill(null)}
-          onMasteryUpdated={fetchGraph}
+          onClose={() => {
+            setSelectedSkill(null)
+          }}
+          onMasteryUpdated={() => {
+            void fetchGraph()
+          }}
           onSelectSkill={(slug) => {
             const found = data?.nodes.find((n) => n.slug === slug)
             if (found) setSelectedSkill(found)
@@ -1028,7 +1031,9 @@ export function SkillGraphPage() {
       {/* AI Graph Generator Modal */}
       <GenerateGraphModal
         isOpen={isAiModalOpen}
-        onClose={() => setIsAiModalOpen(false)}
+        onClose={() => {
+          setIsAiModalOpen(false)
+        }}
         onGraphGenerated={() => void fetchGraph()}
       />
     </div>

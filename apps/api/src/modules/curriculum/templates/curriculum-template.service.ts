@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common'
+import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common'
 
 import { NotFoundError } from '../../../common/errors/app-error'
 import { PrismaService } from '../../../infra/prisma/prisma.service'
@@ -23,7 +23,7 @@ export interface CreateTemplateInput {
 export class CurriculumTemplateService implements OnModuleInit {
   private readonly logger = new Logger(CurriculumTemplateService.name)
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async onModuleInit(): Promise<void> {
     try {
